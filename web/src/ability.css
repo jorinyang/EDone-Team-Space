@@ -1,0 +1,21 @@
+.ability-filter{margin:19px 0}
+.ability-filter select{font-size:13px;min-height:36px;padding:7px 12px}
+.ability-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,302px),1fr));gap:16px}
+.ability-grid .skill-card{width:100%;text-align:left;display:flex;flex-direction:column;align-items:stretch;gap:11px;padding:21px;color:var(--ink);transition:.18s}
+.skill-ico{color:#2656b5;background:#e9f1ff;border-radius:11px;width:39px;height:39px;display:grid;place-items:center;flex-shrink:0}
+.skill-ico.code{color:#7345ad;background:#f0eafd}
+.skill-card>.spread:first-child>.row{color:var(--muted)}
+.skill-card h3{overflow-wrap:anywhere;margin-top:2px;font-size:16px;line-height:1.5;letter-spacing:-.18px;font-weight:620;min-height:24px}
+.skill-card p,.builtin p{font-size:13px;color:var(--dim);line-height:1.78}
+.skill-card p{-webkit-line-clamp:3;margin-bottom:auto;min-height:67px}
+.skill-card>.spread:last-child{padding-top:13px;border-top:1px solid var(--line)}
+.skill-card>.spread:last-child small:last-child{white-space:nowrap}
+.skill-card:hover,.builtin:hover{border-color:#adbfdf;box-shadow:var(--shadow);transform:translateY(-2px)}
+.skill-card:hover h3{color:var(--blue)}
+.builtin{display:flex;align-items:center;gap:14px;padding:20px 23px;margin-bottom:17px}
+.builtin .skill-ico{background:white}.skill-ico img{width:27px}.builtin p{margin-top:5px}
+.drop-zone{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:11px;min-height:163px;background:#f7faff;border:1.5px dashed #96aed9;border-radius:13px;color:#345eb2;padding:21px;cursor:pointer}
+.drop-zone:hover,.drop-zone.hover,.drop-zone:focus-within{border-color:#265bba;background:#eaf3ff}
+.drop-zone input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.skill-uri{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 13px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:12.5px}
+@media(max-width:650px){.ability-grid{grid-template-columns:1fr}.ability-grid .skill-card{padding:17px}.skill-card p{min-height:0}.builtin{flex-wrap:wrap}.builtin .grow{min-width:175px}.builtin .link{margin-left:auto}}

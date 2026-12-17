@@ -1,0 +1,565 @@
+[
+  {
+    "name": "room.create",
+    "description": "创建课堂房间",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "room.list",
+    "description": "列出房间",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "room.state",
+    "description": "读取房间状态",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ]
+    }
+  },
+  {
+    "name": "poll.start",
+    "description": "发起投票",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "room",
+        "question",
+        "options"
+      ]
+    }
+  },
+  {
+    "name": "poll.stop",
+    "description": "结束投票",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ]
+    }
+  },
+  {
+    "name": "buzz.start",
+    "description": "开始一轮抢答",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ]
+    }
+  },
+  {
+    "name": "quiz.publish",
+    "description": "按题库发布答题；mode=random 每个学员独立随机卷，seq 统一顺序卷",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "random",
+            "seq"
+          ]
+        },
+        "counts": {
+          "type": "object"
+        },
+        "scores": {
+          "type": "object"
+        }
+      }
+    }
+  },
+  {
+    "name": "score.adjust",
+    "description": "调整小组表现分",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "delta": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "room",
+        "group",
+        "delta"
+      ]
+    }
+  },
+  {
+    "name": "report.export",
+    "description": "导出课堂报告",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ]
+    }
+  },
+  {
+    "name": "homework.download",
+    "description": "批量下载学员作业文件。返回带签名的 zip 下载地址，可直接 HTTP GET；支持按任务(task)或学员(student=姓名|尾号)筛选。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "student": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ]
+    }
+  },
+  {
+    "name": "homework.list",
+    "description": "列出当前场次的实际作业（题目、评价维度、验收标准、数量）。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ]
+    }
+  },
+  {
+    "name": "homework.add",
+    "description": "新增一道作业；title 必填，requirements 是评价维度数组，deliverable/acceptance 可选。数量随实际作业增加。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deliverable": {
+          "type": "string"
+        },
+        "acceptance": {
+          "type": "string"
+        },
+        "scenario": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room",
+        "title"
+      ]
+    }
+  },
+  {
+    "name": "homework.update",
+    "description": "编辑实际作业；用 id 指定，title/requirements/deliverable/acceptance/scenario 按需更新。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deliverable": {
+          "type": "string"
+        },
+        "acceptance": {
+          "type": "string"
+        },
+        "scenario": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room",
+        "id"
+      ]
+    }
+  },
+  {
+    "name": "homework.delete",
+    "description": "删除实际作业；用 id 指定。删除后数量自动减少，其他作业 id 不变。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room",
+        "id"
+      ]
+    }
+  },
+  {
+    "name": "screen.url",
+    "description": "取大屏地址",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ]
+    }
+  },
+  {
+    "name": "material.put",
+    "description": "导入课程素材。data_base64 写入房间素材库；url 登记外链。返回素材与下载地址。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "data_base64": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room",
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "card.put",
+    "description": "导入行动卡或场景卡；带 id 为更新，不带为新增。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "attrs": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room",
+        "theme"
+      ]
+    }
+  },
+  {
+    "name": "votebank.put",
+    "description": "导入投票题库；mode=append/replace，presets 为 {question,options[]} 数组。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "append",
+            "replace"
+          ]
+        },
+        "presets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "question": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "question",
+              "options"
+            ]
+          }
+        },
+        "question": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "room"
+      ]
+    }
+  },
+  {
+    "name": "rubric.put",
+    "description": "导入作业评分标准；items 为 {t,pts,desc}，按 task 保存。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "string"
+              },
+              "pts": {
+                "type": "number"
+              },
+              "desc": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "t",
+              "pts"
+            ]
+          }
+        }
+      },
+      "required": [
+        "room",
+        "task",
+        "items"
+      ]
+    }
+  },
+  {
+    "name": "remote.state",
+    "description": "读取遥控器状态：投票、抢答、答题、计时、分组、卡片、素材/作业开关。语音控制前先查状态。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "room"
+      ]
+    }
+  },
+  {
+    "name": "remote.control",
+    "description": "执行遥控器操作，适合语音/Agent：material.open/close/toggle、hw.open/close/toggle、screen.set、group.score、roll.start/stop、poll.start/stop、buzz.enable/disable/start/reset、quiz.start/close、timer.start/pause/reset、workshop.open/close、card.push/withdraw。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "material.open",
+            "material.close",
+            "material.toggle",
+            "hw.open",
+            "hw.close",
+            "hw.toggle",
+            "screen.set",
+            "group.score",
+            "roll.start",
+            "roll.stop",
+            "poll.start",
+            "poll.stop",
+            "buzz.enable",
+            "buzz.disable",
+            "buzz.start",
+            "buzz.reset",
+            "quiz.start",
+            "quiz.close",
+            "timer.start",
+            "timer.pause",
+            "timer.reset",
+            "workshop.open",
+            "workshop.close",
+            "card.push",
+            "card.withdraw"
+          ]
+        },
+        "group": {
+          "type": "string"
+        },
+        "delta": {
+          "type": "number"
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "course",
+            "data",
+            "report",
+            "workshop"
+          ]
+        },
+        "presetId": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cardId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "minutes": {
+          "type": "number"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "random",
+            "seq"
+          ]
+        },
+        "counts": {
+          "type": "object"
+        },
+        "scores": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "room",
+        "action"
+      ]
+    }
+  }
+]

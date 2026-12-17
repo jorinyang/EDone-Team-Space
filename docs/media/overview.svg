@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="530" viewBox="0 0 1280 530" role="img" aria-labelledby="title desc">
+<title id="title">EDone Team Space · 让下一位接手的人看得见过程</title>
+<desc id="desc">三个团队成员在各自设备上工作，按需披露，汇入会话、案例、知识、能力、项目、标准和课堂，再通过网页或 MCP 接手任务。</desc>
+<defs>
+ <radialGradient id="bg" cx="72%" cy="54%" r="94%"><stop stop-color="#113962"/><stop offset="0.66" stop-color="#0b1934"/><stop offset="1" stop-color="#09142b"/></radialGradient>
+ <linearGradient id="track"><stop stop-color="#7ba8ff"/><stop offset=".53" stop-color="#64ecdb"/><stop offset="1" stop-color="#e4ffb2"/></linearGradient>
+ <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.15" fill="#a6d6ff" fill-opacity=".11"/></pattern>
+ <style>text{font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#f5faff}.code{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:2px;font-size:14px;fill:#a3bcda}.route{font-size:18px;font-weight:600}.small{font-size:15px;fill:#bbd6ec}.dot{stroke:#bdfcef;stroke-width:2.5;fill:#123150}.root{font-size:19px;font-weight:bold;letter-spacing:1px}</style>
+</defs>
+<rect x="2" y="2" width="1276" height="526" rx="28" fill="url(#bg)"/><rect x="2" y="2" width="1276" height="526" rx="28" fill="url(#dots)"/>
+<g transform="translate(57 52) scale(1.24)"><path fill="#99baff" d="M0 0h39l-7 10H11v8h19l-6 9H11v8h28l-7 10H0z"/><path fill="#64ecdb" d="M37 18h6v9H31z"/></g>
+<text x="135" y="101" font-size="63" font-weight="740" letter-spacing="-2.6">EDone <tspan fill="#adccff" font-weight="400">Team Space</tspan></text>
+<text x="1220" y="70" text-anchor="end" class="code">OPEN SOURCE    /    v0.01</text>
+<text x="1220" y="101" text-anchor="end" class="small">Human × Agent    ·    Agent × Agent</text>
+<text x="57" y="157" font-size="25" font-weight="500" letter-spacing=".8">把决定、纠偏和成果留在一起，让下一位接手的人看得见过程。</text>
+<path d="M57 192H1223" stroke="#aacfff" opacity=".27"/>
+<g class="code"><text x="57" y="236">PERSONAL</text><text x="453" y="236">TEAM SPACE</text><text x="981" y="236">IN USE</text></g>
+<g fill="none" stroke="url(#track)" stroke-width="2.4" stroke-linecap="round">
+ <path d="M219 286H242C299 286 250 350 330 350H447 M219 350H449 M219 414H242C299 414 250 350 330 350H447 M824 350H849C922 350 886 286 954 286 M824 350H954 M824 350H849C922 350 886 414 954 414"/>
+</g>
+<g class="route"><text x="57" y="292">顾问 · 访谈记录</text><text x="57" y="356">运营 · 交付清单</text><text x="57" y="420">Agent · 阶段成果</text>
+<text x="980" y="292">接手任务与共创方案</text><text x="980" y="356">对客展示与知识查证</text><text x="980" y="420">排期、评审与课堂交付</text></g>
+<g class="dot"><circle cx="220" cy="286" r="5"/><circle cx="220" cy="350" r="5"/><circle cx="220" cy="414" r="5"/><circle cx="954" cy="286" r="5"/><circle cx="954" cy="350" r="5"/><circle cx="954" cy="414" r="5"/></g>
+<path d="M428 342L441 350L428 358 M929 342L942 350L929 358" fill="none" stroke="#7cf6e1" stroke-width="3"/>
+<text x="348" y="331" text-anchor="middle" class="small">主动披露</text>
+<rect x="447" y="258" width="374" height="186" rx="18" fill="#0a2440" stroke="#72e7da" stroke-width="1.7"/>
+<text x="469" y="292" class="root">会话 <tspan fill="#87e9d8" font-size="16" font-weight="400">· 上下文与听记</tspan></text>
+<path d="M470 309H799M470 366H799M573 322V414M689 322V414" stroke="#3a5d79" stroke-width="1"/>
+<g font-size="18" font-weight="600" text-anchor="middle"><text x="520" y="345">案例</text><text x="631" y="345">知识</text><text x="744" y="345">能力</text><text x="520" y="402">项目</text><text x="631" y="402">标准</text><text x="744" y="402">课堂</text></g>
+<path d="M57 471H1223" stroke="#aacfff" opacity=".22"/>
+<text class="small" x="57" y="502">每个人决定分享什么，接手的人选择带入哪一版。</text>
+<text class="code" x="1223" y="501" text-anchor="end" style="fill:#8ceddf">WEB   +   MCP</text>
+</svg>

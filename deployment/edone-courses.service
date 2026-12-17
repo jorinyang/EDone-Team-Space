@@ -1,0 +1,27 @@
+[Unit]
+Description=EDone courses - YSCOT
+After=network.target
+
+[Service]
+User=edone-course
+Group=edone-course
+WorkingDirectory=/opt/edone/vendor/yscot/templates
+EnvironmentFile=/etc/edone/bridge.env
+Environment=PORT=8899
+Environment=REQUIRE_AUTH=1
+Environment=PUBLIC_URL=https://courses.team.example.test
+Environment=EDONE_COURSE_DATA=/srv/edone/courses
+ExecStart=/usr/bin/node server.mjs
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateDevices=true
+ReadWritePaths=/srv/edone/courses
+UMask=0077
+MemoryMax=1600M
+
+[Install]
+WantedBy=multi-user.target

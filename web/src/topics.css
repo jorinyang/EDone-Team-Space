@@ -1,0 +1,23 @@
+.topic-room{--accent-topic:#116e6d}
+.topic-header{position:relative;isolation:isolate;z-index:3;background:#fff;padding:16px clamp(18px,2.4vw,34px) 13px;border-bottom:1px solid var(--line)}
+.topic-nav{max-width:100%;min-width:0}
+.topic-nav h2{font-size:18px;margin-left:7px;max-width:min(42vw,435px)}
+.topic-switch,.topic-switch:hover{font-size:13px;white-space:nowrap;padding:8px 11px;border-radius:8px;background:#eaf7f4;color:#0c6a66;font-weight:600}
+.topic-line{margin-top:10px;padding-left:6px}
+.topic-line small,.topic-line .link{font-size:12.5px}
+.topic-line .save-state{color:var(--accent-topic)}
+.topic-purpose{border-left:2px solid #8aced0;margin:10px 0 1px 7px;padding-left:10px;color:#526781;font-size:13px;line-height:1.65}
+.topic-room .canvas-shell{--port:#13807a;background:#f6fafa}
+.topic-tile{width:288px;border-top:3px solid #4ca7a3}
+.topic-tile .card-footer button{color:#0c6a66}
+.topic-tile .card-footer small{min-width:0;max-width:155px}
+.topic-tile .card-footer>.row{flex-shrink:0}
+.topic-blank{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;background:#dcf4f0;color:#096562}
+.topic-room .react-flow__edge path{cursor:pointer}
+.topic-room .react-flow__edge-textwrapper{cursor:pointer;pointer-events:all}
+.topic-room .canvas-empty{max-height:85%;overflow:auto;top:48%}
+.topic-room .readable-map{align-content:start}
+.topic-room .readable-map .board-entry{min-height:unset}
+@media(max-width:1150px){.topic-header>.spread:first-child{flex-direction:column;align-items:stretch;gap:10px}.topic-nav h2{max-width:60vw}.topic-controls{justify-content:flex-start}}
+@media(max-width:720px){.topic-header{padding:10px 10px 8px}.topic-controls{gap:5px}.topic-controls .btn{padding:8px;font-size:12px}.topic-controls .icon-btn{width:32px;height:32px}.topic-nav h2{font-size:15px;min-width:0}.topic-switch{padding:7px;font-size:12px}.topic-line{gap:5px;padding-left:0}.topic-line small,.topic-line .link{font-size:11px}.topic-line .save-state{display:none}.topic-purpose{font-size:12px;margin:6px 0 0}.topic-room .canvas-empty{padding:18px;gap:9px}.topic-room .canvas-empty h2{font-size:17px}.topic-room .canvas-empty p{font-size:13px}.topic-room .canvas-empty .btn{font-size:12px;padding:8px}.topic-room .canvas-shell .react-flow__controls{margin:8px}}
+@media(max-width:440px){.topic-controls .btn svg{display:none}.topic-controls .btn{min-height:35px;padding:6px}.topic-room .canvas-shell .react-flow__controls{display:none}}

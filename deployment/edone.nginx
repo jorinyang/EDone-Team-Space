@@ -1,0 +1,542 @@
+map $uri $edone_log_path {
+    default $uri;
+    ~^/files/ /files/[private];
+    ~^/api/(members|tokens|review)/ /api/[private];
+}
+map $uri $edone_spa_path {
+    default /__edone_missing_route__;
+    ~^/sites/([a-z0-9][a-z0-9-]*)/[^.]+$ /sites/$1/edone-spa.html;
+}
+log_format edone_priv '$time_iso8601 $host $request_method $edone_log_path $status $body_bytes_sent $request_time';
+server {
+    listen 80 default_server;
+    access_log off;
+    server_name _;
+    location ^~ /.well-known/acme-challenge/ { root /var/www/edone-acme; }
+    location / { return 404; }
+}
+server {
+    listen 80;
+    access_log /var/log/nginx/edone.log edone_priv;
+    server_name work.team.example.test kb.team.example.test case.team.example.test context.team.example.test ability.team.example.test project.team.example.test courses.team.example.test mcp.team.example.test auth.team.example.test api.team.example.test static.team.example.test;
+    location ^~ /.well-known/acme-challenge/ { root /var/www/edone-acme; }
+    location / { return 308 https://$host$request_uri; }
+}
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name work.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name kb.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name case.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name context.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ability.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name project.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name courses.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location = /__course_access {
+        internal;
+        proxy_pass http://127.0.0.1:8720;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-EDone-Internal "course-v1";
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+    location @start_course {
+        proxy_set_header Host $host;
+        proxy_set_header X-EDone-Internal "course-v1";
+        proxy_set_header X-Original-URI $request_uri;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        rewrite ^ /__course_start break;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_pass http://127.0.0.1:8720;
+    }
+    location ^~ /sso/ { proxy_pass http://127.0.0.1:8720; }
+    location = /healthz { proxy_pass http://127.0.0.1:8720; }
+    location = /mcp { return 308 https://mcp.team.example.test/mcp; }
+    location = /login { return 303 /sso/login; }
+    location = /auth/logout { return 303 https://work.team.example.test/sso/login?next=/%3Faccount%3D1; }
+    location / {
+        auth_request /__course_access;
+        auth_request_set $edid $upstream_http_x_edone_teacher;
+        error_page 401 = @start_course;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-EDone-Teacher $edid;
+        proxy_set_header X-EDone-Internal "";
+        proxy_set_header Authorization "";
+        proxy_set_header X-MCP-Token "";
+        proxy_set_header Connection "";
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Credentials;
+        proxy_buffering off;
+        proxy_pass http://127.0.0.1:8899;
+    }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name mcp.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name auth.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name api.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name static.team.example.test;
+    ssl_certificate /etc/letsencrypt/live/edone/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edone/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:EDoneSSL:8m;
+    access_log /var/log/nginx/edone.log edone_priv;
+    error_log /var/log/nginx/edone.error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    client_max_body_size 64m;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_redirect off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+    proxy_max_temp_file_size 0;
+    gzip on;
+    gzip_min_length 768;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    proxy_set_header X-EDone-Internal "";
+    proxy_set_header X-EDone-Teacher "";
+    location ~ /[.] {return 404;}
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    location /sites/ {
+        root /srv/edone/public;
+        autoindex off;
+        disable_symlinks on;
+        try_files $uri $uri/ $edone_spa_path =404;
+    }
+    location ^~ /__ {return 404;}
+    location / { proxy_pass http://127.0.0.1:8720; }
+    error_page 502 503 504 =503 /__maintenance;
+    location = /__maintenance {
+        internal;
+        default_type text/plain;
+        charset utf-8;
+        return 503 'EDone Team Space · 服务部署中，请稍后访问。';
+    }
+}

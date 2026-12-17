@@ -1,0 +1,27 @@
+[Unit]
+Description=EDone local multilingual evidence scorer for SAG-Wiki
+After=network.target
+
+[Service]
+Type=simple
+User=edone
+Group=edone
+UMask=0077
+WorkingDirectory=/opt/edone/app
+Environment=TOKENIZERS_PARALLELISM=false
+ExecStart=/opt/edone/runtime/bin/python -B -m uvicorn server.ranker:app --host 127.0.0.1 --port 8721 --no-access-log
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=1500M
+CPUQuota=260%
+
+[Install]
+WantedBy=multi-user.target

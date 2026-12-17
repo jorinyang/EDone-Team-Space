@@ -1,0 +1,32 @@
+[Unit]
+Description=EDone internal application and MCP
+After=network-online.target edone-rank.service edone-courses.service edone-sag.service
+Wants=edone-sag.service
+
+[Service]
+User=edone
+Group=edone
+WorkingDirectory=/opt/edone/app
+EnvironmentFile=/etc/edone/ding.env
+EnvironmentFile=/etc/edone/bridge.env
+Environment=HOME=/srv/edone/home
+Environment=EDONE_ROOT=/srv/edone
+Environment=EDONE_FRONTEND=/opt/edone/site
+Environment=SAG_DATA_DIR=/srv/edone/sagdata
+Environment=LANG=C.UTF-8
+ExecStart=/opt/edone/runtime/bin/python -B -m uvicorn server.app:app --host 127.0.0.1 --port 8720 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
+Restart=on-failure
+RestartSec=4
+KillMode=control-group
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/edone/state /srv/edone/sagdata /srv/edone/home
+NoNewPrivileges=true
+ProtectHome=true
+PrivateDevices=true
+UMask=0077
+MemoryMax=1800M
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

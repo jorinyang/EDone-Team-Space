@@ -1,0 +1,35 @@
+[Unit]
+Description=EDone SAG-Wiki local keyword index
+After=network.target edone-rank.service
+Wants=edone-rank.service
+Before=edone-worker.service edone-web.service
+StartLimitIntervalSec=120
+StartLimitBurst=6
+
+[Service]
+User=edone
+Group=edone
+WorkingDirectory=/srv/edone/knowledge
+Environment=HOME=/srv/edone/home
+Environment=SAG_DATA_DIR=/srv/edone/sagdata
+Environment=LANG=C.UTF-8
+Environment=NO_PROXY=127.0.0.1,localhost
+ExecStart=/opt/edone/bin/sag service serve
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+UMask=0077
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/edone/sagdata /srv/edone/home /srv/edone/knowledge/index
+NoNewPrivileges=true
+ProtectHome=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressAllow=localhost
+IPAddressDeny=any
+MemoryMax=1700M
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

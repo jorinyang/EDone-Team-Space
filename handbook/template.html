@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="same-origin">
+<meta name="robots" content="noindex,nofollow">
+<title>EDone · 协作流程</title>
+<style>/* INLINE_CSS */</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap top">
+    <a class="word" href="#meeting" aria-label="回到协作全景"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="10" fill="#2359e6"/><path d="M9 10H25L22 14H9ZM9 17H21L18 21H9ZM9 24H23L27 19" fill="none" stroke="white" stroke-width="2.3" stroke-linejoin="round"/><path d="M9 10H25L22 14H9ZM9 17H21L18 21H9Z" fill="#fff"/><circle cx="27" cy="19" r="2.2" fill="#73ffd6"/></svg>EDone</a>
+    <nav aria-label="协作板块" id="chapters"></nav>
+    <div class="sys"><button id="max" title="全屏" aria-label="全屏"></button><button id="print" title="打印当前流程" aria-label="打印当前流程"></button></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="toolbar">
+    <div class="headline"><h1 id="title">协作流程</h1><div class="seg" id="scenarios" role="group" aria-label="业务任务"></div></div>
+    <div class="right"><button class="outline" id="arch">协作结构图</button><button class="accent" id="play">播放讲解</button></div>
+  </div>
+  <article class="board" id="board">
+    <div class="mission"><p><span id="tag">业务目标</span><strong id="brief"></strong></p>
+      <div class="mission-actions"><button id="alternate">遇到问题</button><button class="square" id="theme" aria-label="切换浅色图" title="切换浅色图"></button><button class="square" id="move" aria-label="关闭流动效果" title="关闭流动效果"></button></div>
+    </div>
+    <div id="stage"></div>
+    <div id="nodes" role="group" aria-label="图中对象"></div>
+    <div class="guidebar"><div id="line" aria-live="polite"></div><button id="detail">展开说明</button></div>
+  </article>
+  <section id="under"><div id="facts"></div>
+    <div class="subhead"><h2 id="kind">按任务查看</h2><div id="counter"></div><div id="pager"></div></div>
+    <div id="related"></div>
+  </section>
+  <section class="all"><h2>按业务查找</h2><div id="index"></div></section>
+</main>
+<footer class="wrap">EDone Team Space <span>图中资料均为虚构示例。点选图中对象可查详情，不会写入业务数据。</span><a id="handbook" hidden href="index.html">操作手册 ↗</a></footer>
+<div id="paper"></div>
+<noscript>本文件内含交互流程，需要浏览器允许本地脚本。</noscript>
+<script>/* INLINE_JS */</script>
+</body>
+</html>

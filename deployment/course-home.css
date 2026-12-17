@@ -1,0 +1,68 @@
+/* White EDone workspace chrome. YSCOT's teaching screen and individual course packs retain their themes. */
+:root{--bg:#f6f8fc;--bg2:white;--line:#dfe5ee;--card:white;--card2:white;--ink:#162238;--text:#162238;--ink2:#516079;--ink3:#61708a;--muted:#64728a;--lime:#123fbd;--blue:#123fbd;--amber-l:#123fbd;--r-card:15px;color-scheme:light}
+body{font-size:14px;line-height:1.6}
+body .top{min-height:65px;padding:11px max(24px,calc((100% - 1140px)/2));background:white!important;backdrop-filter:none}
+.brand{display:flex;align-items:center;gap:20px;letter-spacing:0}
+.ed-link{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:18px;font-weight:730}
+.ed-link img{width:26px;height:30px}
+.user .avatar{background:#eaf1ff!important;color:#123fbd!important;border:0!important}
+.user>a{margin-left:8px;font-size:13px}
+.wrap{max-width:1188px;padding:36px 24px}
+h1{font-size:28px;margin-bottom:5px}
+.ed-tip{color:var(--ink2);margin-bottom:20px}
+.tabs{border-bottom:1px solid var(--line);margin-bottom:23px;gap:25px}
+.tabs .tab,.tabs .tab.on{border:0!important;border-radius:0!important;padding:13px 2px;font-weight:550;background:none!important;line-height:24px;color:var(--ink2)!important}
+.tabs .tab.on{color:var(--blue)!important;box-shadow:inset 0 -2px var(--blue)}
+.tabs .tab:last-child{margin-left:auto;color:var(--blue)!important}
+.card{padding:22px;margin-bottom:20px;box-shadow:0 1px 2px #172a4d03!important}
+.k{font-size:16px;font-weight:650;color:var(--ink);letter-spacing:0;margin-bottom:15px}
+body .btn,body input,body select{border-radius:9px!important;min-height:38px;padding:8px 14px}
+body .btn.primary,.gtsc-modal .gtsc-btn.primary{background:#123fbd!important;border-color:#123fbd!important;color:white!important}
+body .btn.primary:hover,.gtsc-modal .gtsc-btn.primary:hover{background:#1539a9!important}
+body .btn.danger,.gtsc-modal .gtsc-btn.danger{border-color:#edb9c0!important;color:#a82c36!important}
+body .btn:hover{transform:none;border-color:#aec6fa!important}
+table{min-width:680px}
+th,td{padding:14px 13px;vertical-align:middle;font-size:14px}
+table th{font-size:12px;font-weight:550;background:var(--bg)!important}
+table tr:hover td{background:#f8faff!important}
+table td[colspan]{text-align:center;height:130px;font-size:14px}
+table .btn{min-height:31px}
+table tr:last-child td{border-bottom:0}
+.gtsc-overlay{background:rgba(18,35,63,.32)}
+.gtsc-modal{background:white;color:var(--ink);border-color:var(--line);border-radius:18px;box-shadow:0 18px 70px #142f651e}
+.gtsc-modal .gtsc-head,.gtsc-modal .gtsc-foot{border-color:var(--line)}
+.gtsc-modal .gtsc-head h3,.gtsc-modal .gtsc-field label,.gtsc-modal .gtsc-text{color:var(--ink)}
+.gtsc-modal .gtsc-btn,.gtsc-modal .gtsc-x{background:white;border-color:var(--line);color:var(--ink)}
+.gtsc-modal .gtsc-field input,.gtsc-modal .gtsc-field select{max-width:100%;font-size:14px}
+.gtsc-modal .gtsc-field select{appearance:auto}
+.gtsc-modal .gtsc-field{min-width:0}
+:focus-visible{outline:3px solid #668ffe;outline-offset:2px}
+@media(max-width:700px){
+  body .top{padding:10px 16px;gap:10px}
+  .brand span,.user .avatar{display:none}
+  .user{font-size:12px;gap:6px}.ed-link{font-size:16px}
+  .tabs{flex-wrap:nowrap;gap:17px;overflow-x:auto;white-space:nowrap}.tabs .tab,.tabs .tab.on{font-size:13px;flex-shrink:0}
+  .wrap{padding:22px 14px}h1{font-size:24px}.card{padding:16px}
+  .card input{max-width:100%;font-size:16px}
+  .gtsc-overlay{padding:12px}.gtsc-body{padding:18px}
+  .gtsc-head,.gtsc-foot{padding:15px 18px}
+  .gtsc-modal .gtsc-field input,.gtsc-modal .gtsc-field select{font-size:16px}
+  #roomTbl{min-width:0}#roomTbl tr:first-child{display:none}
+  #roomTbl tr{display:flex;gap:4px 12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+  #roomTbl tr:last-child{border-bottom:0}
+  #roomTbl td{padding:4px 0;border:0;color:var(--ink2);font-size:13px}
+  #roomTbl td:nth-child(2){width:100%;font-size:16px;color:var(--ink);font-weight:650;overflow-wrap:anywhere}
+  #roomTbl td:first-child{color:var(--blue)}
+  #roomTbl td:nth-child(5):after{content:" 人"}
+  #roomTbl td:last-child{width:100%;line-height:2.3}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+body .wrap .btn:not(.primary){background:white!important;color:var(--ink)!important;border-color:var(--line)!important;filter:none!important;font-weight:550!important;box-shadow:none!important}
+body .wrap .btn.danger:not(.primary){color:#b52236!important;border-color:#f2bbb9!important}
+body .wrap .btn:not(.primary):hover{background:#f1f5fe!important;color:var(--blue)!important;border-color:#aec4f1!important}
+body .wrap .btn.danger:not(.primary):hover{background:#fff3ef!important;color:#a0172e!important}
+.gtsc-field>span,.gtsc-field>label,.gtsc-modal .gtsc-field .hint{color:var(--ink2)!important}
+body a.btn{display:inline-flex;align-items:center}
+body .wrap input[type=search],body .wrap input[type=date]{min-width:0}
+form input::placeholder,input::placeholder{color:#626e82}

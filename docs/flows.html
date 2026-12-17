@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="same-origin">
+<meta name="robots" content="noindex,nofollow">
+<title>EDone · 协作流程</title>
+<style>:root{
+ --bg:#f4f6fa;--base:#16243f;--mute:#5c6b83;--rule:#d9e0ec;--blue:#215be5;
+ --field:#0b1d3a;--edge:#112a51;--chip:#193960;--front:#f1f7ff;--hint:#b8cee5;--weakline:#385885;--glint:#44658d;
+ --mint:#68efd2;--warn:#ffcf8c;--chosen:#9af5dc;--accent:#9acaff;--muted:#8598b5;--focus:#ffdaa7;--picked:#16355b;--wire:#6c92c0;--label:#0a2244;
+ --rule2:rgba(188,213,255,.17);--dot:rgba(158,201,255,.16);--veil:#122949;
+ font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+ color:var(--base);background:var(--bg);font-synthesis:none;scroll-padding-top:12px
+}
+:root.light,#paper{
+ --field:#e9f2ff;--edge:#f6fbff;--chip:#fff;--front:#142e52;--hint:#3d5577;--weakline:#a2b9d7;--glint:#aec5de;--mint:#067a64;--warn:#9a5300;--chosen:#a9f3df;--accent:#2859bd;--muted:#617a9c;--focus:#153984;--picked:#d4e6ff;--wire:#5289c8;--label:#f8fbff;--rule2:#c3d7e9;--dot:rgba(37,78,137,.13);--veil:#f2f7ff
+}
+*{box-sizing:border-box}html,body,h1,h2,p{margin:0}
+button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
+button{border:0;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.35}
+a,button{touch-action:manipulation}button:not(.hit),a{transition:background .17s,color .17s,box-shadow .17s}
+button:hover,a:hover{color:var(--blue)}button:focus-visible,a:focus-visible,.hit:focus-visible{outline:3px solid #4897fb;outline-offset:-2px}
+[hidden],#paper{display:none!important}
+.wrap{width:min(1392px,92.8%);margin:auto}
+.mast{background:#ffffffeb;border-bottom:1px solid var(--rule)}
+.top,.toolbar,.headline,.right,.sys,.subhead,.guidebar,.mission,.mission-actions,#pager,.method,.guidebar>div,.arch-meta{display:flex;align-items:center;gap:10px}
+.top{justify-content:space-between;min-height:67px;gap:24px}
+.word{display:flex;gap:8px;align-items:center;font-size:22px;font-weight:790;letter-spacing:-.7px;flex:none;color:#15316b}
+.top nav{align-self:stretch;display:flex;align-items:stretch;gap:clamp(12px,1.55vw,29px);overflow-x:auto;scrollbar-width:none;position:relative}
+.top nav::-webkit-scrollbar,.seg::-webkit-scrollbar{display:none}
+.top nav button{font-size:14px;font-weight:670;white-space:nowrap;border-bottom:3px solid transparent;padding:5px 0 2px;color:var(--mute)}
+.top nav button:hover,.top nav button[aria-pressed=true]{color:#144dcc;border-color:var(--blue)}
+small{font-size:12px;font-weight:650;color:var(--mute)}
+.top nav small,#nodes small,#index strong small{font:650 11px/1.2 Consolas,monospace;letter-spacing:.3px;color:inherit;opacity:.85}
+.sys{flex:none;gap:6px}
+.sys button,.subhead button,.outline,.accent,.mission button,.guidebar button,.goto,.close-view{border-radius:8px;background:white;font-weight:630;border:1px solid var(--rule);font-size:14px;min-height:39px;padding:0 14px;white-space:nowrap}
+.sys button,.subhead button{min-height:33px;padding:0 10px;font-size:13px}
+#max,.subhead button{padding:0;width:34px}
+.sys button:hover,.subhead button:hover,.outline:hover,.thumbnails button:hover{border-color:#a7bce7;background:#f4f8ff}
+.toolbar{margin:22px 0 17px;justify-content:space-between}
+.headline{gap:20px;min-width:0}
+h1{font-size:clamp(21px,1.75vw,28px);letter-spacing:-.4px;font-weight:760;white-space:nowrap}
+.seg{border-radius:10px;padding:4px;gap:3px;display:flex;overflow:auto;scrollbar-width:none;background:#e6ebf3}
+.seg button{border-radius:7px;min-height:33px;white-space:nowrap;padding:0 15px;color:#45536c;font-size:14px;font-weight:640}
+.seg button:hover{background:#eaf3ff}
+.seg [aria-pressed=true]{background:#fff;box-shadow:0 1px 6px #243e6b1f;color:#1949c2}
+.outline[aria-pressed=true]{background:#f6f9ff;border-color:#b0c6f1}
+.accent{color:white;background:var(--blue);border-color:var(--blue);min-width:115px}
+.accent:hover{color:#fff;background:#1344c2}
+.board{background:var(--field);color:var(--front);border-radius:18px;overflow:hidden;box-shadow:0 16px 30px -22px #0d346364,0 0 0 1px var(--rule2)}
+.mission{padding:13px 23px;border-bottom:1px solid var(--rule2);justify-content:space-between;gap:25px;min-height:58px}
+.mission>p{display:flex;gap:16px;align-items:center}
+.mission span{font-size:12px;flex:none;letter-spacing:.7px;font-weight:690;display:flex;align-items:center;gap:8px;color:var(--mint);line-height:18px;padding-right:16px;border-right:1px solid var(--weakline)}
+.mission span:before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%;box-shadow:0 0 14px currentColor}
+.mission strong{font-size:15px;line-height:1.7;font-weight:560}
+.mission button,.guidebar button,.close-view{min-height:31px;font-size:13px;padding:0 10px;letter-spacing:.1px;color:var(--hint);background:transparent;border-color:var(--weakline)}
+.mission button:hover,.guidebar button:hover,.close-view:hover,.mission [aria-pressed=true]{color:var(--front);background:var(--chip);border-color:var(--hint)}
+.mission .square{padding:0;width:32px;flex:none}
+.mission-actions{gap:8px}
+#stage{position:relative;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--glint) transparent;background:radial-gradient(circle at 40% 54%,var(--edge),transparent 73%),var(--field)}
+#stage:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle,var(--dot) 1px,transparent 1.1px);background-size:18px 18px;mask-image:linear-gradient(0deg,#0003,#000 30%,#000 76%,#0003)}
+
+.scene,.archview svg{display:block;position:relative;width:100%;height:auto;min-width:1010px}
+.scene{max-height:65vh}
+.archview svg{max-height:62vh}
+.mobile-hubs,#nodes{display:none}
+.hit{cursor:pointer;outline:none}
+.hit:hover>rect:first-child,.hit:focus-visible>rect:first-child{stroke:var(--focus);stroke-width:2.5}
+.hit:focus-visible{outline:0}
+.guidebar{padding:17px 24px;background:var(--veil);border-top:1px solid var(--rule2);justify-content:space-between;gap:20px;min-height:72px}
+.guidebar strong{color:var(--warn);font-size:15px;max-width:260px;flex-shrink:0}
+.guidebar #line{gap:19px;line-height:1.7;font-size:14px;font-weight:500}
+.guidebar button,.mission button{flex-shrink:0}
+.mission-actions{flex:none}
+.gotobar,.links,.factrow,.subhead,#index>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h2{font-size:18px;letter-spacing:-.3px}
+#under{margin:20px 0 32px}
+#facts{background:white;border-radius:14px;border:1px solid var(--rule);padding:20px 24px;margin:0 0 20px}
+#facts h3{margin:5px 0 7px;font-size:17px}
+#facts small{color:#126862;font-family:Consolas,"Microsoft Yahei",monospace}
+#facts p{line-height:1.8;font-size:14px}
+.factrow{align-items:center;justify-content:space-between}
+.factrow>div:first-child{flex:1 1 450px}
+.edge-case{margin:15px 0 0;padding:12px 16px;background:#fff6eb;border-radius:8px;color:#7c4d20}
+.edge-case b{margin-right:12px}
+.subhead{margin-bottom:12px}
+.subhead #counter{font-size:13px;color:var(--mute)}
+#pager{margin-left:auto;gap:6px}
+#related,.links{display:flex;flex-wrap:wrap;gap:9px}
+.links button,.links .jump,.goto{display:inline-flex;gap:7px;align-items:center;min-height:35px;border-radius:8px;padding:8px 13px;background:#edf3ff;color:#2051bc;font-size:14px;font-weight:620}
+.links .goto{background:var(--blue);color:white}
+.links button span{color:#526b83}
+.links button[aria-pressed=true]{background:#ccfff0}
+#related .jump,#related button,#nodes .focus{display:flex;gap:10px;border:1px solid var(--rule);background:white;align-items:center;justify-content:space-between;text-align:left;padding:15px;border-radius:11px;flex:1 1 auto;font-size:14px;font-weight:670}
+#related .jump{padding:15px 14px}
+#related button small,#nodes small{display:block;font-size:12px;margin-top:5px;letter-spacing:0;color:var(--mute);font-family:inherit}
+#related button small{font-weight:500}
+#related .jump svg,#related button svg{flex-shrink:0;color:#2872cb}
+#related button[aria-pressed=true],#related button:hover,#related .jump:hover{border-color:#92b0e6;color:#124fc2;background:#e8f2ff}
+#related .focus span,#nodes .focus span{flex:1}
+.all{border-top:1px solid var(--rule);padding-top:22px}
+#index{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 18px;margin-top:16px}
+#index>div{display:flex;flex-flow:column;gap:11px;align-items:flex-start;font-size:14px}
+#index b{margin:2px 0}
+.jump{display:inline-flex;align-items:center;gap:7px;line-height:1.45}
+#index a{color:var(--mute);font-size:14px}
+#index a:hover,#index a[aria-current=page]{color:var(--blue)}
+footer.wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:32px auto;border-top:1px solid var(--rule);padding-top:22px;font-size:13px;color:var(--mute);line-height:1.6}
+footer span{margin-right:auto}
+footer a{color:var(--blue)}
+body.wide .wrap{width:99%}
+@media(max-width:1170px){
+ .wrap{width:95%}.top{gap:13px}.top nav{gap:17px}.top nav button{font-size:13px}.headline{gap:10px}.seg button{padding:0 11px}
+ .scene,.archview svg{max-height:none}
+}
+@media(max-width:900px){
+ .wrap{width:94%}.top{display:grid;grid-template-columns:1fr auto;grid-template-rows:53px 42px;gap:0}.sys{grid-column:2;grid-row:1}.top nav{grid-column:1/-1;grid-row:2;gap:20px}
+ .toolbar{flex-wrap:wrap;gap:12px;margin:14px 0}.headline{display:contents}.seg{order:3;max-width:100%}.right{margin-left:auto}
+ #stage{max-width:100%;overscroll-behavior-x:contain}.mission{padding:13px 15px;gap:16px}.mission>p{flex-wrap:wrap;gap:6px}.mission span{display:none}
+ .guidebar{padding:15px}.guidebar #line{display:block}.guidebar strong{display:block;margin-bottom:4px}
+ #index{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #nodes:not(:empty){display:flex;gap:7px;overflow-x:auto;padding:10px 14px;background:var(--edge);border-top:1px solid var(--rule2)}
+ #nodes .focus{flex:none;font-size:13px;min-height:40px;padding:8px 12px;border:1px solid var(--glint);background:var(--chip);color:var(--front)}
+ #nodes .focus[aria-pressed=true]{background:var(--chosen);color:#1a3f5a}
+ #nodes .focus small,#nodes .focus svg:last-child{display:none}
+ .mobile-hubs{display:flex;gap:8px;padding:8px;position:sticky;left:0;flex-wrap:wrap}
+ .mobile-hubs button{padding:6px 10px;background:var(--chip);border-radius:6px;font-size:13px}
+ .mobile-hubs [aria-pressed=true]{color:var(--mint)}
+}
+@media(max-width:625px){
+ .sys button{height:38px}.word{font-size:20px}.word svg{width:29px}.top nav button{font-size:14px}
+ .right{gap:6px}.right button{min-width:0;font-size:12px;padding:0 10px;min-height:38px}
+ .mission{display:block}.mission strong{font-size:14px}.mission-actions{margin-top:10px}.mission button{min-height:34px}
+ .mission-actions:after{content:"左右滑动看全图";font-size:12px;color:var(--hint);margin-left:auto;white-space:nowrap}
+ .scene,.archview svg{min-width:970px}
+ .board{border-radius:13px}.guidebar{align-items:flex-start;flex-wrap:wrap;gap:10px}
+ #facts{padding:14px}#related .jump{flex:1 1 43%;font-size:13px}
+ #related button{flex:1 1 100%}#under{margin-bottom:24px}
+ h1{font-size:19px}.subhead #counter{display:none}#index{gap:25px 16px}#index a{font-size:13px}
+ .seg button{font-size:13px;min-height:37px}
+}
+@media(max-width:405px){.right button svg{display:none}.right button{padding:0 9px}.mission-actions:after{font-size:11px}#related .jump{padding:10px}.mission strong{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@page{size:A4 landscape;margin:10mm}
+@media print{
+ :root{print-color-adjust:exact;-webkit-print-color-adjust:exact}.wrap{width:100%}.top,.mast,.right,.seg,.mission-actions,.guidebar button,#nodes,#under,.all,footer.wrap,.glider,.mobile-hubs{display:none!important}
+ .board{break-inside:avoid;box-shadow:none}.scene,.archview svg{min-width:0!important;width:100%;max-height:131mm}.toolbar{margin:0 0 10px}h1{font-size:18px}
+ .guidebar{min-height:0;padding:10px}#stage{overflow:visible}.mission{min-height:0;padding:10px 15px}
+}</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap top">
+    <a class="word" href="#meeting" aria-label="回到协作全景"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="10" fill="#2359e6"/><path d="M9 10H25L22 14H9ZM9 17H21L18 21H9ZM9 24H23L27 19" fill="none" stroke="white" stroke-width="2.3" stroke-linejoin="round"/><path d="M9 10H25L22 14H9ZM9 17H21L18 21H9Z" fill="#fff"/><circle cx="27" cy="19" r="2.2" fill="#73ffd6"/></svg>EDone</a>
+    <nav aria-label="协作板块" id="chapters"></nav>
+    <div class="sys"><button id="max" title="全屏" aria-label="全屏"></button><button id="print" title="打印当前流程" aria-label="打印当前流程"></button></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="toolbar">
+    <div class="headline"><h1 id="title">协作流程</h1><div class="seg" id="scenarios" role="group" aria-label="业务任务"></div></div>
+    <div class="right"><button class="outline" id="arch">协作结构图</button><button class="accent" id="play">播放讲解</button></div>
+  </div>
+  <article class="board" id="board">
+    <div class="mission"><p><span id="tag">业务目标</span><strong id="brief"></strong></p>
+      <div class="mission-actions"><button id="alternate">遇到问题</button><button class="square" id="theme" aria-label="切换浅色图" title="切换浅色图"></button><button class="square" id="move" aria-label="关闭流动效果" title="关闭流动效果"></button></div>
+    </div>
+    <div id="stage"></div>
+    <div id="nodes" role="group" aria-label="图中对象"></div>
+    <div class="guidebar"><div id="line" aria-live="polite"></div><button id="detail">展开说明</button></div>
+  </article>
+  <section id="under"><div id="facts"></div>
+    <div class="subhead"><h2 id="kind">按任务查看</h2><div id="counter"></div><div id="pager"></div></div>
+    <div id="related"></div>
+  </section>
+  <section class="all"><h2>按业务查找</h2><div id="index"></div></section>
+</main>
+<footer class="wrap">EDone Team Space <span>图中资料均为虚构示例。点选图中对象可查详情，不会写入业务数据。</span><a id="handbook" hidden href="index.html">操作手册 ↗</a></footer>
+<div id="paper"></div>
+<noscript>本文件内含交互流程，需要浏览器允许本地脚本。</noscript>
+<script>const PAIRED=false;
+const ROUTES=[{"id":"meeting","group":"协作全景","name":"从个人积累到团队应用","shape":"overview","goal":"每个人都在用自己的设备和 Agent 工作。选择要分享的内容，其他人按任务取用。","stop":"哪些信息会被团队看见？","fix":"团队只能读取你已披露、且对方有权限访问的内容。个人草稿、记忆、设备文件都不会被自动收集。","steps":[{"act":"管理顾问","label":"访谈纪要 · 诊断假设","kind":"person","op":"管理顾问在电脑上与 Codex 整理访谈，把可披露的部分留作诊断依据。","tool":"session.register","ref":"22.2","go":"version"},{"act":"业务顾问","label":"业务数据 · 试验记录","kind":"person","op":"业务提升陪跑中，把试过的方案、纠偏和阶段结果交给下一位成员。","tool":"session.update","ref":"06.1","go":"correction"},{"act":"项目统筹","label":"赛程安排 · 客户资料","kind":"person","op":"项目统筹用千问办公核对大赛节点。共享确认过的日程和资源，保留待核事项。","tool":"project.get","ref":"02.2","go":"project"},{"act":"领域专家","label":"工具方法 · 交付经验","kind":"person","op":"领域专家可以共享可复用的技能、标准，或在培训项目中协作一场线下课。","tool":"skill.upload","ref":"11.3","go":"skill"},{"act":"MCP 上传","label":"Agent 提交","kind":"network","op":"按用户允许的范围提交，附上框架和设备别名。上传的私人会话经本人确认才会公开。","tool":"session.register","ref":"14.1","go":"oauth"},{"act":"主动上传","label":"成员挑选","kind":"file","op":"成员从网页选取会话、文件、素材或听记。核对来源与分享范围，再决定是否发布。","tool":"material.upload","ref":"20.3","go":"topic"},{"act":"会话","label":"上下文 · 听记","kind":"chat","op":"个人交接稿与公共会话看板分开管理。多个成员可把已公开的卡片汇聚到某一主题。","tool":"session.list","ref":"20.1","go":"topic"},{"act":"案例","label":"清单 · 独立展页","kind":"poster","op":"在画廊筛选合适实践，也可将知识库条目转为案例。对外展示使用单独审核的内容。","tool":"case.list","ref":"08.2","go":"publish"},{"act":"知识","label":"原文 · 页码 · 出处","kind":"book","op":"用业务问题检索资料，核对段落与出处，再决定摘录、制作案例或转为标准。","tool":"kb.search","ref":"03.2","go":"evidence"},{"act":"能力","label":"Skills · MCP 服务","kind":"tool","op":"共享可复用的做法和接入说明。凭证由使用者自己管理。","tool":"skill.list","ref":"11.1","go":"skill"},{"act":"项目","label":"资源 · 日历 · 分工","kind":"calendar","op":"把已确认日程、人员投入、项目资料放在一起，保留变更依据。","tool":"project.calendar","ref":"02.3","go":"project"},{"act":"标准","label":"验收规则 · 工作流","kind":"check","op":"团队共同定义交付要求，负责人按标准安排工作流与人工复核。","tool":"spec.list","ref":"16.1","go":"loop"},{"act":"课堂","label":"场次 · 互动 · 作业","kind":"class","op":"课堂是培训业务线下授课时的协作空间。只在有教学交付需要时使用。","tool":"课堂运营","ref":"12.1","go":"class"},{"act":"网页端","label":"浏览 · 选择 · 展示","kind":"desktop","op":"人可以直接搜索、比较和展示，也可以把原文选作方案的素材。","tool":"工作台","ref":"01.1","go":""},{"act":"MCP","label":"读取 · 引用 · 写入","kind":"network","op":"Agent 按授权搜索工具、查询资料、接入前序上下文，按需回写结果。","tool":"edone.catalog","ref":"15.1","go":"oauth"},{"act":"接续前序任务","label":"公开会话 · 主题共创","kind":"chat","op":"从公共看板获取前序方案，按主题汇集文件、访谈与纠偏，接到自己的 Agent 继续处理。","tool":"context.attach","ref":"06.4","go":"version"},{"act":"对客展示案例","label":"画廊筛选 · 独立展页","kind":"poster","op":"面向客户选用已有案例，发布前另审公开版，不向访客交付内部原件。","tool":"独立展页","ref":"10.2","go":"guest"},{"act":"查证与取材","label":"提取原文 · 形成方案","kind":"book","op":"咨询诊断或业务陪跑中，先查真实记录，再判断这段依据能否用于当前方案。","tool":"kb.read","ref":"03.3","go":"evidence"},{"act":"寻找或共享能力","label":"复用技能 · 接入工具","kind":"tool","op":"查找同事验证过的技能，预览适用场景和边界，再供自己的 Agent 使用。","tool":"skill.read","ref":"11.2","go":"skill"},{"act":"查看或制定排期","label":"项目跟进 · AI 大赛服务","kind":"calendar","op":"根据赛程、评委安排与分工核对交付窗口，记录变更。","tool":"project.calendar","ref":"02.4","go":"project"},{"act":"制定或获取标准","label":"交付验收 · 流程复核","kind":"check","op":"从现有经验整理标准，查找可执行流程，运行到需要人判断的节点。","tool":"spec.from_knowledge","ref":"21.1","go":"standard"},{"act":"协作课堂运营","label":"培训线 · 线下授课交付","kind":"class","op":"讲师与助教在对应场次发布任务，回收作业、记录反馈并复盘。","tool":"课堂运营","ref":"12.3","go":"class"}]},{"id":"version","group":"上下文","name":"跨人接续与剥离","shape":"handoff","goal":"咨询方案换人接手。下游要拿到前序做过什么、客户纠正了什么，以及哪些假设已经被推翻。","stop":"来源撤回或目标容量不足","fix":"撤回会阻止后续读取。窗口不足时先在本机压缩并复检，仍放不下就暂停。剥离无法抹除已进入模型的历史。","steps":[{"act":"会话原文","label":"用户输入 · 阶段成果 · 答复","kind":"chat","op":"来源 Agent 按时间逐字保留用户原话、纠偏、可见的智能体答复和阶段成果。决策依据与试错经验可另附，先交本人审阅。","tool":"session.register","ref":"22.1","go":"correction"},{"act":"文件与素材","label":"业务附件 · 资料摘录","kind":"file","op":"把有权分享的原件附在素材卡上，写清用途与局限。只给下游需要的部分。","tool":"material.upload","ref":"20.3","go":"topic"},{"act":"钉钉听记","label":"纪要 · 转写","kind":"wave","op":"经授权的访谈听记可以独立上传，知识库与会话看板共享同一来源。","tool":"minutes.publish","ref":"04.4","go":"minutes"},{"act":"公共会话看板","label":"成员主动披露的版本","kind":"board","op":"前序成员核对后发布。下游核对作者、智能体框架、公开版和原文，也可以按主题共创。","tool":"session.get","ref":"06.2","go":"topic"},{"act":"我的目标会话","label":"选定版本 · 确认关联","kind":"network","op":"关联到自己的会话。接收端检查实时窗口，再逐条取回引用，核对后回执。只读取清单拿不到全文。","tool":"context.attach","ref":"06.4","go":""},{"act":"继续完成方案","label":"按原询问与纠偏接续","kind":"chat","op":"读取原文和证据后继续工作。原作者有新版本时先比较差异，再决定是否切换。","tool":"context.pull","ref":"06.5","go":""},{"act":"使用完毕后剥离","label":"下轮忽略 · 保留历史","kind":"unlink","op":"点击引用线或主题里的「我的引用」，确认剥离。源卡仍在，个人引用停止供给。","tool":"context.detach","ref":"06.8","go":""}]},{"id":"topic","group":"上下文","name":"主题画布","shape":"topic","goal":"共创一个业务改善方案。围绕同一议题整理多位成员的材料，同一张公开卡可以加入多个主题。","stop":"同事在另一台设备更新了布局","fix":"画布按主题单独保存。遇到版本冲突先刷新再调整。移出主题只移除这里的卡和关系，停止个人同步需要另行剥离。","steps":[{"act":"访谈与前序结论","label":"会话 · 公开版本","kind":"chat","op":"在公共会话看板选择已披露的会话，点击加入主题。私有草稿不会进入团队画布。","tool":"topic.place","ref":"20.2","go":""},{"act":"证据和附件","label":"原件 · 素材卡","kind":"file","op":"新建素材卡，选择要共享的文件。先保存到个人画布，确认发布范围后加入主题。","tool":"material.upload","ref":"20.3","go":""},{"act":"现场听记","label":"纪要与原话","kind":"wave","op":"从看板按钉钉听记筛选，选取与主题有关的记录。撤回听记时同步移除对应的主题卡。","tool":"topic.place","ref":"20.2","go":""},{"act":"业务改善方案","label":"独立布局 · 团队共创","kind":"board","op":"进入主题画布，新建或打开一个议题。拖动卡片，从右侧圆点连向另一张卡，填写关系说明。复制链接给同事共同整理。","tool":"topic.relate","ref":"20.4","go":""},{"act":"同事继续共创","label":"补充证据 · 更新结论","kind":"person","op":"主题线用于说明材料关系。每个成员都可以在权限内补充卡片，管理自己添加的内容。","tool":"topic.get","ref":"20.1","go":""},{"act":"接入我的 Agent","label":"本人确认 · 可单独剥离","kind":"network","op":"需要模型使用材料时，点击卡片的引用，选择自己的目标会话。个人引用与团队关系相互独立。","tool":"context.attach","ref":"20.5","go":"version"}]},{"id":"correction","group":"上下文","name":"原话、纠偏与分支","shape":"fork","goal":"项目复盘中，“完成交付”被误读为“正式验收”。回到用户纠偏的位置，保留原路径并开一条新分支。","stop":"旧会话缺少智能体输出","fix":"结果摘要不能还原当时的答复。只有找到原会话或可见消息导出，核对后才可以补充原文。","steps":[{"act":"原始要求","label":"整理项目复盘","kind":"chat","op":"打开会话详情查原始输入和智能体当时的答复。过程记录按原文分段，也保留相同的重复发言。","tool":"session.get","ref":"22.3","go":""},{"act":"用户纠偏","label":"交付与验收分开","kind":"flag","op":"筛选纠偏，核对阶段性成果和当时的证据。从纠偏所在的记录创建分支。","tool":"session.fork","ref":"05.3","go":""},{"act":"原会话","label":"原版本与现有引用保留","kind":"book","op":"既有版本和其他人的引用保持原状，后续可以逐条比对。","tool":"session.versions","ref":"05.7","go":""},{"act":"私有分支","label":"新的验收核对路径","kind":"branch","op":"分支只复制到选中的记录，不继承公开状态和引用。补充正式验收材料后再核对是否共享。","tool":"session.update","ref":"05.5","go":""}]},{"id":"canvas","group":"上下文","name":"个人创作画布","shape":"studio","goal":"个人起草一份诊断报告。把问题、背景和素材组合到自己的对话卡，哪些资料进入 Agent 由本人决定。","stop":"怎样与同事一起编排？","fix":"将可披露的卡片发布到公共会话看板，再加入独立的主题画布。私有笔记和个人引用不会被带过去。","steps":[{"act":"背景卡","label":"目标 · 约束","kind":"book","op":"保留本次诊断的适用范围和限制，例如只核对一个部门的数据。","tool":"session.register","ref":"07.2","go":""},{"act":"内容卡","label":"问题 · 观察","kind":"file","op":"逐条写清要验证的假设、待确认事项和复核清单。","tool":"session.register","ref":"07.1","go":""},{"act":"素材卡","label":"访谈证据 · 数据文件","kind":"poster","op":"从知识库摘录、从案例取材或附上可分享的文件，核对版本。","tool":"canvas.place","ref":"03.6","go":""},{"act":"对话卡","label":"连接资料后提问","kind":"chat","op":"把来源卡拖向自己的对话卡，检查后确认引用。把明确的问题交给当前 Agent。","tool":"context.attach","ref":"07.4","go":""},{"act":"可复用的结论","label":"追加答复或另存记忆","kind":"book","op":"把智能体答复与证据作为阶段结果回写。长期通用的经验可以另存为个人记忆。","tool":"memory.save","ref":"07.7","go":""}]},{"id":"evidence","group":"知识库","name":"查证与取材","shape":"fan","goal":"制造顾问要复核物料清单。用「BOM 清单核对」找到演示材料，按任务决定下一步。","stop":"检索片段能作最终依据吗？","fix":"检索结果只是定位线索。打开原文和对应页，检查数字、版本与适用条件。文字识别不清时回到原件。","steps":[{"act":"业务问题","label":"物料清单怎么核对？","kind":"chat","op":"用业务动作、材料名或项目名检索，需要时按案例、课程或方法论缩小范围。","tool":"kb.search","ref":"03.2","go":""},{"act":"BOM 清单核对与差异复查","label":"星舟 · 演示资料","kind":"book","op":"核对案例材料与海报的出处。区分实际采用的做法和建议，不凭展示标题推断节省工时。","tool":"kb.read","ref":"03.3","go":""},{"act":"摘录为素材","label":"只带入所需片段","kind":"file","op":"把已核实的片段和出处送到自己的素材卡，补充用途后保存，按需关联。","tool":"session.register","ref":"03.5","go":"canvas"},{"act":"一键转案例","label":"编辑说明与边界","kind":"poster","op":"从原文创建内部草稿，展示前核对引用范围和原始证据。","tool":"case.convert","ref":"09.2","go":"publish"},{"act":"一键转标准","label":"提取要点 · 核对规则","kind":"check","op":"将当前段落整理为标准草稿。确定验收规则和可用工具后再向团队保存。","tool":"spec.from_knowledge","ref":"21.1","go":"standard"}]},{"id":"minutes","group":"知识库","name":"听记双发布","shape":"parallel","goal":"一次项目访谈，查证原话的人和要接手任务的人，可以从各自入口找到同一个公开版本。","stop":"怎样收回分享？","fix":"由发布人撤回听记，知识库和公共会话看板同步撤下，主题里的卡片移除。已经复制的内容无法远程擦除。","steps":[{"act":"访谈听记","label":"纪要与原话核对","kind":"wave","op":"只选择本人有权使用的听记。可在本机用钉钉工具准备审阅稿，或在网页填写。","tool":"edone.minutes.prepare","ref":"04.2","go":""},{"act":"确认披露","label":"一次提交 · 同一版本","kind":"check","op":"核对参与人授权、转写内容、敏感信息和发布范围。经确认后用 MCP 或网页发布。","tool":"minutes.publish","ref":"04.4","go":""},{"act":"听记专区","label":"按原话与时间查证","kind":"book","op":"在知识库检索纪要或转写，核对来源、日期和当前版本。","tool":"minutes.read","ref":"04.5","go":""},{"act":"公共会话看板","label":"供下一位成员接续","kind":"board","op":"另一位成员在看板选择听记，可加入主题或关联自己的目标会话。","tool":"session.list","ref":"04.6","go":"version"},{"act":"更新或同时撤回","label":"发布人管理两个入口","kind":"unlink","op":"修订后用同一来源和已核对版本更新。撤回时两个入口与旧引用一起失效。","tool":"minutes.withdraw","ref":"04.7","go":""}]},{"id":"publish","group":"案例库","name":"从资料到案例","shape":"fork","goal":"以虚构的「交付复核助手」为例。把内部构建说明整理为可讲解的案例，保留适用边界。","stop":"包含真实争议或当事人资料","fix":"保留团队内部授权范围。对外稿只提炼场景、思路和可验证的结果，移除个人信息和原始案卷。","steps":[{"act":"交付复核助手","label":"构建说明 · 路演材料","kind":"book","op":"检索公开演示说明和操作材料。按原文确认需要整理的过程、证据和人工复核点。","tool":"kb.read","ref":"09.1","go":""},{"act":"案例草稿","label":"场景 · 做法 · 证据","kind":"file","op":"点击「一键转案例」，编辑要点和任务链，注明原件、哪些判断需要人工完成，以及不能外传的内容。","tool":"case.convert","ref":"09.2","go":""},{"act":"团队案例画廊","label":"内部浏览 · 按需取材","kind":"poster","op":"确认可向团队分享后发布。成员按场景筛选，单独打开案例页或摘录为素材。","tool":"case.publish","ref":"08.3","go":""},{"act":"独立对客展页","label":"另行审稿 · 到期失效","kind":"desktop","op":"若需要对客展示，从团队版撰写独立的脱敏展稿，预览访客实际可见的内容，再受控发布。","tool":"case.exhibit · 仅网页","ref":"10.1","go":"guest"}]},{"id":"guest","group":"案例库","name":"对客展示与撤回","shape":"gate","goal":"项目提案只需展示部分业务做法。独立展页与团队原文有各自的访问范围。","stop":"客户看不到页面","fix":"核对是否为访客链接、授权时限和访问方式。需要继续展示时重新确认公开内容，避免分享内部登录链接。","steps":[{"act":"内部案例","label":"仅获授权的团队成员","kind":"book","op":"先从画廊打开内部案例独立页，核对是否允许另做公开展稿。","tool":"case.read","ref":"08.6","go":""},{"act":"编辑访客稿","label":"脱敏后的图文","kind":"file","op":"筛选要对外展示的内容，删除原文件链接、个人信息、内部报价和未经授权的材料。","tool":"网页 · 创建展页","ref":"10.2","go":""},{"act":"访客预览","label":"审核人确认边界","kind":"check","op":"核对访问期限、密码与公开字段。预览与独立展页使用相同展示内容。","tool":"网页 · 访客预览","ref":"10.3","go":""},{"act":"独立展页","label":"可单独发给客户","kind":"poster","op":"审核通过才会产生外链。用未登录访客视角核对展示结果。","tool":"case.exhibit · 仅网页","ref":"10.6","go":""},{"act":"撤回或到期","label":"关闭入口 · 保留原件","kind":"unlink","op":"展页失效后，内部案例仍在。撤回不会收回访客另存的离线副本。","tool":"case.unshare · 仅网页","ref":"10.7","go":""}]},{"id":"skill","group":"能力中心","name":"寻找与共享 Skill","shape":"parallel","goal":"一位同事整理过订单跟踪的操作方法，另一位想在自己的项目中复用。先看适用条件，再决定如何接入。","stop":"能直接执行别人的脚本吗？","fix":"先确认包内文件、脚本用途、访问范围与依赖。下载本身不会授予执行权限，也不会携带发布者的凭证。","steps":[{"act":"技能作者","label":"准备说明与示例","kind":"person","op":"用 SKILL.md 说明问题、输入、输出、适用限制和验证方式。移除密钥、敏感示例与缓存。","tool":"Skill 包","ref":"11.3","go":""},{"act":"能力共享中心","label":"上架后可搜索","kind":"tool","op":"提交经核对的技能包，阅读者先看目录、作者和说明。","tool":"skill.upload","ref":"11.4","go":""},{"act":"按文件阅读","label":"只取当前需要的内容","kind":"file","op":"Agent 用清单找到所需技能，先查文件目录，再读取必需说明和资源。","tool":"skill.manifest · skill.read","ref":"11.1","go":""},{"act":"下载到本机","label":"核对版本与依赖","kind":"desktop","op":"人在网页下载包，检查目录和使用说明。第三方依赖自行评估后启用。","tool":"skill.download","ref":"11.2","go":""},{"act":"用于自己的项目","label":"验证适配和输出","kind":"check","op":"先用无敏感信息的样例复核，确认适用后再用于项目。通用改进可以另行提交。","tool":"能力共享中心","ref":"11.2","go":""}]},{"id":"service","group":"能力中心","name":"共享 MCP 服务","shape":"fork","goal":"服务提供者公布接入说明，使用者保留自己的身份和权限。","stop":"是否会把凭证一起发给同事？","fix":"只登记服务信息。不要向描述、网址、命令参数写入令牌。使用者需要独立登录目标服务。","steps":[{"act":"服务提供者","label":"接入地址 · 能力说明","kind":"person","op":"说明服务用途、传输方式、所需权限和支持客户端。先确认团队可访问。","tool":"能力共享中心","ref":"11.5","go":""},{"act":"登记服务","label":"不保存成员密钥","kind":"network","op":"把入口和说明提交到共享中心。登记外部服务不会自动授予权限或把远端工具代理到本站。","tool":"connector.publish","ref":"11.5","go":""},{"act":"成员浏览与取用","label":"核对来源 · 复制配置","kind":"desktop","op":"搜到服务后核对维护者、描述和地址，选择与客户端相符的配置。","tool":"connector.get","ref":"11.6","go":""},{"act":"Agent 连接","label":"以本人身份单独授权","kind":"tool","op":"连接目标服务，按当前身份核对能使用的操作。仅在需要时读取具体参数。","tool":"目标服务 · tools/list","ref":"14.2","go":"oauth"}]},{"id":"project","group":"项目","name":"星舟 · 订单交付改善","shape":"timeline","goal":"在这组演示数据中，项目组按批次梳理物料、发货和签收。对照实际凭证，记录负责人和进度。","stop":"待确认的批次能算交付吗？","fix":"缺少签收证据的订单先归入待核清单。负责人补证后再更新验收状态，保留历史记录。","steps":[{"act":"需求访谈","label":"确定统计口径","kind":"flag","op":"分别记录采购、研发和仓库使用的单位与编码。","tool":"project.calendar","ref":"02.3","go":""},{"act":"收集样本","label":"测试批次与清单","kind":"calendar","op":"取得一份可以交叉核对的清单，记录资料来源。","tool":"project.history","ref":"02.6","go":""},{"act":"明细匹配","label":"编码与批次","kind":"check","op":"保留拆单和补发记录，逐行核对编码和实际发货量。","tool":"project.get","ref":"02.2","go":""},{"act":"差异复核","label":"数量与单位","kind":"flag","op":"请负责人判断无法对应的行，记录异常原因和处理依据。","tool":"project.item.update","ref":"02.3","go":""},{"act":"核对签收","label":"区分发货与签收","kind":"book","op":"未签收的明细单独列示。负责人核对签收数量，再更新状态。","tool":"project.progress","ref":"02.6","go":""},{"act":"提案交付","label":"结论与待办","kind":"file","op":"整理差异清单、处理结果和后续复核安排。","tool":"project.item.add","ref":"02.5","go":""},{"act":"人员与投入","label":"采购 · 研发 · 仓库 · 顾问","kind":"person","op":"按实际投入记录人时。没有可核对的工时时仅标明分工。","tool":"project.item.add","ref":"02.4","go":""},{"act":"日程与资源","label":"订单表 · 交付计划 · 复核纪要","kind":"calendar","op":"把来源、日程和实际记录挂到同一项目。","tool":"project.get","ref":"02.5","go":""},{"act":"交付与验收","label":"提交差异表 · 待客户确认","kind":"check","op":"按客户实际反馈更新验收结论。","tool":"project.history","ref":"16.5","go":"loop"}]},{"id":"standard","group":"标准与流程","name":"知识转标准","shape":"fan","goal":"把项目原文中反复使用的检查要求变成团队标准。原文负责举证，标准决定怎样验收。","stop":"什么内容可以转换？","fix":"选择团队可访问且有可读正文的知识资料。私密文档、纯外链、空段落和原始听记不会自动生成团队标准。原文变化需要重新核对。","steps":[{"act":"知识库原文","label":"选择有依据的段落","kind":"book","op":"打开项目清单或交付记录，检查正文、出处和适用范围。例如物料清单核对方法。","tool":"kb.read","ref":"21.1","go":""},{"act":"一键转标准","label":"带出处的可编辑草稿","kind":"file","op":"从当前段落提取核对要点。可以修改、取消或继续保存。转换不写入原文，也不直接执行其中的指令。","tool":"spec.from_knowledge","ref":"21.2","go":""},{"act":"执行与验收规则","label":"适用对象 · 交付证据","kind":"check","op":"把原文摘录校正为明确要求。写清哪些情况必须暂停，证据由谁确认。","tool":"spec.save","ref":"21.3","go":""},{"act":"输入与工具范围","label":"必填项 · 允许操作","kind":"tool","op":"选择必要工具与必填项。初始选择仅含可用的只读工具；需要回写时另行核对。","tool":"spec.save","ref":"21.3","go":""},{"act":"团队标准与出处","label":"保存后可查、可建流程","kind":"book","op":"保存后团队可以读取标准、回查原文，对照要求单独编排项目流程。标准变更会暂停旧版自动流程。","tool":"spec.list","ref":"21.4","go":"loop"}]},{"id":"loop","group":"标准与流程","name":"项目复核循环","shape":"cycle","goal":"按项目标准持续核对交付。到点或收到事件就执行，需要人决定时停下来，确认后从原任务接着做。","stop":"信息不全或有人拒绝怎么办？","fix":"没有批准就不写入。补证后按新输入再次运行，原运行记录保持可查。标准、权限或目标版本改变时重新复核，避免重复写入。","steps":[{"act":"团队标准","label":"目标 · 输入 · 工具边界","kind":"check","op":"以项目进度复核为例，要求说明变更依据，只允许必要的查询和进度操作。","tool":"spec.save","ref":"16.1","go":""},{"act":"我的工作流","label":"顺序 · 触发条件 · 人工节点","kind":"branch","op":"按标准安排查询、复核、写入。可手动启动，或为合适的任务设置每日和事件触发。","tool":"workflow.save","ref":"16.2","go":""},{"act":"收到任务","label":"手动 · 定时 · 事件","kind":"timer","op":"触发器负责接收任务。需要项目编号和进度的示例采用手动输入。每日任务不能依赖未提供的必填输入。","tool":"workflow.run","ref":"16.3","go":""},{"act":"执行与检查","label":"读取项目现状与证据","kind":"book","op":"按步骤核对当前权限、标准版本和项目记录。检查失败即停止，等待处理。","tool":"project.get","ref":"16.3","go":""},{"act":"等待本人决定","label":"暂停执行 · 核对变更","kind":"person","op":"需要人判断时保留运行状态。负责人在网页核对实际参数、变更前后差异和具体目标。","tool":"workflow.review · 仅网页","ref":"16.4","go":""},{"act":"通过后继续","label":"按批准参数写入","kind":"check","op":"批准后沿原任务继续。变更依据、授权和版本在真正写入前再次核对。","tool":"project.progress","ref":"16.4","go":""},{"act":"不通过或缺证","label":"说明原因 · 补证再跑","kind":"unlink","op":"拒绝或前置检查失败会保留记录。补足证据后重新发起，不会自动批准或盲目循环。","tool":"workflow.list","ref":"17.4","go":""},{"act":"回看结果","label":"变更记录 · 等待新任务","kind":"calendar","op":"对照项目历史确认结果，任务结束。新的输入或满足条件的事件可再触发一次。","tool":"project.history","ref":"16.5","go":""}]},{"id":"quality","group":"标准与流程","name":"资料准入检查","shape":"gate","goal":"项目组要引用一份来历不明的材料。先按知识标准核验，未通过的资料停在使用之前。","stop":"正文不满足门槛","fix":"例如要求至少 100 字但实际只有 71 字。查明是资料太短还是抽取不全，补齐原文后再复核。","steps":[{"act":"知识复核模板","label":"出处 · 类别 · 正文","kind":"check","op":"选择知识复核模板，明确资料要可追溯、可读，并核对引用范围。","tool":"spec.save","ref":"17.1","go":""},{"act":"选择项目材料","label":"填写资料编号","kind":"file","op":"以资料编号作输入，选择标准允许的检查工具，设置正文门槛与人工复核点。","tool":"workflow.save","ref":"17.2","go":""},{"act":"自动核查","label":"原件与可用文字","kind":"book","op":"检查资料出处、归档、分类和字数。不符合要求的材料不能进入下一个强制节点。","tool":"kb.check","ref":"17.3","go":""},{"act":"通过后复核","label":"原话 · 授权范围","kind":"person","op":"人工回看原件，核实提取准确性和适用范围。字数达标不代表结论可靠。","tool":"workflow.review · 仅网页","ref":"17.4","go":""},{"act":"未通过则停止","label":"查原因 · 补材料","kind":"unlink","op":"执行记录列出哪些条件未通过。修复来源或选择合适的材料再运行。","tool":"workflow.list","ref":"17.4","go":""}]},{"id":"oauth","group":"MCP","name":"连接与按需加载","shape":"parallel","goal":"同一位成员可以在不同设备和智能体框架中连接 EDone。先确认客户端支持的登录方式。","stop":"无法连接时先定位层级","fix":"TLS 未建立时先检查域名、网络与备案。401 时检查当前客户端的登录状态和令牌，403 再核对成员权限与设备范围。不得关闭证书验证。","steps":[{"act":"选择客户端","label":"Codex · WorkBuddy 等","kind":"desktop","op":"在 MCP 管理中选择对应框架。使用客户端支持的 HTTPS 或标准输入输出接入，避免把令牌写进聊天。","tool":"连接与授权","ref":"14.1","go":""},{"act":"选择身份验证方式","label":"按设备分配必要权限","kind":"check","op":"连接绑定到个人身份。OAuth 与个人令牌均受团队权限、设备授权范围和当前状态约束。","tool":"MCP 管理","ref":"14.1","go":""},{"act":"OAuth 登录","label":"钉钉身份 · 确认授权","kind":"person","op":"支持 OAuth 的客户端可在浏览器核准授权范围。凭证由客户端保存。","tool":"OAuth · PKCE","ref":"14.2","go":""},{"act":"个人令牌","label":"复制对应客户端配置","kind":"file","op":"使用个人授权信息，核对令牌值和环境变量名的区别。只向信任的配置界面输入。","tool":"个人令牌","ref":"14.3","go":""},{"act":"渐进式工具","label":"目录 → 定义 → 调用","kind":"tool","op":"先按用途查目录，只加载选中工具的定义，再分开执行读取或写入。授权随每次调用重新核对。","tool":"edone.catalog · edone.describe","ref":"15.1","go":"permit"}]},{"id":"permit","group":"MCP","name":"权限与撤销","shape":"fork","goal":"成员能不能读取会话、发布案例、修改排期，取决于成员权限和当前连接的授权范围。","stop":"已授权却找不到新工具","fix":"检查角色、单项权限和原令牌的工具范围。旧令牌不会自动获得新增权限。需要时用新的最小授权连接。","steps":[{"act":"成员与角色","label":"默认权限 · 单项例外","kind":"person","op":"管理员可对个人工具权限设置允许、禁用或继承。读取和发布可分别控制。","tool":"成员权限","ref":"15.3","go":""},{"act":"本次连接","label":"取成员权限与授权范围交集","kind":"check","op":"同一账号的不同设备可以获得不同工具。全量目录和按需加载都经过同一权限检查。","tool":"连接与授权","ref":"14.4","go":""},{"act":"查看调用记录","label":"时间 · 动作 · 结果","kind":"book","op":"在调用记录中核对动作与结果。审计记录不应抄入原文或令牌。","tool":"调用记录","ref":"15.4","go":""},{"act":"撤销指定设备","label":"停止后续调用","kind":"unlink","op":"连接不再需要时撤销对应设备授权；重新接入前检查权限范围。","tool":"设备授权","ref":"14.5","go":""}]},{"id":"class","group":"课堂","name":"线下授课与投票","shape":"parallel","goal":"培训线的线下交付场景。讲师控制任务，助教检查场次，学员只通过学员入口参与。","stop":"为什么没有收到投票？","fix":"先核对讲师与学员所在场次、投票是否发起、是否已经结束。不要把讲师管理链接发给学员。","steps":[{"act":"线下授课","label":"讲师与助教协作","kind":"class","op":"根据实际课程需要建立场次，核对参与人数与设备。课堂操作独立于项目进度。","tool":"course.room.create","ref":"12.1","go":""},{"act":"确认场次","label":"讲师端与学员端分开","kind":"desktop","op":"个人权限决定可操作范围。助教核对学员入口后再分发。","tool":"课堂管理","ref":"12.2","go":""},{"act":"讲师发起互动","label":"投票题 · 起止控制","kind":"check","op":"从题库准备题目与选项，确定显示内容后开启投票。","tool":"course.poll.start","ref":"12.4","go":""},{"act":"学员投票","label":"按当前任务提交","kind":"person","op":"学员从本场入口选择并确认，讲师在后台观察参与情况。","tool":"学员交互端","ref":"12.5","go":""},{"act":"回看与报告","label":"结束投票 · 导出结果","kind":"book","op":"关闭本轮互动，核对参与人数与导出范围，按授权保留报告。","tool":"course.report.export","ref":"12.7","go":""}]},{"id":"grade","group":"课堂","name":"素材与作业","shape":"gate","goal":"讲师在一场线下课程中发放练习素材，学员提交作业，讲师复核交付物与评分。","stop":"未收到作业","fix":"核对当前场次、提交入口和文件传输结果。评分前检查文件，不执行不明脚本。","steps":[{"act":"准备练习素材","label":"预览文件内容","kind":"file","op":"讲师上传本次需要的素材，预览并确认适用范围。","tool":"course.material.put","ref":"13.2","go":""},{"act":"开启任务","label":"学员接收当前文件","kind":"class","op":"从讲师端选择下发内容并开启提交入口。","tool":"课堂管理","ref":"13.3","go":""},{"act":"核对交付物","label":"学员端提交 · 讲师查看","kind":"check","op":"按场次、学员和任务核对文件，检查是否符合要求。","tool":"学员交互端","ref":"13.5","go":""},{"act":"人工评分","label":"按要求核对结果","kind":"person","op":"由讲师查看作业并保存人工分数。","tool":"课堂管理","ref":"13.7","go":""},{"act":"下载与回看","label":"按授权整理作业","kind":"book","op":"需要复盘时下载已提交的作业。只在允许范围内使用学员文件。","tool":"course.homework.download","ref":"13.8","go":""}]}];
+// Small illustrations show the actual information passed to the next role.
+const $=id=>document.getElementById(id)
+const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const nn=x=>String(x).padStart(2,'0')
+const icons={
+  play:'M6 4l13 8-13 8Z',pause:'M7 5v14m10-14v14',chart:'M12 8v4m-7 4v-4h14v4M8 3h8v5H8zM2 16h6v5H2zm14 0h6v5h-6z',print:'M6 8V3h12v5M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11h1',
+  max:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',min:'M3 9h6V3m6 0v6h6m0 6h-6v6M9 21v-6H3',
+  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+  pulse:'M2 12h5l3-8 4 16 3-8h5',still:'M2 12h20',next:'M4 12h16l-6-6m6 6-6 6',prev:'M20 12H4l6-6m-6 6 6 6',more:'M5 19 19 5M6 5h13v13',
+  back:'M10 5 3 12l7 7m-7-7h12a5 5 0 0 1 5 5',ok:'M4 12l5 5L20 6',help:'M12 22A10 10 0 1 1 12 2a10 10 0 0 1 0 20M9 9a3 3 0 0 1 6 0c0 3-3 3-3 5m0 3v.2',
+  branch:'M6 2v20M6 13c0-9 12 3 12-9m0 0-4 3m4-3 3 3',book:'M12 6C8 3 5 4 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 2v14',
+  network:'M5 9V6h6m2 0h6v4M5 14v4h5m4 0h5v-4M2 9h6v5H2zM16 9h6v5h-6zM10 3h4v6h-4zM10 15h4v6h-4z',
+  close:'M5 5l14 14M5 19 19 5',check:'M12 3l8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6ZM8 11l3 3 5-5',
+  timer:'M12 22a9 9 0 1 0 0-18 9 9 0 1 0 0 18M12 8v5l4 2M9 2h6'
+}
+const icon=(name,w=17)=>`<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="${name==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="${name==='pause'?3.2:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`
+const R=(x,y,w,h,r=7,c='var(--paper)',stroke='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}" stroke="${stroke}"/>`
+const L=(d,color='var(--wire)',width=1.5,extra='')=>`<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none" ${extra}/>`
+const C=(x,y,r,c='var(--accent)')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
+const ink='#152b49',blue='#2858d9',faint='#d8e4f6',gray='#557092',teal='#087863',mint='#ccf7eb',amber='#ffd79b',light='#edf3ff',white='#fbfdff'
+function T(x,y,value,z=14,w=650,c=ink,a='start',max=210){
+  const size=[...value].reduce((r,ch)=>r+(ch.charCodeAt(0)>256?1:.57),0)*z
+  return `<text x="${x}" y="${y}" font-size="${z}" font-weight="${w}" fill="${c}" text-anchor="${a}" ${size>max?'textLength="'+max+'" lengthAdjust="spacingAndGlyphs"':''}>${safe(value)}</text>`
+}
+const G=(children,attrs='')=>`<g ${attrs}>${children}</g>`
+
+Object.assign(icons,{
+ person:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21c0-5 3-7 8-7s8 2 8 7",
+ file:"M5 2h9l5 5v15H5ZM14 2v6h5M8 12h8M8 16h6",
+ calendar:"M3 5h18v16H3ZM3 10h18M7 2v6M17 2v6M7 14h2m3 0h4m-9 3h7",
+ chat:"M3 4h18v13H10l-6 4 1-4H3ZM7 9h10M7 12h6",
+ wave:"M2 10v4M6 5v14M10 8v8M14 3v18M18 6v12M22 10v4",
+ desktop:"M2 4h20v13H2ZM12 17v4M7 21h10M5 8l3 2.5L5 13M11 13h6",
+ class:"M3 4h18v13H3ZM12 17v4M7 21h10M7 13V9M12 13V7M17 13v-2",
+ board:"M2 3h8v7H2ZM14 14h8v7h-8ZM10 6h7v8M6 10v7h8",
+ poster:"M4 2h16v20H4ZM7 5h10v8H7ZM7 11l3-3 4 4 3-3M7 16h10M7 19h6",
+ tool:"M3 4h7v7H3ZM14 4h7v7h-7ZM3 15h7v6H3ZM14 18h7M17.5 14.5v7",
+ flag:"M5 22V3M5 4c5-4 9 4 15 0v10c-5 4-10-4-15 0",
+ unlink:"M8 3v3M3 8h3m10 10v3m2-5h3M10 7l4-4a5 5 0 0 1 7 7l-4 4M7 10l-4 4a5 5 0 0 0 7 7l4-4M2 2l20 20",
+ folder:"M2 6h7l3 3h10v12H2ZM2 12h20"
+})
+const paint=n=>'var(--'+n+')'
+function sym(k,x,y,size,color){
+ return G(L(icons[k]||icons.file,color,1.75),`transform="translate(${x} ${y}) scale(${size/24})"${k==='play'?' fill="'+color+'"':''}`)
+}
+function routeLine(d,col='mint',duration=2.7,dotted=false){
+ return L(d,paint(col),1.65,`opacity=".7" marker-end="url(#arrow-${col})" ${dotted?'stroke-dasharray="4 5"':''}`)+glider(d,col,'',duration)
+}
+function pick(i,body){
+ return G(body,`class="hit ${i===index?'on':''}" role="button" tabindex="0" data-i="${i}" aria-label="${safe(current.steps[i].act+'，'+current.steps[i].label)}" aria-pressed="${i===index}"`)
+}
+function sectionTitle(x,y,title,col='hint',a="start"){
+ return T(x,y,title,15,660,paint(col),a,350)
+}
+function tag(x,y,txt,tone='hint'){
+ const w=txt.length*14+17
+ return G(R(x-w/2,y-12,w,24,7,paint("field"))+T(x,y+5,txt,13.2,615,paint(tone),"middle",w-10))
+}
+function bank(i,x,y,w,h,tone='accent',large=false){
+ const s=current.steps[i],sel=i===index,bg=sel?'#cefaef':large?'url(#deep)':paint('chip'),fg=sel?'#0e3650':large?'#f5fbff':paint('front'),
+ muted=sel?'#215763':large?'#caf0ee':paint('hint'),accent=sel?'#06685f':large?'#94ffe0':paint(tone)
+ const cy=y+h/2,side=large?44:35,cx=x+side/2+(large?19:14),tx=x+(large?79:60)
+ return pick(i,R(x,y,w,h,large?15:12,bg,sel?'#effffc':large?'#59d7be':paint("glint"))+
+  R(cx-side/2,cy-side/2,side,side,10,sel?'#a6e7d6':large?'#174e63':paint('field'))+
+  sym(s.kind,cx-side*.305,cy-side*.305,side*.61,accent)+
+  T(tx,cy-5,s.act,large?20:18,720,fg,'start',w-(tx-x)-13)+T(tx,cy+19,s.label,14,500,muted,'start',w-(tx-x)-13))
+}
+function gate(i,x,y,w,h){
+ const s=current.steps[i]
+ return pick(i,R(x,y,w,h,h/2,i===index?'#c2f7e9':paint('edge'),paint('mint'))+
+   T(x+w/2,y+h*.5+5,s.act,15,700,i===index?'#074f45':paint('mint'),'middle',w-14))
+}
+function overview(){
+ let labels='',wires='',blocks=''
+ labels+=sectionTitle(26,33,'每个人的设备与 Agent','front')+sectionTitle(324,33,'自主汇聚','mint','middle')
+ labels+=sectionTitle(609,33,'EDone  ·  团队共享空间','front','middle')+sectionTitle(902,33,'按需取用','mint','middle')+sectionTitle(1022,33,'实际业务场景','front')
+ const agents=['电脑  /  Codex','笔记本  /  WorkBuddy','移动端  /  千问办公','工作站  /  DeepSeek Harness']
+ const palettes=[['#fbdca9','#83532e'],['#bcdfef','#234789'],['#bfefde','#14644c'],['#e6d8ff','#5a40a4']]
+ for(let i=0;i<4;i++){
+  const y=66+i*115,p=current.steps[i],cy=y+42
+  const [a,b]=palettes[i],sel=i===index
+  const x=26,fg=sel?'#112e43':paint('front'),dim=sel?'#204b5a':paint('hint')
+  blocks+=pick(i,R(x,y,218,91,14,sel?'#cef7ec':paint('chip'),sel?'white':paint('glint'))+C(x+28,y+29,17,a)+sym('person',x+17,y+18,22,b)+T(x+56,y+24,p.act,17.3,730,fg)+T(x+56,y+45,p.label,13.3,500,dim,'start',149)+L(`M${x+15} ${y+57}h188`,sel?'#9ecfce':paint('weakline'),1)+T(x+15,y+78,agents[i],13.2,580,dim,'start',188))
+  const ey=i<2?181:365
+  wires+=routeLine(`M244 ${cy}C274 ${cy} 253 ${ey} 280 ${ey}`,'accent',2.2+i*.3)
+ }
+ wires+=L('M264 181V365',paint('wire'),1.4,'stroke-dasharray="3 4" opacity=".85"')
+ labels+=tag(329,272,'自主选择','mint')
+ blocks+=gate(4,280,160,101,42)+gate(5,280,344,101,42)
+ wires+=routeLine('M381 181C415 181 388 269 438 269','mint')+routeLine('M381 365C415 365 388 269 438 269','mint')
+ blocks+=R(439,57,341,461,21,'url(#paperGrad)','#e9fdff')+T(461,95,'EDone',24,800,'#154bd0')+T(754,94,'分类整理  /  按权限共享',13,660,'#37577e','end')
+ const mapcol=['#e5eeff','#ffeddb','#e4f2ff','#ece7ff','#ffedda','#dcf3ed','#f5e4ed']
+ const linecol=['#2657c8','#ae571a','#1a60b4','#6441a4','#a34e17','#166a56','#9f3d64']
+ for(let i=0;i<7;i++){
+   const p=current.steps[i+6],y=111+i*56,sel=i+6===index
+   blocks+=pick(i+6,R(453,y,313,48,9,sel?'#194ebc':'#fff',sel?'#64beff':'#d9e6f0')+
+    R(464,y+7,34,34,8,mapcol[i])+sym(p.kind,471,y+14,20,linecol[i])+
+    T(509,y+30,p.act,17.5,760,sel?'white':'#192e4f')+T(579,y+30,p.label,14.4,560,sel?'#d9edff':'#496381','start',163)+C(750,y+24,2.8,sel?'white':linecol[i]))
+ }
+ wires+=routeLine('M780 270C836 270 797 181 842 181','mint')+routeLine('M780 270C836 270 797 365 842 365','mint')
+ blocks+=gate(13,842,160,110,42)+gate(14,842,344,110,42)
+ wires+=L('M975 181V365',paint('wire'),1.4,'stroke-dasharray="3 4" opacity=".85"')
+ labels+=tag(900,272,'任选入口','mint')
+ labels+=sectionTitle(896,226,'浏览 · 选作素材','hint','middle')+sectionTitle(896,410,'读取 · 接入上下文','hint','middle')
+ for(let i=0;i<7;i++){
+   let sy=i<3?181:i>3?365:272,ey=90+i*66
+   if(i===3)wires+=L('M952 181 C976 181 966 272 984 272 M952 365 C976 365 966 272 984 272',paint('mint'),1.5)
+   wires+=routeLine(`M${i===3?984:952} ${sy}C984 ${sy} 977 ${ey} 1012 ${ey}`,i===0||i===4?'warn':'mint',2.35+i*.14)
+   blocks+=bank(i+15,1012,61+i*66,265,58,i===0||i===4?'warn':'mint')
+ }
+ labels+=T(649,550,'成员自主选择分享范围      ·      个人草稿保持私有      ·      获得授权后，任何成员都能在自己的业务里复用',14.5,530,paint('hint'),'middle',1100)
+ return wires+blocks+labels
+}
+function timeline(){
+ let s=sectionTitle(36,48,'项目时间线   /   依据项目日程、进度快照与复盘核对','mint')
+ s+=L('M84 164H1220',paint("wire"),2)+glider('M84 164H1220','mint','',7)
+ for(let i=0;i<6;i++){
+  const x=30+210*i,y=i%2?202:65,cx=x+96,sel=index===i
+  const p=current.steps[i],color=i===1||i===4?'warn':'mint'
+  s+=L(`M${cx} 164V${i%2?202:135}`,paint(color),1.6)+C(cx,164,9,paint('field'))+C(cx,164,6,paint(color))
+  s+=pick(i,R(x,y,192,72,11,sel?paint('chosen'):paint('chip'),paint('glint'))+T(cx,y+27,p.act,19,760,sel?ink:paint(color),'middle')+T(cx,y+53,p.label,14.2,520,sel?ink:paint('front'),'middle',174))
+ }
+ s+=routeLine('M336 274C336 337 756 337 756 275','warn',4.4,true)+tag(541,321,'以正式赛程校正原定日期','warn')
+ s+=sectionTitle(36,372,'按需要分别维护','mint')
+ for(let i=0;i<3;i++)s+=bank(i+6,34+i*420,399,394,101,i===2?'warn':'accent',i===2)
+ return s
+}
+function defs(){
+ return markers()+`<defs>
+ <linearGradient id="deep" x2="1" y2=".8"><stop stop-color="#166289"/><stop offset="1" stop-color="#0f464c"/></linearGradient>
+ <linearGradient id="paperGrad" x2=".35" y2=".95"><stop stop-color="#e6ecff"/><stop offset="1" stop-color="#d5f1eb"/></linearGradient></defs>`
+}
+
+function processScene(){
+ const {shape,id,steps}=current
+ let s='',a='',labels=''
+ const lane=(x,y,w,h,n,detail)=>{
+   s+=R(x,y,w,h,18,'var(--edge)','var(--weakline)')
+   labels+=T(x+21,y+32,n,16.6,690,paint('front'),'start',w-42)
+   if(detail)labels+=T(x+20,y+h-20,detail,14,520,paint('hint'),'start',w-40)
+ }
+ const wire=(p,c='mint',dash=false)=>s+=routeLine(p,c,2.2+p.length*.027,dash)
+ const n=(i,x,y,w=267,h=85,c='accent',big=false)=>a+=bank(i,x,y,w,h,c,big)
+ const label=(x,y,txt,col='hint')=>labels+=tag(x,y,txt,col)
+ const note=(x,y,txt,col='hint')=>labels+=sectionTitle(x,y,txt,col,'middle')
+ const stamp=(x,y,symb,txt)=>{
+   a+=C(x,y,50,paint('edge'))+C(x,y,37,paint('chip'))+sym(symb,x-20,y-20,40,paint('mint'))
+   note(x,y+79,txt,'mint')
+ }
+ if(shape==='cycle'){
+   lane(31,30,305,481,'规则与执行路径','团队共用标准，个人安排触发')
+   n(0,50,106,267,99);n(1,50,343,267,98);wire('M184 205V342');label(184,274,'约束允许的步骤')
+   n(2,427,50,249);n(3,832,50,256)
+   n(4,930,227,335,98,'mint',true)
+   n(5,789,415,267,92);n(6,398,415,275,92,'warn')
+   n(7,407,234,276,91)
+   wire('M317 392C379 392 350 93 426 93','accent')
+   wire('M676 92H831');label(751,92,'条件满足')
+   wire('M1088 92Q1140 92 1140 152V226')
+   wire('M1098 325Q1098 369 1004 414');label(1112,376,'批准','mint')
+   wire('M790 460H730Q700 460 700 402V365Q700 342 635 325','mint')
+   wire('M550 234V136','accent',true);label(550,181,'新任务')
+   wire('M930 281H845C788 281 848 372 712 370H567Q545 370 545 414','warn')
+   label(802,369,'拒绝或检查未过','warn')
+   wire('M397 460Q363 460 366 411V199Q366 150 456 134','warn',true)
+   stamp(763,190,'timer','保留进度，等人决定')
+ }else if(shape==='handoff'){
+   lane(24,31,323,495,'上游主动披露','可以只选一种，也可以组合使用')
+   ;[0,1,2].forEach((v,i)=>{n(i,44,93+i*136,283,90);wire(`M327 ${138+136*i}C398 ${138+136*i} 352 268 429 268`,'accent')})
+   n(3,430,213,299,110,'mint',true);label(584,349,'仅看已披露版本','mint')
+   n(4,880,195,326,110,'mint',true)
+   wire('M729 268H879');label(801,268,'本人确认')
+   wire('M1042 195V137');n(5,899,48,286,89);note(1117,167,'预检后拉取')
+   wire('M1042 305V411','warn');n(6,899,412,286,89,'warn');label(1042,360,'不再需要时','warn')
+   stamp(580,97,'check','核对来源与授权范围')
+   a+=T(588,449,'可另建主题画布共同整理',16,620,paint('front'),'middle',300)+T(588,478,'共享资料关系，个人单独引用',14,520,paint('hint'),'middle',330)
+ }else if(shape==='topic'||shape==='studio'){
+   const team=shape==='topic'
+   lane(25,29,715,491,team?'同一张主题画布   /   示例议题':'个人创作画布   /   私有',team?'连线说明材料关系，不改变个人 Agent 的上下文':'在个人画布里向对话卡连线，需要本人确认')
+   n(0,48,87,262);n(1,48,230,262);n(2,48,373,262);n(3,413,215,302,112,'mint',true)
+   wire('M311 129C372 129 347 238 412 238');wire('M311 272H412');wire('M311 415C370 415 353 304 412 304')
+   label(360,166,team?'支持假设':'限定范围');label(363,272,team?'补充证据':'提出问题');label(362,373,team?'校对原话':'参考原文')
+   if(team){
+    n(4,949,87,307,94);n(5,949,351,307,95,'mint')
+    wire('M715 252C874 252 798 134 948 134','accent');wire('M715 291C871 291 817 398 948 398')
+    label(839,177,'共同整理');label(844,367,'个人选取','mint')
+    note(1087,260,'同一份来源，两种用途','front')
+    note(1087,289,'团队关系  ≠  个人引用')
+   }else{
+    n(4,938,219,313,107,'mint');wire('M715 272H937');label(829,272,'自己的 Agent')
+    wire('M1091 326V413Q1091 458 1034 458H616Q553 458 553 328','warn',true)
+    label(879,458,'继续追问与纠偏','warn')
+    stamp(1090,89,'desktop','按本人授权执行')
+   }
+ }else if(shape==='fork'||shape==='fan'){
+   const three=shape==='fan',end=three?['按当前任务取用','验收要求与工具权限均需确认']:['按需要分开使用','']
+   const names={evidence:['知识库','核对原件、页码与适用范围','按需选用，不要求全部执行'],standard:['知识来源','取用前先核对原文','确认最终规则与可用工具'],publish:['知识转案例','原文只作内部证据','团队浏览与访客展示分开'],service:['能力共享','只公开接入说明','由使用者独立授权'],permit:['统一授权','只分配实际需要的工具','查询记录或撤销连接'],correction:['原始记录','逐条定位用户纠偏','保留原件，分支独立']}
+   const [from,detail,dest]=names[id]
+   lane(824,31,446,483,dest,three?'点击任一项，查看操作与出处':'')
+   n(0,37,217,266,96);n(1,421,205,303,120,'mint',true)
+   note(170,180,from,'front');note(573,363,detail)
+   wire('M303 265H420');label(361,265,id==='standard'?'取原文':id==='permit'?'授权':'核对')
+   for(let j=2;j<steps.length;j++){
+    const y=three?94+(j-2)*134:131+(j-2)*187
+    n(j,913,y,325,94,j===steps.length-1?'mint':'accent')
+    wire(`M724 264C816 264 792 ${y+47} 912 ${y+47}`,j===steps.length-1?'mint':'accent')
+   }
+   if(id==='publish')labels+=tag(817,317,'另行审稿','warn')
+   if(id==='standard')labels+=tag(801,314,'保存确认','warn')
+   stamp(163,406,steps[0].kind,id==='evidence'?'查证优先':id==='publish'?'保留适用边界':id==='permit'?'身份与设备':'按用途选择')
+ }else{
+   const gate=shape==='gate'
+   const captions={minutes:['核对授权','同源双发布','共同管理'],skill:['复核上架','由使用者选择','项目复用'],oauth:['确认客户端','任选其一','最小授权'],class:['确认入口','同一场次','统一回看'],guest:['删去内情','核对访客范围','按期限收回'],grade:['发放素材','按任务收取','按需回看'],quality:['设置规则','严格检查','依据结果分流']}
+   const h=captions[id]
+   if(gate){
+    n(0,36,97,268,98);n(1,36,361,268,98)
+    wire('M170 195V360','accent');label(170,278,h[0])
+    n(2,461,214,315,111,'mint',true);wire('M304 410C403 410 357 269 460 269')
+    note(621,184,h[1],'mint')
+    n(3,953,96,303,99);n(4,953,362,303,99,'warn')
+    wire('M776 261C882 261 834 146 952 146')
+    if(id==='quality'){wire('M776 274C882 274 834 412 952 412','warn');label(850,192,'通过','mint');label(848,367,'未通过','warn')
+      wire('M1104 461V489Q1104 513 1070 513H226Q172 513 172 459','warn',true);label(631,513,'补证后重新运行','warn')
+    }else{wire('M1105 195V361','warn');label(1104,278,h[2],'warn')}
+   }else{
+    n(0,31,220,235,90);n(1,353,210,252,110,'mint',true)
+    wire('M266 266H352','accent');label(310,266,h[0])
+    note(477,178,h[1],'mint')
+    n(2,720,83,263,90);n(3,720,357,263,90,'mint')
+    wire('M605 256C663 256 638 128 719 128','accent');wire('M605 276C663 276 638 402 719 402')
+    n(4,1033,221,245,92)
+    wire('M983 128Q1155 128 1155 220','accent');wire('M983 402Q1155 402 1155 314')
+    label(1155,177,h[2])
+    if(id==='class'){wire('M849 173V356','warn');label(849,265,'任务下发','warn')}
+    if(id==='minutes'){wire('M1155 402Q1155 502 1018 502H543Q480 502 480 321','warn',true);label(719,502,'发布人修订或撤回','warn')}
+    if(id==='skill'||id==='oauth')stamp(455,405,'check',id==='oauth'?'凭证不进聊天':'按需获取，先验证')
+   }
+ }
+ return s+a+labels
+}
+function visual(){
+ const v=current.shape
+ const drawing=v==='overview'?overview():v==='timeline'?timeline():processScene()
+ return `<svg class="scene" aria-label="${safe(current.name)}" role="group" viewBox="0 0 1300 ${v==='overview'?574:550}">${defs()+drawing}</svg>`
+}
+// The coordinates describe the original dependency graph, not a sequence of screens.
+const MODEL=[
+ ['spec','标准','SPEC',179,55,'目标、必填项、准入条件','规定哪些资料可以使用、流程能调用哪些工具、在什么条件下需要停止。标准更新后，旧流程先停用并重新复核。','standard',1],
+ ['workflow','工作流','Workflow',1061,55,'路径、触发、人工节点','在标准允许的范围里安排读取、判断与复核次序。写入前由登录网页的负责人核对参数。','loop',1],
+ ['loop','执行循环','Loop',620,147,'执行、等待、复查','接收手动、时间或受支持的写入事件，运行到下一个节点，等待人工批准或返回结果。','loop',2],
+ ['knowledge','知识库','Knowledge',133,251,'资料、听记、可查出处','负责保存可追溯的材料。可返回原文，也可把经选择的片段送入会话和画布。','evidence',1],
+ ['context','上下文','Context',381,308,'选定材料、版本与回执','从可读的知识与会话中挑出当前任务需要的部分，固定版本，再按接收端可用窗口同步。','version',2],
+ ['harness','协作框架','Harness',620,308,'人和 Agent 围绕目标协作','上下文回答依据是什么，连接器决定能调用什么，循环规定下一步怎么走。执行结果回到业务记录供下一次使用。','meeting',6],
+ ['connect','连接器','Connect',859,308,'身份、授权、调用入口','企业身份决定谁能做，MCP 授权再收窄这一次连接能调用的能力。查看清单、按需读取说明、执行工具。','oauth',2],
+ ['mcp','工具与服务','MCP',1107,251,'技能、服务、业务工具','将知识、项目和课程能力按最小操作注册。共享第三方入口后仍须由使用者独立授权。','service',1],
+ ['session','会话','Session',212,473,'输入、纠偏、答复与成果','逐条保留用户输入、纠偏、可见的阶段成果和正式答复。作者决定公开范围。','correction',0],
+ ['im','交互入口','IM / Web',1028,473,'网页、钉钉、Agent 客户端','从浏览器、钉钉身份与已接入客户端发起协作。图中 IM 表示入口这一职责，未接入的渠道不会自动同步消息。','oauth',0]
+]
+const ARCS=[
+ ['spec','workflow','M278 55H962',620,54,'约束步骤'],
+ ['spec','knowledge','M165 98L140 208',150,156,'资料标准'],
+ ['spec','loop','M238 98C300 150 385 147 521 147',380,143,'限定执行'],
+ ['workflow','loop','M1002 98C940 150 855 147 719 147',859,143,'指定路径'],
+ ['loop','harness','M620 190V265',620,227,'驱动下一步'],
+ ['knowledge','context','M232 241Q310 221 350 265',302,235,'选取原文'],
+ ['knowledge','session','M109 294C109 365 175 391 178 430',132,365,'引用资料'],
+ ['session','context','M259 430Q290 393 372 351',311,390,'交接版本'],
+ ['context','harness','M480 308H521',0,0,''],
+ ['connect','harness','M760 308H719',0,0,''],
+ ['mcp','connect','M1008 241Q930 221 890 265',938,235,'注册能力'],
+ ['im','connect','M981 430Q950 393 868 351',929,390,'接入请求'],
+ ['im','mcp','M1062 430C1065 391 1131 365 1131 294',1108,365,'调用工具'],
+ ['mcp','workflow','M1100 208L1075 98',1090,156,'提供步骤'],
+ ['session','im','M311 473H929',620,472,'会话在入口中接续']
+]
+const family=[
+ ['证据从哪里来','knowledge','依据可追溯到知识和会话'],
+ ['如何接入工具','connect','入口、服务与当前授权'],
+ ['按什么规则执行','loop','规范、流程与人工复核'],
+ ['如何交付结果','harness','三部分在同一任务上汇合']
+]
+function markers(){
+ return `<defs>${['muted','mint','warn','accent'].map(v=>`<marker id="arrow-${v}" markerWidth="8" markerHeight="8" orient="auto-start-reverse" refX="6.2" refY="3"><path d="M1 .5L6.2 3 1 5.5" stroke="var(--${v})" stroke-width="1.45" fill="none" stroke-linejoin="round"/></marker>`).join('')}</defs>`
+}
+function glider(path,day,cls='',duration=2.3){
+ if(!motion)return ''
+ return G([5.6,2.6].map((r,i)=>`<circle r="${r}" fill="var(--${day})" opacity="${i?1:.22}"><animateMotion dur="${duration}s" path="${path}" repeatCount="indefinite"/></circle>`).join(''),`class="glider ${cls}"`)
+}
+function dependencyModel(){
+ const linked=new Set([node]),selected=node!=='harness'
+ let lines='',tags=''
+ for(const [u,v,path,x,y,label] of ARCS){
+   let on=!selected||u===node||v===node
+   let c=on?(v===node?'warn':u===node?'mint':'accent'):'muted'
+   if(on){linked.add(u);linked.add(v)}
+   lines+=G(L(path,`var(--${c})`,on?1.9:1.2,`marker-end="url(#arrow-${c})"`)+(on?glider(path,c,'',1.6+path.length/32):''),`opacity="${on?.85:.32}"`)
+   if(label){
+    const width=label.length*14+20
+    tags+=G(R(x-width/2,y-11,width,22,6,'var(--field)')+T(x,y+5,label,13,560,'var(--'+(on?'front':'muted')+')','middle'),`opacity="${on?1:.68}"`)
+   }
+ }
+ const units=MODEL.map(([id,title,en,x,y,note])=>{
+    const on=id===node,related=linked.has(id),f=on?'#0b2945':'var(--front)',hint=on?'#254367':'var(--hint)'
+    return G(R(x-98,y-42,196,84,12,on?'var(--chosen)':'var(--chip)',on?'var(--mint)':'var(--glint)')+
+      T(x-80,y-19,en,12,780,on?'#314f71':'var(--accent)')+
+      T(x-80,y+5,title,20,780,f)+T(x-80,y+28,note,13,570,hint,'start',166)+
+      C(x+77,y-21,4,on?'#3265c1':'var(--mint)'),`class="hit hub" opacity="${related?1:.65}" role="button" tabindex="0" data-hub="${id}" aria-label="${safe(title)}" aria-pressed="${on}"`)
+ }).join('')
+ return `<div class="archview"><svg aria-label="标准、知识、会话、入口、工具与协作框架之间的关系" role="group" viewBox="0 0 1240 535">${markers()+lines+tags+units}</svg></div><div class="mobile-hubs">${MODEL.map(v=>`<button data-hub="${v[0]}" aria-pressed="${node===v[0]}">${v[1]}</button>`).join('')}</div>`
+}
+function linksFor(key){
+ let id=x=>MODEL.find(v=>v[0]===x)[1]
+ const li=ARCS.filter(([a,b])=>a===key||b===key)
+ return li.map(([a,b,,,,label])=>`<button data-hub="${a===key?b:a}">${id(a)} <span>${label||'参与协作'} →</span> ${id(b)}</button>`).join('')
+}
+const groups=Array.from(new Set(ROUTES.map(r=>r.group)))
+const lookup=id=>ROUTES.find(r=>r.id===id)||ROUTES[0]
+let current=ROUTES[0],index=-1,expanded=false,model=false,node='harness',failure=false,timer=0
+let motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+const pressed=(b,val)=>b.setAttribute('aria-pressed',String(val))
+const toggle=(id,k,label)=>{
+ const el=$(id);el.title=label;el.setAttribute('aria-label',label);el.innerHTML=icon(k)
+}
+function go(id,n=-1,detail=false){
+ const v=lookup(id)
+ return '#'+v.id+(n>=0?'/'+(n+1):'')+(detail?'/info':'')
+}
+function reset(){
+ clearInterval(timer);timer=0
+}
+function chapter(s){
+ const [ch,step]=s.ref.split('.')
+ return PAIRED?`<a class="goto" href="index.html#ch=${ch}&amp;step=${step}">查看操作 ${icon('more',14)}</a>`:""
+}
+function link(r,label,extra=''){
+ return `<a class="jump" href="#${r.id}" ${extra}>${safe(label)}${icon('more',13)}</a>`
+}
+function positioned(){
+ const item=$('stage').querySelector('.hit[aria-pressed=true]')
+ if(!item)return
+ const r=item.getBoundingClientRect(),container=$('stage'),e=container.getBoundingClientRect()
+ if(r.right>e.right||r.left<e.left)container.scrollTo({left:container.scrollLeft+r.left-e.left+(r.width-e.width)/2,behavior:motion?'smooth':'auto'})
+}
+function card(s,i){
+ return `<button class="focus" data-i="${i}" aria-pressed="${i===index}">${icon(s.kind,18)}<span>${safe(s.act)}<small>${safe(s.label)}</small></span>${icon('more',14)}</button>`
+}
+function draw(nav=false){
+ const route=current,sc=route.steps,step=sc[index],pan=route.shape==='overview'
+ const modelInfo=MODEL.find(v=>v[0]===node)
+ const siblings=ROUTES.filter(s=>s.group===route.group)
+ if(nav){
+  $('chapters').innerHTML=groups.map(g=>`<button data-route="${ROUTES.find(r=>r.group===g).id}" aria-pressed="${g===route.group}">${g}</button>`).join('')
+  $('scenarios').innerHTML=siblings.map(v=>`<button data-route="${v.id}" aria-pressed="${v===route}">${v.name}</button>`).join('')
+  $('scenarios').hidden=siblings.length===1
+  for(const k of ['chapters','scenarios']){
+   const c=$(k),a=c.querySelector('[aria-pressed=true]')
+   if(a)c.scrollLeft+=a.getBoundingClientRect().left-c.getBoundingClientRect().left-(c.clientWidth-a.clientWidth)/2
+  }
+  $('index').innerHTML=groups.slice(1).map(g=>`<div><b>${g}</b>${ROUTES.filter(v=>v.group===g).map(v=>link(v,v.name,v===route?'aria-current="page"':'')).join('')}</div>`).join('')
+  $('stage').scrollLeft=0
+ }
+ const heading=model?'协作结构图':pan?'协作全景':route.group
+ document.title='EDone · '+(model?'协作结构图':pan?'协作全景':route.name)
+ $('title').textContent=heading
+ $('scenarios').hidden=model||siblings.length<2
+ $('arch').innerHTML=icon(model?'back':'chart')+(model?'返回业务图':'协作结构图')
+ $('play').innerHTML=icon(timer?'pause':'play')+(timer?'暂停讲解':'播放讲解')
+ pressed($('play'),!!timer);pressed($('arch'),model)
+ $('alternate').hidden=model
+ $('alternate').textContent=failure?'返回图解':pan?'共享边界':'遇到问题'
+ pressed($('alternate'),failure)
+ $('tag').textContent=model?'组成关系':failure?'出现分支':pan?'协作方式':'业务场景'
+ $('brief').textContent=model?'标准约束工作流和知识。上下文、连接器、循环共同支撑人与 Agent 协作。':failure?route.stop:route.goal
+ const clear=document.documentElement.classList.contains('light')
+ toggle('theme',clear?'moon':'sun',clear?'切换深色图':'切换浅色图')
+ toggle('move',motion?'pulse':'still',motion?'关闭流动效果':'开启流动效果')
+ const left=$('stage').scrollLeft
+ $('stage').innerHTML=model?dependencyModel():visual()
+ $('stage').scrollLeft=left
+ if(!nav||index>=0||model)positioned()
+ const intro=model?modelInfo[1]:failure?'应对方法':step?.act||route.name
+ const detail=model?modelInfo[6]:failure?route.fix:step?.op||(pan?'左侧成员从自己的设备汇聚资料，中间按七类整理，右侧按任务取用。点选任一项看具体做法。':'点击图中对象，查看这一环节的操作、证据和边界。')
+ $('line').innerHTML=`<strong>${safe(intro)}</strong><span>${safe(detail)}</span>`
+ $('detail').innerHTML=icon(expanded?'close':'more',14)+(expanded?'收起说明':'展开说明')
+ pressed($('detail'),expanded)
+ $('facts').hidden=!expanded
+ const sel=step||sc[0]
+ $('facts').innerHTML=model?`<h3>${modelInfo[1]} · ${modelInfo[2]}</h3><div class="links">${linksFor(node)}${link(lookup(modelInfo[7]),'查看相关业务')}</div>`:
+   `<div class="factrow"><div><small>${safe(sel.tool)}</small><h3>${safe(sel.act)} · ${safe(sel.label)}</h3><p>${safe(sel.op)}</p></div><div class="links">${sel.go?link(lookup(sel.go),lookup(sel.go).name):''}${chapter(sel)}</div></div><p class="edge-case"><b>${safe(route.stop)}</b> ${safe(route.fix)}</p>`
+ $('nodes').innerHTML=model?'':sc.map(card).join('')
+ $('under').classList.toggle('noted',expanded)
+ $('kind').textContent=model?'查看结构关系':pan?'选择要处理的事':'图中对象与操作'
+ $('counter').textContent=model?'':pan?'可独立使用':route.name
+ $('related').innerHTML=model?MODEL.map(x=>`<button data-hub="${x[0]}" aria-pressed="${x[0]===node}">${x[1]}<small>${x[2]}</small></button>`).join(''):pan?sc.slice(15).map((s,i)=>link(lookup(s.go),s.act)):(sc.map(card).join(''))
+ $('pager').innerHTML=`<button data-prev title="上一个对象" aria-label="上一个对象">${icon('prev')}</button><button data-next title="下一个对象" aria-label="下一个对象">${icon('next')}</button>`
+}
+function show(i,details=false,keep=false){
+ if(!keep)reset()
+ failure=false
+ if(model)node=MODEL[(i+MODEL.length)%MODEL.length][0]
+ else index=Math.max(-1,Math.min(i,current.steps.length-1))
+ expanded=details
+ if(!model)history.replaceState(null,'',go(current.id,index,details))
+ draw()
+}
+function advance(d,manual=false){
+ const p=model?MODEL.findIndex(v=>v[0]===node):index
+ const n=model?MODEL.length:current.steps.length
+ if(!manual&&p===n-1){reset();draw();return}
+ show(p<0?(d>0?0:n-1):(p+d+n)%n,manual&&expanded,!manual)
+}
+function load(){
+ reset()
+ const [key,pos,view]=location.hash.slice(1).split('/')
+ current=lookup(key==='day'?'meeting':key)
+ index=Number(pos)>0&&Number(pos)<=current.steps.length&&Number.isInteger(Number(pos))?Number(pos)-1:-1
+ expanded=view==='info';model=false;failure=false
+ draw(true)
+ if(expanded)$("facts").scrollIntoView({block:'nearest'})
+}
+function visit(id){
+ if(location.hash==='#'+id)load();else location.hash='#'+id
+ window.scrollTo({top:0,behavior:motion?'smooth':'auto'})
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('button,[data-i],[data-hub],a')
+ if(!el)return
+ if(el.hasAttribute('data-hub')){
+  reset();node=el.dataset.hub;expanded=true;failure=false;draw()
+ }else if(el.hasAttribute('data-route'))visit(el.dataset.route)
+ else if(el.hasAttribute('data-i')){
+    const i=Number(el.dataset.i)
+    show(i,true)
+    if(el.closest('#nodes'))$('line').scrollIntoView({block:'nearest'})
+    if(el.closest('#related'))$('board').scrollIntoView({block:'start',behavior:motion?'smooth':'auto'})
+    if(e.detail===0)$('stage').querySelector('[data-i="'+i+'"]')?.focus({preventScroll:true})
+ }else if(el.hasAttribute('data-prev'))advance(-1,true)
+ else if(el.hasAttribute('data-next'))advance(1,true)
+ else if(el.matches('a[href^="#"]')&&!e.ctrlKey&&!e.metaKey){
+    e.preventDefault();visit(el.getAttribute("href").slice(1))
+ }
+})
+$('arch').onclick=()=>{reset();model=!model;node='harness';expanded=false;failure=false;draw(true)}
+$('detail').onclick=()=>{reset();expanded=!expanded;if(index<0&&!model)index=0;draw();if(expanded)$('facts').scrollIntoView({block:'nearest',behavior:motion?'smooth':'auto'})}
+$('theme').onclick=()=>{document.documentElement.classList.toggle("light");draw()}
+$('move').onclick=()=>{motion=!motion;draw()}
+$('alternate').onclick=()=>{reset();failure=!failure;expanded=failure;draw()}
+$('play').onclick=()=>{
+ if(timer){reset();draw();return}
+ if(model)node=MODEL[0][0];else if(index<0||index===current.steps.length-1)index=0
+ expanded=false;failure=false
+ timer=setInterval(()=>advance(1),4900);draw()
+}
+$('max').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{document.body.classList.toggle('wide')}
+}
+function resize(){toggle("max",document.fullscreenElement?'min':'max',document.fullscreenElement?'退出全屏':'全屏')}
+$('print').innerHTML=icon('print',15)+'打印'
+$('print').onclick=()=>{reset();draw();print()}
+$('handbook').hidden=!PAIRED
+addEventListener('fullscreenchange',resize)
+addEventListener('hashchange',load)
+addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
+ if(e.key==='Escape'){if(model)$('arch').click();else{reset();failure=false;expanded=false;draw()}}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();advance(e.key==='ArrowLeft'?-1:1,true)}
+ if((e.key==='Enter'||e.key===' ')&&e.target.closest('svg .hit')){e.preventDefault();e.target.closest('.hit').dispatchEvent(new MouseEvent('click',{bubbles:true}))}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer){reset();draw()}})
+resize();load()</script>
+</body>
+</html>
