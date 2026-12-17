@@ -10,7 +10,7 @@
 <rect x="2" y="2" width="1276" height="526" rx="28" fill="url(#bg)"/><rect x="2" y="2" width="1276" height="526" rx="28" fill="url(#dots)"/>
 <g transform="translate(57 52) scale(1.24)"><path fill="#99baff" d="M0 0h39l-7 10H11v8h19l-6 9H11v8h28l-7 10H0z"/><path fill="#64ecdb" d="M37 18h6v9H31z"/></g>
 <text x="135" y="101" font-size="63" font-weight="740" letter-spacing="-2.6">EDone <tspan fill="#adccff" font-weight="400">Team Space</tspan></text>
-<text x="1220" y="70" text-anchor="end" class="code">OPEN SOURCE    /    v0.01</text>
+<text x="1220" y="70" text-anchor="end" class="code">OPEN SOURCE    /    v0.02</text>
 <text x="1220" y="101" text-anchor="end" class="small">Human × Agent    ·    Agent × Agent</text>
 <text x="57" y="157" font-size="25" font-weight="500" letter-spacing=".8">把决定、纠偏和成果留在一起，让下一位接手的人看得见过程。</text>
 <path d="M57 192H1223" stroke="#aacfff" opacity=".27"/>

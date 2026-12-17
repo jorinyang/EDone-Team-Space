@@ -17,21 +17,34 @@ ACTIONS = ("check", "connect", "restore")
 def launcher(app, action,personal=False):
     assert (app in APPS or personal and app=="codex") and action in ACTIONS
     lines = [
-        "@echo off", "setlocal", "chcp 65001 >nul",
+        "@echo off", "setlocal EnableExtensions DisableDelayedExpansion", "chcp 65001 >nul",
         "title EDone - "+APPS.get(app,"Codex")+" - "+action,
         'if not exist "%~dp0edone_setup.py" goto missing',
-        'if exist "%SystemRoot%\\py.exe" (',
-        '  "%SystemRoot%\\py.exe" -3 -B -E -s "%~dp0edone_setup.py" '+app+" "+action,
-        ') else (',
-        '  python -B -E -s "%~dp0edone_setup.py" '+app+" "+action,
-        ')',
+        'set "_edone_py="',
+        'for %%I in (python.exe) do set "_edone_py=%%~$PATH:I"',
+        'if defined EDONE_PYTHON set "_edone_py=%EDONE_PYTHON%"',
+        'if not defined _edone_py goto fallback',
+        'if not exist "%_edone_py%" goto fallback',
+        '"%_edone_py%" -B -I -c "import sys,ssl;sys.exit(0 if sys.version_info>=(3,11) else 1)" >nul 2>nul',
+        'if errorlevel 1 goto fallback',
+        '"%_edone_py%" -B -E -s -X utf8 "%~dp0edone_setup.py" '+app+" "+action,
+        'goto done',
+        ':fallback',
+        'if defined EDONE_PYTHON goto unavailable',
+        'if not exist "%SystemRoot%\\py.exe" goto unavailable',
+        '"%SystemRoot%\\py.exe" -3 -B -E -s -X utf8 "%~dp0edone_setup.py" '+app+" "+action,
+        'goto done',
+        ':unavailable',
+        'echo No compatible Python found. Install Python 3.11+ or set EDONE_PYTHON to a trusted python.exe path.',
+        'pause', 'exit /b 1',
+        ':done',
         'set "rc=%errorlevel%"',
-        'if not "%rc%"=="0" echo Setup stopped. Check Python 3.10 or newer, network and file access.',
+        'if not "%rc%"=="0" echo Setup stopped. Check Python 3.11 or newer, network and file access.',
         'pause', 'exit /b %rc%', ':missing',
         'echo Please extract the entire ZIP into a permanent folder first.',
         'pause', 'exit /b 1',
     ]
-    if personal:lines=[l.replace("edone_setup.py","edone_personal.py").replace("3.10","3.11") for l in lines]
+    if personal:lines=[l.replace("edone_setup.py","edone_personal.py") for l in lines]
     return ("\r\n".join(lines)+"\r\n").encode("ascii")
 
 

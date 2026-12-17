@@ -11,7 +11,7 @@
   <a href="#在画布上看见交接">界面实录</a>　·　
   <a href="#系统如何协作">架构</a>　·　
   <a href="docs/tools.md">工具清单</a>　·　
-  <a href="https://github.com/jorinyang/EDone-Team-Space/releases/tag/v0.01">下载 v0.01</a>
+  <a href="https://github.com/jorinyang/EDone-Team-Space/releases/tag/v0.02">下载 v0.02</a>
 </p>
 
 ---
@@ -31,7 +31,7 @@
 
 ## 第一次接手
 
-**不用注册账号。** 下载 [交互式流程图](https://github.com/jorinyang/EDone-Team-Space/releases/download/v0.01/EDone-Flows-v0.01.html)，保存到本机并用浏览器打开。从协作全景任选一个场景，点击节点查看条件、输入、结果和失败时的处理方式。也可以直接打开仓库的 [docs/flows.html](docs/flows.html)。
+**不用注册账号。** 下载 [交互式流程图](https://github.com/jorinyang/EDone-Team-Space/releases/download/v0.02/EDone-Flows-v0.02.html)，保存到本机并用浏览器打开。从协作全景任选一个场景，点击节点查看条件、输入、结果和失败时的处理方式。也可以直接打开仓库的 [docs/flows.html](docs/flows.html)。
 
 **在终端跑一轮真实的 MCP 交接。** 建议使用 Python 3.12，在仓库根目录执行以下命令。
 

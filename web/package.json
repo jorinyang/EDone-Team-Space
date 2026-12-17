@@ -1,6 +1,6 @@
 {
   "name":"edone-workspace",
-  "version":"0.0.1",
+  "version":"0.0.2",
   "private":true,
   "type":"module",
   "scripts":{"check":"tsc --noEmit --pretty false","build":"npm run check && vite build","test":"node --test test/*.mjs"},

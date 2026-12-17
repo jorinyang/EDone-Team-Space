@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.02
+
+- Use a validated Python 3.11+ interpreter from PATH on Windows before the system launcher. Allow an explicit EDONE_PYTHON path.
+- Show the Python and OpenSSL versions in personal connection checks. Report failures to callers.
+- Clarify the required meeting source metadata and test all launcher variants.
+
 ## v0.01
 
 - First public release. Scoped tools, versioned handoffs, the context map, permission checks and local window admission.

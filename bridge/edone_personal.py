@@ -140,9 +140,12 @@ def run(client,action):
     print("EDone Team Space / "+APPS[client])
     print("配置格式已检查。个人令牌只用于 https://"+login.MCP+"/mcp 。")
     if action=="check":
+        import ssl
+        print("Python",sys.version.split()[0],"·",ssl.OPENSSL_VERSION)
         data=login.doctor('/mcp')
         for item in data["checks"]:print("✓" if item["ok"] else "×",item["check"],item["note"])
         print(login.filing())
+        check(data["ok"],"TLS 或服务发现未通过，本次未写入配置。请检查网络和域名接入状态。")
         v=Personal(client)
         if v.file.exists():print("已通过本机进程初始化和工具列表检查。入口数",setup.probe(cfg(client)))
         else:print("尚未在此助手中设置授权。本次未检查其他客户端保存的令牌。")

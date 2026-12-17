@@ -4,7 +4,9 @@
 
 ### Windows 个人令牌助手
 
-完整解压到只有当前用户能写入的固定位置。建议 Python 3.11 或更新版本。同一客户端选择一个入口，避免在多个连接重复写入。
+完整解压到只有当前用户能写入的固定位置。请使用 Python 3.11 或更新版本。同一客户端选择一个入口，避免在多个连接重复写入。
+
+Windows 启动器优先使用 PATH 中可用的 Python 3.11+，找不到时再用系统 py 启动器。若在终端设置 EDONE_PYTHON 为受信任的 python.exe 绝对路径，会优先使用它。请选择长期可用的解释器，执行检查、接入和恢复时保持一致。检查脚本显示 Python 与 OpenSSL 版本。网络测试失败时先处理正式域名、网络、备案和证书问题。请勿取消证书校验。
 
 | 客户端 | 验证连接 | 使用个人令牌 | 恢复 |
 | --- | --- | --- | --- |
@@ -269,7 +271,7 @@ python edone_bridge.py publish --agent Codex --device 项目电脑 --file 审阅
 
 请将示例中的 Codex、项目电脑换成本次真实框架和设备别名。上传素材、技能包、连接服务和私人记忆时也要填写这两项。这一步通过本人令牌调用 `minutes.publish`，一次创建「知识库 → 听记专区」与「上下文地图 → 公共会话看板」中的对应条目。会返回同一个 id、版本以及两个网址。更新时使用完整内容并加上 `--version 当前版本号`，旧引用会失效。撤回时在听记详情操作或调用 `minutes.withdraw` 并传 id 和 version。团队搜索和拉取的权限随撤回同步关闭，索引文件由后台清理。
 
-没有 dws 时，可在听记专区导入本人审核过的 TXT 或 Markdown，或让能访问本人钉钉的 Agent 调用同一个 MCP 工具。它需要 source、title、confirm_team 和 summary、transcript 中至少一项，occurred 为可选的 YYYY-MM-DD 日期。使用会议原始链接或 taskUuid 去重。请核对分页完整性，不要上传原始接口响应、录音文件、人员 ID、签名地址或访问令牌。
+没有 dws 时，可在听记专区导入本人审核过的 TXT 或 Markdown，或让能访问本人钉钉的 Agent 调用同一个 MCP 工具。它需要 agent、device、source、title、confirm_team 和 summary、transcript 中至少一项，occurred 为可选的 YYYY-MM-DD 日期。使用会议原始链接或 taskUuid 去重。请核对分页完整性，不要上传原始接口响应、录音文件、人员 ID、签名地址或访问令牌。
 
 个人令牌可以在 MCP 管理页随时撤销。脚本不会向共享目录中的第三方 MCP 服务发送EDone令牌。
 

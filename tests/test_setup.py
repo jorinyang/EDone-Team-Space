@@ -100,3 +100,15 @@ def test_desktop_personal_only_accepts_a_complete_token():
     for v in ("bad","Bearer ed_"+"C"*43,"ed_oa_"+"a"*43,"ed_"+"a"*41):
         with pytest.raises(oauth.LoginError):p.personal_token(v)
     assert p.personal_token("ed_"+"A"*43)=="ed_"+"A"*43
+
+
+def test_windows_launchers_use_validated_path_before_default_interpreter():
+    from deployment.package_bridge import launcher
+    for app,personal in [('qwen',True),('qwen',False),('codex',True),('buddy',False)]:
+        for action in ("connect","restore","check"):
+            s=launcher(app,action,personal).decode("ascii")
+            assert s.index("%%~$PATH:I")<s.index('sys.version_info')<s.index('py.exe" -3')
+            assert 'if defined EDONE_PYTHON goto unavailable' in s
+            assert 'goto done\r\n:fallback' in s and 'if errorlevel 1 goto fallback' in s
+            assert s.count('py" '+app+' '+action+'\r\n')==2
+            assert 'TLS' not in s and 'Bearer' not in s
