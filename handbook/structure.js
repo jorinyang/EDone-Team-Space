@@ -9,6 +9,7 @@ const MODEL=[
  ['connect','连接器','Connect',859,308,'身份、授权、调用入口','企业身份决定谁能做，MCP 授权再收窄这一次连接能调用的能力。查看清单、按需读取说明、执行工具。','oauth',2],
  ['mcp','工具与服务','MCP',1107,251,'技能、服务、业务工具','将知识、项目和课程能力按最小操作注册。共享第三方入口后仍须由使用者独立授权。','service',1],
  ['session','会话','Session',212,473,'输入、纠偏、答复与成果','逐条保留用户输入、纠偏、可见的阶段成果和正式答复。作者决定公开范围。','correction',0],
+ ['compute','算力中心','Compute',620,473,'模型授权、限额与用量','网页、个人工具和课堂沿用 EDone 成员身份。EDone 预留团队、工具和个人的人民币预算，经私有 Sub2API 调用 DeepSeek。按发起时的峰谷价和实际输入、缓存、输出用量结算。','compute',3],
  ['im','交互入口','IM / Web',1028,473,'网页、钉钉、Agent 客户端','从浏览器、钉钉身份与已接入客户端发起协作。图中 IM 表示入口这一职责，未接入的渠道不会自动同步消息。','oauth',0]
 ]
 const ARCS=[
@@ -26,7 +27,10 @@ const ARCS=[
  ['im','connect','M981 430Q950 393 868 351',929,390,'接入请求'],
  ['im','mcp','M1062 430C1065 391 1131 365 1131 294',1108,365,'调用工具'],
  ['mcp','workflow','M1100 208L1075 98',1090,156,'提供步骤'],
- ['session','im','M311 473H929',620,472,'会话在入口中接续']
+ ['im','compute','M929 473H719',824,473,'发起模型调用'],
+ ['connect','compute','M819 351Q819 400 670 430',774,391,'核对身份与授权'],
+ ['compute','harness','M620 430V351',620,390,'返回模型结果'],
+ ['session','im','M275 516Q315 558 390 558H850Q925 558 965 516',620,558,'会话在入口中接续']
 ]
 const family=[
  ['证据从哪里来','knowledge','依据可追溯到知识和会话'],
@@ -61,7 +65,7 @@ function dependencyModel(){
       T(x-80,y+5,title,20,780,f)+T(x-80,y+28,note,13,570,hint,'start',166)+
       C(x+77,y-21,4,on?'#3265c1':'var(--mint)'),`class="hit hub" opacity="${related?1:.65}" role="button" tabindex="0" data-hub="${id}" aria-label="${safe(title)}" aria-pressed="${on}"`)
  }).join('')
- return `<div class="archview"><svg aria-label="标准、知识、会话、入口、工具与协作框架之间的关系" role="group" viewBox="0 0 1240 535">${markers()+lines+tags+units}</svg></div><div class="mobile-hubs">${MODEL.map(v=>`<button data-hub="${v[0]}" aria-pressed="${node===v[0]}">${v[1]}</button>`).join('')}</div>`
+ return `<div class="archview"><svg aria-label="标准、知识、会话、入口、工具、算力中心与协作框架之间的关系" role="group" viewBox="0 0 1240 585">${markers()+lines+tags+units}</svg></div><div class="mobile-hubs">${MODEL.map(v=>`<button data-hub="${v[0]}" aria-pressed="${node===v[0]}">${v[1]}</button>`).join('')}</div>`
 }
 function linksFor(key){
  let id=x=>MODEL.find(v=>v[0]===x)[1]

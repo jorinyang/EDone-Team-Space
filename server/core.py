@@ -66,7 +66,9 @@ def init():
     with connection() as db:
         db.executescript((BASE/"schema.sql").read_text(encoding="utf8"))
         from .projects import initial_versions
+        from .compute_budget import migrate_cny
         with transaction(db):
+            migrate_cny(db)
             initial_versions(db)
 
 @contextlib.contextmanager

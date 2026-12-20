@@ -32,9 +32,93 @@ line(35,'function getCookieTeacher',r"""function getCookieTeacher(req){
 }""")
 line(37,'function getTeacher','function getTeacher(req){return getCookieTeacher(req)}')
 line(53,'function freshTeacher','function freshTeacher(t){return t}')
+# The same overlay is used by the isolated test and the live service. A site
+# opts in via bridge.env; in managed mode a rejected call never tries a legacy
+# vendor key. The gateway credential never enters the Node process.
+patch(93,'const requestCtx = new AsyncLocalStorage();',r"""const requestCtx = new AsyncLocalStorage();
+const edoneCompute=process.env.EDONE_COMPUTE_COURSES==='1';
+async function edoneModelCall(payload){
+  const caller=requestCtx.getStore()?.edone;
+  if(!caller || caller.via!=='web')throw Error('请使用已授权的课堂账号');
+  const body=JSON.stringify({uid:caller.id,room:ctxRoom(),body:payload});
+  const ts=Math.floor(Date.now()/1000);
+  const nonce=crypto.randomBytes(16).toString('hex');
+  const sig=crypto.createHmac('sha256',SESSION_SECRET)
+    .update('course-compute-v1.'+ts+'.'+nonce+'.'+body).digest('hex');
+  const port=Number(process.env.EDONE_COMPUTE_PORT||8720);
+  if(!Number.isInteger(port)||port<1||port>65535)throw Error('算力中心端口未配置');
+  // Node fetch rewrites Host to the loopback address. Use the HTTP client
+  // so the same virtual-host check stays in force on the private endpoint.
+  const reply=await new Promise((resolve,reject)=>{
+    const request=http.request({hostname:'127.0.0.1',port,path:'/__compute/course',
+      method:'POST',signal:AbortSignal.timeout(160000),
+      headers:{Host:'courses.team.example.test','Content-Type':'application/json','Content-Length':Buffer.byteLength(body),
+        'X-EDone-Internal':'course-v1','X-EDone-Compute':ts+'.'+nonce+'.'+sig}},res=>{
+          const buffers=[];let size=0;
+          res.on('error',reject);
+          res.on('data',chunk=>{
+            size+=chunk.length;
+            if(size>16*1024*1024)res.destroy(Error('模型回复过大'));else buffers.push(chunk);
+          });
+          res.on('end',()=>{
+            if(!res.complete)return reject(Error('算力中心响应中断'));
+            const text=Buffer.concat(buffers).toString('utf8');
+            resolve({ok:res.statusCode===200,status:res.statusCode,
+              text:async()=>text,json:async()=>JSON.parse(text)});
+          });
+        });
+    request.on('error',reject);
+    request.end(body);
+  });
+  if(!reply.ok){
+    const err=await reply.json().catch(()=>({}));
+    throw Error('算力中心 · '+(err.error?.message||'调用失败，请检查权限与剩余额度'));
+  }
+  return reply;
+}""")
+patch(203,"if(!state.config.model.apiKey", "if(!edoneCompute && !state.config.model.apiKey")
+patch(267,'function modelCfg(){',"""function modelCfg(){
+  if(edoneCompute)return {base:'',model:'算力中心',key:'managed'};""")
+patch(277,'const r=await fetch(', 'const r=edoneCompute?await edoneModelCall(payload):await fetch(')
+# A reasoning-only completion is not a final answer. Never turn hidden
+# reasoning, ratios such as 75/100, or several numbers into a grade.
+patch(282,"_msg.content||_msg.reasoning_content||''",
+      "edoneCompute?(typeof _msg.content==='string'?_msg.content:''):(_msg.content||_msg.reasoning_content||'')")
+patch(290,"const n=parseInt",r"""if(edoneCompute){
+    const grade=String(r.content).trim();
+    return /^(?:100|[1-9]?[0-9])$/.test(grade)?Number(grade):null;
+  }
+  const n=parseInt""")
+# Stop on a managed rejection. Only retry an intentionally empty success.
+# Do not create a partial course package after quota or permission failure.
+patch(780,"if(r.ok", "if(edoneCompute&&!r.ok)return {err:r.error}; if(r.ok")
+patch(783,'return {text:',"""if(edoneCompute&&!String(r.content||'').trim())return {err:'算力中心未返回文本'};
+  return {text:""")
+for n,i in ((1330,1),(1331,2),(1332,3),(1333,4),(1339,5),(1341,6),(1342,7)):
+    segment='hw=hw.concat' if i>5 else None
+    stop="if(edoneCompute&&r%d.err)return send(res,502,{ok:false,error:r%d.err});"%(i,i)
+    if segment:patch(n,segment,stop+' '+segment)
+    else:
+        require('const r%d=await genText'%i in lines[n-1])
+        lines[n-1]+=' '+stop
+require('const pk=newPackageDir(title)' in lines[1333])
+lines[1342]=lines[1333]+'\n'+lines[1342]
+lines[1333]=''
+patch(1637,"via='model'; }", "via='model'; }else if(edoneCompute){via='rule-fallback';}")
+patch(381,'config:state.config||{}','config:{...(state.config||{}),model:undefined}')
+patch(381,'model:{baseUrl:_mc.base','model:{managed:edoneCompute,baseUrl:_mc.base')
+patch(1217,'teacher:f','teacher:f,compute:edoneCompute')
+patch(1922,"if(p==='/api/admin/model'){", """if(p==='/api/admin/model'){
+          if(edoneCompute){
+            if(b.action!=='test')return send(res,409,{ok:false,error:'请在 EDone 算力中心管理课堂模型'});
+            const result=await modelChat([{role:'user',content:'只回复两个字母：OK'}],128);
+            if(result.ok&&!String(result.content||'').trim())return send(res,502,{ok:false,error:'模型未返回最终答案，请检查输出上限'});
+            return send(res,result.ok?200:502,{ok:result.ok,reply:result.content,error:result.error,ms:result.ms,model:'算力中心'});
+          }""")
 patch(1072,'const p=u.pathname;',r"""const p=u.pathname;
   const edoneIdentity=getTeacher(req);
   if(!edoneIdentity || (p==='/mcp')!==(edoneIdentity.via==='mcp'))return send(res,401,{ok:false,error:'请从EDone Team Space 登录'});
+  requestCtx.enterWith({edone:edoneIdentity});
   const permitted=(name)=>(edoneIdentity.access||[]).includes(name);
   if(edoneIdentity.via==='download'&&(p!=='/api/admin/homework/zip'||req.method!=='GET'))return send(res,403,{ok:false,error:'仅限作业下载'});
   const action=({'/api/rooms/create':'room.create','/api/rooms':'room.list','/api/admin/state':'room.state',
@@ -152,6 +236,8 @@ patch(42,'弈策课程运营系统 · YSCOT','<a href="https://work.team.example
 patch(42,'>退出</a>','>账号设置</a>')
 line(44,'工作台','  <h1>课程运营</h1><p class="ed-tip">管理授课场次、教学内容和课堂互动。</p>')
 patch(47,'模型与MCP','接入设置')
+line(57,'模型与MCP','    <div class="card"><div class="k">课堂模型</div>')
+line(58,'模型用于','      <p id="modelGuide" class="small muted">课程生成、作业评分和主观题评分使用此处设置的模型。</p>')
 line(49,'tabTeachers','    <a class="tab" href="https://mcp.team.example.test/sso/login" style="text-decoration:none">权限与令牌 ↗</a>')
 line(65,'MCP','      <div class="k">EDone Team Space · 统一接入</div>')
 line(66,'Agent','      <p class="small muted">在 MCP 管理后台选择课程工具。每位讲师使用自己的令牌管理场次。</p>')
@@ -165,7 +251,19 @@ patch(105,",'teachers'",'')
 patch(109,"querySelectorAll('.tab')","querySelectorAll('.tab[data-t]')")
 patch(113,"'超级管理员':(ME.role||'讲师')","'管理员':'讲师'")
 line(114,'meInfo',"""    $('meInfo').textContent=ME.name+' · '+(ME.role==='admin'?'管理员':'讲师')+' · 钉钉企业账号';
-    if(ME.role!=='admin')document.querySelector('#pane-model .card').hidden=true;
+    if(d.compute){
+      ME.edoneCompute=true;
+      document.querySelectorAll('#pane-model .card:first-child .row').forEach(function(row){row.hidden=true;row.style.display='none'});
+      const guide=$('modelGuide');
+      guide.textContent='课程生成与 AI 评分由 EDone 算力中心提供，按当前账号及课堂额度使用。简答题在模型不可用时按规则评分。';
+      const link=document.createElement('a');
+      link.href='https://work.team.example.test/sso/login?next=%2Fcompute';link.target='_top';link.className='btn';
+      link.textContent='打开算力中心';guide.after(link);
+      if(ME.role==='admin'){
+        $('mTest').textContent='测试课堂调用（消耗 1 次）';
+        link.after($('mTest'),$('mMsg'));
+      }
+    }else if(ME.role!=='admin')document.querySelector('#pane-model .card').hidden=true;
     if(!(ME.access||[]).includes('room.create'))$('newRoom').hidden=true;""")
 patch(159,'没有符合条件的场次','没有符合条件的场次，请核对筛选条件或新建场次。')
 patch(191,'loadCityData().then(openCreateRoom)','loadCityData().then(function(){ if(CITY_DATA.length)openCreateRoom();else GTSC.alert("城市列表暂不可用，请刷新后重试"); })')
@@ -174,7 +272,7 @@ for i in range(115,124):lines[i-1]=''
 for i in range(270,288):lines[i-1]=''
 patch(288,"loadModel(); loadRooms(); loadMcpToken(); if(ME&&ME.role==='admin')loadTeachers();","if(ME.role==='admin')loadModel(); loadRooms();")
 patch(288,",'teachers'",'')
-patch(288,"if(ME.role==='admin')loadModel()","if(ME.role==='admin'&&(ME.access||[]).includes('room.state'))loadModel()")
+patch(288,"if(ME.role==='admin')loadModel()","if(!ME.edoneCompute&&ME.role==='admin'&&(ME.access||[]).includes('room.state'))loadModel()")
 body='\n'.join(lines).replace('弈策课程运营系统','EDone Team Space · 课程运营')
 body=body.replace('/auth/logout','https://work.team.example.test/sso/login?next=/%3Faccount%3D1')
 home.write_text(body+'\n',encoding='utf8')
@@ -207,6 +305,7 @@ def write_page(rel):
         subprocess.run(["node","--check"],input=code.encode(),check=True)
     (root/rel).write_text(s,encoding='utf8')
 lines=(root/'course/admin.html').read_text(encoding='utf8').splitlines()
+patch(548,"it.via==='model'?'模型':'规则'", "it.via==='model'?'模型':it.via==='rule-fallback'?'规则（模型未返回有效评分，请复核）':'规则'")
 for n in (570,574):
     patch(n,"local?'grader?embed=1':'grader.html?embed=1'","'/grader?embed=1&room='+encodeURIComponent(ROOM)")
 patch(682,'f.released!==false','f.released===true')

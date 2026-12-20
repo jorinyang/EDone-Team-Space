@@ -5,6 +5,9 @@ import httpx,subprocess,time,secrets,socket,json,re
 
 @pytest.fixture
 def yscot(tmp_path,monkeypatch):
+    yield from launch_course(tmp_path,monkeypatch)
+
+def launch_course(tmp_path,monkeypatch,compute_port=None):
     src=Path(os.environ.get('EDONE_COURSE_TEST_DIR','/opt/edone/vendor/yscot/templates'))
     node=shutil.which('node')
     if not node or not (src/'server.mjs').exists():pytest.skip('installed ECS course overlay is required')
@@ -15,6 +18,8 @@ def yscot(tmp_path,monkeypatch):
     monkeypatch.setattr(courses,'UPSTREAM',address+'/mcp')
     env=dict(PATH=os.getenv('PATH',''),REQUIRE_AUTH='1',PORT=str(port),HOME=str(tmp_path),
              PUBLIC_URL='https://courses.team.example.test',EDONE_YSCOT_SECRET=os.environ['EDONE_YSCOT_SECRET'],EDONE_COURSE_DATA=str(tmp_path/'courses'))
+    if compute_port:
+        env.update(EDONE_COMPUTE_PORT=str(compute_port),EDONE_COMPUTE_COURSES='1')
     if os.name=='nt':env.update(SYSTEMROOT=os.environ['SYSTEMROOT'],TEMP=str(tmp_path),TMP=str(tmp_path))
     with subprocess.Popen([node,'server.mjs'],env=env,cwd=src,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE) as proc:
         try:

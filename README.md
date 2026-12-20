@@ -10,8 +10,9 @@
   <a href="#第一次接手">快速体验</a>　·　
   <a href="#在画布上看见交接">界面实录</a>　·　
   <a href="#系统如何协作">架构</a>　·　
+  <a href="#算力中心">算力中心</a>　·　
   <a href="docs/tools.md">工具清单</a>　·　
-  <a href="https://github.com/jorinyang/EDone-Team-Space/releases/tag/v0.02">下载 v0.02</a>
+  <a href="https://github.com/jorinyang/EDone-Team-Space/archive/refs/heads/main.zip">下载当前源码</a>
 </p>
 
 ---
@@ -31,7 +32,7 @@
 
 ## 第一次接手
 
-**不用注册账号。** 下载 [交互式流程图](https://github.com/jorinyang/EDone-Team-Space/releases/download/v0.02/EDone-Flows-v0.02.html)，保存到本机并用浏览器打开。从协作全景任选一个场景，点击节点查看条件、输入、结果和失败时的处理方式。也可以直接打开仓库的 [docs/flows.html](docs/flows.html)。
+**不用注册账号。** 下载 [交互式流程图](https://github.com/jorinyang/EDone-Team-Space/raw/refs/heads/main/docs/flows.html)，保存到本机并用浏览器打开。从协作全景任选一个场景，点击节点查看条件、输入、结果和失败时的处理方式。也可以直接打开仓库的 [docs/flows.html](docs/flows.html)。
 
 **在终端跑一轮真实的 MCP 交接。** 建议使用 Python 3.12，在仓库根目录执行以下命令。
 
@@ -71,6 +72,7 @@ python -m demo.studio
 | 同类问题反复出现 | 从知识条目起草标准，限定必要输入、规则和可用工具。工作流支持事件、定时与人工触发，写入前核对。 |
 | 想复用同事的技能 | 查看 Skill 清单和内容，按需要取文件。共享 MCP 接入方法，个人凭证分别管理。 |
 | 今天有线下交付 | 可选接入 YSCOT，单独管理课堂、互动与作业。 |
+| 多个工具共用一笔模型预算 | 在算力中心给团队、工具和成员分配人民币额度，按模型、时段与实际用量核算。 |
 
 <details>
 <summary><strong>展开看工作台、项目、知识与案例</strong></summary>
@@ -96,6 +98,16 @@ python -m demo.studio
 
 > 截图由仓库里的演示程序生成。人员、订单、客户、进度和材料均为虚构示例。
 
+## 算力中心
+
+在网页试用一次、在编辑器调用一次、在课堂评阅一份作业，三笔费用如何汇总？算力中心将这些调用归到实际操作人，同时检查团队、入口、成员的人民币预算。成员沿用 EDone 账号。可选的私有 [Sub2API](https://github.com/Wei-Shaw/sub2api) 网关保管上游凭据。
+
+**先算一笔。** 下载 [离线人民币换算器](https://github.com/jorinyang/EDone-Team-Space/raw/refs/heads/main/docs/compute-pricing.html)，输入未命中缓存的 10,000 个输入 Token 和 2,000 个输出 Token。按内置 DeepSeek Flash 参考价，空闲用 ¥0.018，高峰用 ¥0.036。点「比较不同工作量」可以分别修改两段用量和次数，同时比较八家厂商。试算不需要密钥，也不会向模型发送请求。
+
+**自行部署。** 新实例不开放真实推理。管理员配置获授权的 API、通道和成员策略后，可在工作台打开「算力中心」。个人客户端支持 Chat Completions、Responses 和 Messages 的普通与流式文本调用。
+
+[部署与课堂接入](docs/compute.md) · [单价与核算公式](docs/compute-pricing.md) · [换算器源文件](handbook/build_pricing.py)
+
 ## 系统如何协作
 
 ```mermaid
@@ -113,6 +125,10 @@ flowchart LR
     D --> K["知识 · 案例 · 索引"]
     D --> B["Skill · MCP 目录"]
     D --> P["项目 · 日程 · 课堂"]
+    I --> Q["算力中心 · 成员和工具授权"]
+    P -->|"课堂操作人"| Q
+    Q -->|"预留人民币预算"| G["私有 Sub2API 网关"]
+    G -->|"返回实际用量"| Q
     D --> S["标准 · 工作流"]
     S -->|"在权限内触发"| L["执行 · 复核 · 停止"]
     L -->|"核对标准和版本"| D
@@ -137,6 +153,7 @@ python -m pytest -q
 python deployment/tool_reference.py --check
 npm --prefix web test
 python handbook/build.py preview.html
+python handbook/build_pricing.py --check
 python -m demo.studio --shots ./preview-images
 ```
 

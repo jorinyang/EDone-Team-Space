@@ -61,7 +61,17 @@ def host_checks():
         if sub in ('mcp','api'):
             for path in ('/mcp','/mcp/full'):
                 must(http(path,post=True)=='401','guest MCP')
-        if sub=='api':must(http('/a2a',post=True)=='401','guest A2A')
+        if sub=='api':
+            must(http('/a2a',post=True)=='401','guest A2A')
+            must(http('/v1/models')=='401','guest model list')
+            for path in ('/v1/chat/completions','/v1/messages','/v1/responses'):
+                must(http(path,post=True)=='401','guest compute '+path)
+        if sub in ('work','api'):
+            must(http('/__compute/course',post=True)=='404','private classroom model callback')
+        if sub=='work':
+            must('算力中心 · EDone Team Space' in http('/compute',True),'compute workspace')
+            must(http('/api/compute')=='401' and http('/api/compute/admin')=='401','private compute console')
+            must(http('/compute/flows')=='303','compute diagram requires a session')
         if sub=='courses':must(http('/') in ('302','303'),'course authentication')
         elif sub=='static':must(http('/api/me')=='404','static routing')
         else:

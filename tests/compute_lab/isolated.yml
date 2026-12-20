@@ -1,0 +1,36 @@
+# Test override only. run.py always selects a new random project.
+x-fixture: &fixture
+  image: public.ecr.aws/docker/library/node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+  entrypoint: ["node","/fixture.cjs"]
+  user: "65534"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes: ["../tests/compute_lab/fixture.cjs:/fixture.cjs:ro"]
+  networks: [private]
+
+services:
+  gateway:
+    ports: !reset []
+    restart: "no"
+    environment:
+      # Synthetic origins are reachable only in this disposable network.
+      SECURITY_URL_ALLOWLIST_ENABLED: "false"
+      SECURITY_URL_ALLOWLIST_ALLOW_PRIVATE_HOSTS: "true"
+      SECURITY_URL_ALLOWLIST_ALLOW_INSECURE_HTTP: "true"
+      GATEWAY_OPENAI_WS_FORCE_HTTP: "true"
+      GATEWAY_OPENAI_HTTP2_ENABLED: "false"
+  db: {restart: "no"}
+  cache: {restart: "no"}
+  mock:
+    <<: *fixture
+  relay:
+    <<: *fixture
+    command: ["relay"]
+    networks: [private, edge]
+    ports: ["127.0.0.1:19328:19328"]
+
+networks:
+  outbound:
+    internal: true
+  edge: {}

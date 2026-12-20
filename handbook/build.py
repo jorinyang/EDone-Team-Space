@@ -12,7 +12,11 @@ def build(manual=False):
     for row in records:
         assert len(row["steps"])>1 and row["shape"]
         for step in row['steps']:
-            assert step['act'] and step['op'] and re.fullmatch(r'\d\d\.\d+',step['ref'])
+            assert step['act'] and step['op']
+            if 'entry' in step:
+                assert step['entry'] in {'mine','keys','team','models'} and 'ref' not in step
+            else:
+                assert re.fullmatch(r'\d\d\.\d+',step['ref'])
             assert not step["go"] or any(q["id"]==step["go"] for q in records)
     assert sum(r["group"]=="协作全景" for r in records)==1
     data=json.dumps(records,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')

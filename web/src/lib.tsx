@@ -1,5 +1,5 @@
 import React,{createContext,createElement,useContext,useEffect,useRef,useState,useCallback} from "react"
-import {ArrowRight,Check,ChevronRight,Copy,ExternalLink,FileText,AlertCircle,LoaderCircle,X,Search,ArrowUpRight,BookOpen,Layers3,Network,Boxes,CalendarDays,Presentation,PanelsTopLeft,SlidersHorizontal,Workflow,Keyboard,Inbox,Plus} from "lucide-react"
+import {ArrowRight,Check,ChevronRight,Copy,ExternalLink,FileText,AlertCircle,LoaderCircle,X,Search,ArrowUpRight,BookOpen,Layers3,Network,Boxes,CalendarDays,Presentation,PanelsTopLeft,SlidersHorizontal,Workflow,Cpu,Keyboard,Inbox,Plus} from "lucide-react"
 import type {LucideIcon} from "lucide-react"
 import MarkdownView from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -7,13 +7,15 @@ import remarkGfm from "remark-gfm"
 export type Obj=Record<string,any>
 export type Me={guide?:boolean,id:string,name:string,role:string,allowed:string[],csrf:string,expires:number,admin:boolean}
 export type Choice={value:string,label:string}
-export type Site="work"|"project"|"kb"|"case"|"context"|"ability"|"courses"|"mcp"
-export const site=(location.hostname.split('.')[0] in {work:1,project:1,kb:1,case:1,context:1,ability:1,courses:1,mcp:1}
+export type Site="work"|"project"|"kb"|"case"|"context"|"ability"|"courses"|"mcp"|"compute"
+const hostSite=(location.hostname.split('.')[0] in {work:1,project:1,kb:1,case:1,context:1,ability:1,courses:1,mcp:1}
   ?location.hostname.split('.')[0]:"work") as Site
+export const site:Site=hostSite==='work'&&/^\/compute\/?$/.test(location.pathname)?'compute':hostSite
 export const domains:Record<Site,{name:string,short:string,icon:LucideIcon,desc:string}>={
   work:{name:"工作台",short:"工作台",icon:PanelsTopLeft,desc:"工作与协作入口"},
   project:{name:"项目信息中心",short:"项目与日程",icon:CalendarDays,desc:"项目进度、资源与分工"},
   courses:{name:"课程运营中心",short:"课程运营",icon:Presentation,desc:"场次、互动与学员作业"},
+  compute:{name:"算力中心",short:"算力中心",icon:Cpu,desc:"使用团队模型，查看人民币额度与个人密钥"},
   kb:{name:"知识库",short:"知识库",icon:BookOpen,desc:"原始资料、方法与听记"},
   case:{name:"案例库",short:"案例库",icon:Layers3,desc:"按任务与证据选案例"},
   context:{name:"上下文地图",short:"上下文地图",icon:Network,desc:"关联会话与交接记录"},
@@ -22,7 +24,7 @@ export const domains:Record<Site,{name:string,short:string,icon:LucideIcon,desc:
 }
 export const roles:Obj={admin:"管理员",editor:"协作负责人",member:"成员"}
 export const groups:Obj={kb:"知识库",case:"案例库",minutes:"钉钉听记",session:"会话",context:"上下文交接",canvas:"画布",topic:"主题画布",material:"文件素材",memory:"个人记忆",
-  project:"项目",course:"课程",skill:"Skill",connector:"连接器",spec:"标准",workflow:"工作流"}
+  project:"项目",course:"课程",compute:"算力中心",skill:"Skill",connector:"连接器",spec:"标准",workflow:"工作流"}
 export const groupOf=(name:string)=>groups[name.split('.')[0]]??"其他"
 export const param=(k:string)=>new URLSearchParams(location.search).get(k)||""
 function encodeQuery(values:Obj){
@@ -35,17 +37,19 @@ function encodeQuery(values:Obj){
 }
 export function linkTo(to:Site,query:Obj={}){
   const p=encodeQuery(query)
-  const path='/'+(p?'?'+p:'')
-  return to===site?path:'https://'+to+'.team.example.test/sso/login?next='+encodeURIComponent(path)
+  const path=(to==='compute'?'/compute':'/')+(p?'?'+p:'')
+  const target=to==='compute'?'work':to
+  return target===hostSite?path:'https://'+target+'.team.example.test/sso/login?next='+encodeURIComponent(path)
 }
 export function changeParams(args:Obj){
   const url=new URL(location.href)
   Object.entries(args).forEach(([k,v])=>v?url.searchParams.set(k,v):url.searchParams.delete(k))
   history.replaceState({},'',url)
 }
-export const publicPath=(s:Site,args:Obj={})=>"https://"+s+".team.example.test/?"+encodeQuery(args)
+export const publicPath=(s:Site,args:Obj={})=>(s==="compute"?"https://work.team.example.test/compute?":"https://"+s+".team.example.test/?")+encodeQuery(args)
 export const roleName=(me:Me)=>roles[me.role]
 export const can=(me:Me,n:string)=>me.allowed.includes(n)
+export const showCompute=(me:Me)=>me.admin||can(me,'compute.use')
 export const shortName=(x:string)=>x.match(/[（(]([^）)]+)[）)]/)?.[1]||x.slice(0,16)
 export const fmt=(n:number)=>Number(n||0).toLocaleString('zh-CN')
 export function bytes(n:number){

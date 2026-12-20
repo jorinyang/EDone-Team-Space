@@ -25,6 +25,7 @@ function T(x,y,value,z=14,w=650,c=ink,a='start',max=210){
 const G=(children,attrs='')=>`<g ${attrs}>${children}</g>`
 
 Object.assign(icons,{
+ compute:"M5 5h14v14H5ZM9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
  person:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21c0-5 3-7 8-7s8 2 8 7",
  file:"M5 2h9l5 5v15H5ZM14 2v6h5M8 12h8M8 16h6",
  calendar:"M3 5h18v16H3ZM3 10h18M7 2v6M17 2v6M7 14h2m3 0h4m-9 3h7",
@@ -102,11 +103,14 @@ function overview(){
  wires+=L('M975 181V365',paint('wire'),1.4,'stroke-dasharray="3 4" opacity=".85"')
  labels+=tag(900,272,'任选入口','mint')
  labels+=sectionTitle(896,226,'浏览 · 选作素材','hint','middle')+sectionTitle(896,410,'读取 · 接入上下文','hint','middle')
- for(let i=0;i<7;i++){
-   let sy=i<3?181:i>3?365:272,ey=90+i*66
+ for(let i=0;i<8;i++){
+   let sy=i<3?181:i>3?365:272,ey=81+i*60
    if(i===3)wires+=L('M952 181 C976 181 966 272 984 272 M952 365 C976 365 966 272 984 272',paint('mint'),1.5)
-   wires+=routeLine(`M${i===3?984:952} ${sy}C984 ${sy} 977 ${ey} 1012 ${ey}`,i===0||i===4?'warn':'mint',2.35+i*.14)
-   blocks+=bank(i+15,1012,61+i*66,265,58,i===0||i===4?'warn':'mint')
+   if(i===7){
+     wires+=routeLine(`M780 ${ey}H1012`,'accent',2.8)
+     labels+=tag(897,ey,'模型 API','accent')
+   }else wires+=routeLine(`M${i===3?984:952} ${sy}C984 ${sy} 977 ${ey} 1012 ${ey}`,i===0||i===4?'warn':'mint',2.35+i*.14)
+   blocks+=bank(i+15,1012,55+i*60,265,53,i===0||i===4?'warn':'mint')
  }
  labels+=T(649,550,'成员自主选择分享范围      ·      个人草稿保持私有      ·      获得授权后，任何成员都能在自己的业务里复用',14.5,530,paint('hint'),'middle',1100)
  return wires+blocks+labels
@@ -147,7 +151,21 @@ function processScene(){
    a+=C(x,y,50,paint('edge'))+C(x,y,37,paint('chip'))+sym(symb,x-20,y-20,40,paint('mint'))
    note(x,y+79,txt,'mint')
  }
- if(shape==='cycle'){
+ if(shape==='compute'){
+   lane(24,24,324,500,'01   调用入口','三种入口都关联到当前 EDone 成员')
+   lane(478,24,344,500,'02   EDone Team Space · 算力中心','任一层未授权或额度不足，暂停调用')
+   lane(952,24,324,500,'03   模型服务与回执','由团队承担上游费用，成员无需充值')
+   n(0,46,81,280,88);n(1,46,220,280,88);n(2,46,359,280,88)
+   n(3,500,81,300,88,'mint',true);n(4,500,220,300,88,'mint');n(5,500,359,300,88,'mint')
+   n(6,974,359,280,88,'mint',true);n(7,974,220,280,88);n(8,974,81,280,88,'mint')
+   wire('M326 125H499','accent');label(413,125,'网页会话')
+   wire('M326 264C416 264 385 145 499 145','accent');label(405,216,'个人密钥')
+   wire('M326 403C473 403 402 165 499 165','accent');label(424,324,'课堂签名')
+   wire('M650 169V219');wire('M650 308V358')
+   wire('M800 403H973');label(887,403,'通过后转发','mint')
+   wire('M1114 359V309');wire('M1114 220V170')
+   wire('M974 125H801','warn',true);label(887,125,'更新用量','warn')
+ }else if(shape==='cycle'){
    lane(31,30,305,481,'规则与执行路径','团队共用标准，个人安排触发')
    n(0,50,106,267,99);n(1,50,343,267,98);wire('M184 205V342');label(184,274,'约束允许的步骤')
    n(2,427,50,249);n(3,832,50,256)

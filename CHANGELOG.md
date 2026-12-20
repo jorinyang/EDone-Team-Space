@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add an opt-in compute center for the workspace, personal API clients and YSCOT classrooms. Keep provider credentials in a separate Sub2API gateway.
+- Reserve and settle one CNY amount per request across team, entry point and member budgets. Store pricing snapshots and handle time bands, cache classes and context-length tiers.
+- Add the [eight-provider calculator](docs/compute-pricing.html), [setup guide](docs/compute.md) and [interactive flows](docs/flows.html). The offline calculator sends no requests to model providers.
+- Cover access revocation, concurrent reservations, streaming usage, classroom fallback and recovery with synthetic tests.
+
 ## v0.02
 
 - Use a validated Python 3.11+ interpreter from PATH on Windows before the system launcher. Allow an explicit EDONE_PYTHON path.
@@ -13,4 +20,4 @@
 - A single operation publishes or withdraws an approved transcript in both the meeting library and team board.
 - A synthetic workspace demonstrates the real request path offline. Source imports, service settings and deployment templates use no customer data.
 
-The public tag advances by one hundredth per release. The next tag is v0.02. Package metadata follows the package manager's three-part version syntax.
+The public tag advances by one hundredth per release. Package metadata follows the package manager's three-part version syntax.

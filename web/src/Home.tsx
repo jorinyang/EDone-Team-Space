@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {ArrowUpRight,ArrowRight,ChevronRight,CalendarDays,Network,ArrowDown,Search,Box,Mic,Library,FileText,MessageSquare,UsersRound,Layers,Plus,ClipboardCheck,Clock3,CalendarCheck2,CalendarX2,KeyRound,CalendarPlus,ShieldCheck} from "lucide-react"
-import {linkTo,site,textDate,day,can,cls,domains,Btn,Status,fmt,useApp,useTool,shortName,Site,Feedback,Empty,Obj,chinaNow} from './lib'
+import {showCompute,linkTo,site,textDate,day,can,cls,domains,Btn,Status,fmt,useApp,useTool,shortName,Site,Feedback,Empty,Obj,chinaNow} from './lib'
 import {Glyph} from './Visuals'
 import {ProjectBadge} from './ProjectBadge'
 function PanelHeader({title,to,args,link="查看全部"}:{title:string,to:Site,args?:Obj,link?:string}){
@@ -91,6 +91,9 @@ export default function Home(){
           </div></Feedback>
           <div className="board-cta"><a className="btn soft" href={linkTo('kb',{tab:'minutes',publish:'1'})}><Mic size={15}/>发布听记</a><a className="btn plain" href={linkTo('context',{new:"1"})}><Plus size={15}/>新建会话</a></div>
         </section>
+        {showCompute(me)&&<a className="mcp-cta panel" href={linkTo('compute')}>
+          <domains.compute.icon size={18}/><div className="grow"><strong>算力中心</strong><small>可用模型、人民币额度与个人密钥</small></div><ChevronRight size={16}/>
+        </a>}
         <a className="mcp-cta panel" href={linkTo('mcp',{tab:'tokens'})}>
           <KeyRound size={18}/><div className="grow"><strong>连接我的 Agent</strong><small>钉钉 OAuth 登录或个人令牌</small></div><ChevronRight size={16}/>
         </a>

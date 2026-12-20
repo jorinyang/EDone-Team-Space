@@ -25,3 +25,31 @@ def test_private_manual_and_video_ranges(users):
         assert client.get('/guide/other.js').status_code==404
         assert client.get('/guide/%2e%2e%2findex.html').status_code==404
         assert client.get('https://kb.team.example.test/guide/').status_code==404
+
+
+def test_compute_diagram_is_current_and_requires_work_session(users):
+    from handbook import build
+    from test_access import browser
+    import base64
+    import hashlib
+    import re
+
+    member=users[1]
+    path="/compute/flows"
+    with TestClient(app.app,base_url="https://work.team.example.test",follow_redirects=False) as anonymous:
+        assert anonymous.get(path).status_code==303
+    assert browser(member,"kb").get(path).status_code==404
+    with browser(member,"work") as client:
+        response=client.get(path)
+        assert response.status_code==200 and response.text==build.build()
+        assert response.headers["cache-control"]=="private, no-store"
+        assert '"id":"compute","group":"算力中心"' in response.text
+        assert "Sub2API 私有网关" in response.text and "人民币费用" in response.text
+        script,=re.findall(r'<script>(.*?)</script>',response.text,re.S)
+        fingerprint=base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        assert "'sha256-"+fingerprint+"'" in response.headers["content-security-policy"]
+        for tab in ("mine","keys","team","models"):
+            target="/compute?tab="+tab
+            result=client.get("/sso/login",params={"next":target})
+            assert result.status_code==303
+            assert result.headers["location"]=="https://work.team.example.test"+target

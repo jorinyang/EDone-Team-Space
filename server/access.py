@@ -71,6 +71,8 @@ def manage(c,uid,data):
         # Once a member loses read access, restoring it must not silently
         # reattach a previous meeting to a running agent.
         after=Context(c.db,dict(u,role=data.role,active=int(data.active)))
+        if not after.can("compute.use"):
+            c.db.execute("UPDATE compute_keys SET revoked=? WHERE uid=? AND revoked IS NULL",(now(),uid))
         # Removing approval rights closes grants already issued by this member.
         # Restoring the role must never silently reopen guest links.
         if not (after.can("case.exhibit") and after.can("case.read")):

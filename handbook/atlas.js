@@ -14,6 +14,11 @@ function reset(){
  clearInterval(timer);timer=0
 }
 function chapter(s){
+ if(s.entry){
+  const label={mine:'打开我的算力',keys:'管理个人密钥',team:'团队管理（管理员）',models:'模型与通道（管理员）'}[s.entry]
+  if(location.pathname!=='/compute/flows'||location.protocol==='file:')return `<span>工作台 → 算力中心 → ${label}</span>`
+  return `<a class="goto" target="_top" href="/compute?tab=${s.entry}">${label} ${icon('more',14)}</a>`
+ }
  const [ch,step]=s.ref.split('.')
  return PAIRED?`<a class="goto" href="index.html#ch=${ch}&amp;step=${step}">查看操作 ${icon('more',14)}</a>`:""
 }
@@ -29,6 +34,12 @@ function positioned(){
 function card(s,i){
  return `<button class="focus" data-i="${i}" aria-pressed="${i===index}">${icon(s.kind,18)}<span>${safe(s.act)}<small>${safe(s.label)}</small></span>${icon('more',14)}</button>`
 }
+function centerNavigation(){
+ for(const k of ['chapters','scenarios','nodes']){
+  const c=$(k),a=c.querySelector('[aria-pressed=true]')
+  if(a&&c.clientWidth)c.scrollLeft+=a.getBoundingClientRect().left-c.getBoundingClientRect().left-(c.clientWidth-a.clientWidth)/2
+ }
+}
 function draw(nav=false){
  const route=current,sc=route.steps,step=sc[index],pan=route.shape==='overview'
  const modelInfo=MODEL.find(v=>v[0]===node)
@@ -37,10 +48,6 @@ function draw(nav=false){
   $('chapters').innerHTML=groups.map(g=>`<button data-route="${ROUTES.find(r=>r.group===g).id}" aria-pressed="${g===route.group}">${g}</button>`).join('')
   $('scenarios').innerHTML=siblings.map(v=>`<button data-route="${v.id}" aria-pressed="${v===route}">${v.name}</button>`).join('')
   $('scenarios').hidden=siblings.length===1
-  for(const k of ['chapters','scenarios']){
-   const c=$(k),a=c.querySelector('[aria-pressed=true]')
-   if(a)c.scrollLeft+=a.getBoundingClientRect().left-c.getBoundingClientRect().left-(c.clientWidth-a.clientWidth)/2
-  }
   $('index').innerHTML=groups.slice(1).map(g=>`<div><b>${g}</b>${ROUTES.filter(v=>v.group===g).map(v=>link(v,v.name,v===route?'aria-current="page"':'')).join('')}</div>`).join('')
   $('stage').scrollLeft=0
  }
@@ -55,7 +62,7 @@ function draw(nav=false){
  $('alternate').textContent=failure?'返回图解':pan?'共享边界':'遇到问题'
  pressed($('alternate'),failure)
  $('tag').textContent=model?'组成关系':failure?'出现分支':pan?'协作方式':'业务场景'
- $('brief').textContent=model?'标准约束工作流和知识。上下文、连接器、循环共同支撑人与 Agent 协作。':failure?route.stop:route.goal
+ $('brief').textContent=model?'标准约束工作流和知识。入口关联成员权限，算力中心为已接入的工具提供模型服务。':failure?route.stop:route.goal
  const clear=document.documentElement.classList.contains('light')
  toggle('theme',clear?'moon':'sun',clear?'切换深色图':'切换浅色图')
  toggle('move',motion?'pulse':'still',motion?'关闭流动效果':'开启流动效果')
@@ -73,10 +80,11 @@ function draw(nav=false){
  $('facts').innerHTML=model?`<h3>${modelInfo[1]} · ${modelInfo[2]}</h3><div class="links">${linksFor(node)}${link(lookup(modelInfo[7]),'查看相关业务')}</div>`:
    `<div class="factrow"><div><small>${safe(sel.tool)}</small><h3>${safe(sel.act)} · ${safe(sel.label)}</h3><p>${safe(sel.op)}</p></div><div class="links">${sel.go?link(lookup(sel.go),lookup(sel.go).name):''}${chapter(sel)}</div></div><p class="edge-case"><b>${safe(route.stop)}</b> ${safe(route.fix)}</p>`
  $('nodes').innerHTML=model?'':sc.map(card).join('')
+ centerNavigation()
  $('under').classList.toggle('noted',expanded)
  $('kind').textContent=model?'查看结构关系':pan?'选择要处理的事':'图中对象与操作'
  $('counter').textContent=model?'':pan?'可独立使用':route.name
- $('related').innerHTML=model?MODEL.map(x=>`<button data-hub="${x[0]}" aria-pressed="${x[0]===node}">${x[1]}<small>${x[2]}</small></button>`).join(''):pan?sc.slice(15).map((s,i)=>link(lookup(s.go),s.act)):(sc.map(card).join(''))
+ $('related').innerHTML=model?MODEL.map(x=>`<button data-hub="${x[0]}" aria-pressed="${x[0]===node}">${x[1]}<small>${x[2]}</small></button>`).join(''):pan?sc.slice(15).map(s=>link(lookup(s.go),s.act)).join(''):sc.map(card).join('')
  $('pager').innerHTML=`<button data-prev title="上一个对象" aria-label="上一个对象">${icon('prev')}</button><button data-next title="下一个对象" aria-label="下一个对象">${icon('next')}</button>`
 }
 function show(i,details=false,keep=false){
@@ -125,7 +133,7 @@ document.addEventListener('click',e=>{
     e.preventDefault();visit(el.getAttribute("href").slice(1))
  }
 })
-$('arch').onclick=()=>{reset();model=!model;node='harness';expanded=false;failure=false;draw(true)}
+$('arch').onclick=()=>{reset();model=!model;node=current.id==='compute'?'compute':'harness';expanded=model&&node==='compute';failure=false;draw(true)}
 $('detail').onclick=()=>{reset();expanded=!expanded;if(index<0&&!model)index=0;draw();if(expanded)$('facts').scrollIntoView({block:'nearest',behavior:motion?'smooth':'auto'})}
 $('theme').onclick=()=>{document.documentElement.classList.toggle("light");draw()}
 $('move').onclick=()=>{motion=!motion;draw()}
@@ -144,6 +152,7 @@ $('print').innerHTML=icon('print',15)+'打印'
 $('print').onclick=()=>{reset();draw();print()}
 $('handbook').hidden=!PAIRED
 addEventListener('fullscreenchange',resize)
+addEventListener('resize',centerNavigation)
 addEventListener('hashchange',load)
 addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return

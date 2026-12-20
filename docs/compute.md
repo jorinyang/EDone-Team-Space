@@ -1,0 +1,88 @@
+# 团队算力中心
+
+[人民币计价与预算](compute-pricing.md) · [离线试算](compute-pricing.html) · [协作流程图](flows.html) · [基础部署](deploy.md) · [工具权限](tools.md)
+
+一个成员可以在工作台试用模型，在编辑器里使用自己的模型密钥，也可以在获授权的课堂调用模型。三种入口共用个人和团队的人民币预算。企业负责采购和结算。成员无须在网关创建账号或充值。
+
+**新安装默认不开放模型调用。** 离线换算与试用系统不需要真实密钥。下载 [compute-pricing.html](compute-pricing.html) 后用浏览器打开，可以分别设置空闲和高峰用量，比较八家厂商的参考价格。团队部署只需启用自己已获授权的模型。
+
+## 调用怎么走
+
+```mermaid
+flowchart LR
+    Web["工作台会话"] --> Access["EDone 核对成员与模型权限"]
+    Client["个人工具 · 专用密钥"] --> Access
+    Course["课堂 · 签名与操作人"] --> Access
+    Access --> Budget["团队、入口、个人同时预留人民币预算"]
+    Budget --> Gateway["私有 Sub2API · 受限分组"]
+    Gateway --> Provider["已配置的模型 API"]
+    Provider --> Result["交还回答并读取用量"]
+    Result --> Ledger["按锁定的价目与实际用量结算"]
+```
+
+| 入口 | 如何开通 | 额度记在谁名下 |
+|---|---|---|
+| 网页 | 登录工作台，打开「算力中心 → 我的算力」，选模型试用 | 当前成员 |
+| 个人工具 | 在「个人密钥」按客户端签发密钥，选择模型和有效期 | 密钥所属成员 |
+| 课堂 | 教师和学员使用同一团队的课堂身份，业务服务签名转交实际成员与场次 | 一般调用按操作人，学员提交简答题触发的评分按提交人 |
+
+EDone 执行成员权限和额度检查。网关管理员使用独立的运维身份，厂商凭据由网关保管。成员不能自行指定上游地址。模型个人密钥和 MCP 令牌分别管理。个人密钥最长有效 365 天，每人最多 16 把有效密钥，明文只在创建时显示。丢失时立即撤销。退出网页不会自动撤销设备密钥。
+
+## 接入一个私有网关
+
+1. 先按[基础部署说明](deploy.md)设置工作台、企业身份和自有域名。参照 [Sub2API v0.2.30](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.30) 的[许可](https://github.com/Wei-Shaw/sub2api/blob/v0.2.30/LICENSE)和[部署与运营合规承诺](https://github.com/Wei-Shaw/sub2api/blob/v0.2.30/docs/legal/admin-compliance.zh.md)检查适用范围。由有权代表运营主体的人在自己的实例确认。各厂商 API 授权、适用地区、数据处理与可用客户端需分别确认。
+2. 如果已有私有 Sub2API，可直接配置受限分组。新实例可使用下方 Compose 模板。示例假设 EDone 服务运行在宿主机，服务账号和用户组均为 `edone`。以管理员身份在仓库根目录操作，将示例邮箱替换为网关管理员邮箱。
+
+```sh
+install -d -m 0710 -o root -g edone /etc/edone-compute
+python deployment/compute_config.py init \
+  --file /etc/edone-compute/gateway.env \
+  --admin admin@example.invalid --host api.deepseek.com
+docker compose --env-file /etc/edone-compute/gateway.env \
+  -f deployment/compute.compose.yml up -d
+```
+
+3. 模板将网关绑定至宿主机回环地址，数据库与缓存不开放宿主机端口。使用受控的本机管理方式完成初始化，关闭不需要的注册、订阅、支付与敏感内容记录。设置厂商 API 凭据、分组、模型白名单、预算和限流。为 EDone 单独签发受限的分组密钥。团队自有 API 通道不依赖个人订阅共享。
+4. 下列命令交互读取**分组密钥**。厂商原始密钥、网关管理员口令和运行环境文件均不得放进 Git 仓库。检查命令只核对本地格式和文件权限。
+
+```sh
+python deployment/compute_config.py put \
+  --file /etc/edone-compute/channels.json --name deepseek --group edone
+runuser -u edone -- python deployment/compute_config.py check \
+  --file /etc/edone-compute/channels.json
+```
+
+5. 仅给 Web 服务设置 `EDONE_SUB2API_CONFIG=/etc/edone-compute/channels.json`。重启后在「算力中心 → 模型与通道」选择 `deepseek`、读取模型列表，核对真实模型 ID、厂商、价格及最大输出。列表检查不发起推理。新增厂商时同时复核网关域名白名单与分组权限。没有可用价目的模型须先配置单价。
+6. 在「团队管理 → 权限与限额」设置团队、入口、成员的日、周、月金额及请求上限，最后开放团队开关。每次调用要求三层均授权，任一层不足即暂停。单项预算填 0 表示该项不限。要停用请关授权。按北京时间每日零点、每周一零点和每月一日零点重置相应预算。
+7. 需要课堂时，用指定的 [YSCOT 版本](https://github.com/jorinyang/YSCOT/tree/84989bee1228b681d8c2b395765a3f772a73f1a9)和 [EDone 适配脚本](../deployment/yscot.py)重新构建课堂服务。Web 和课堂服务设置相同的独立随机 `EDONE_YSCOT_SECRET`，并均设 `EDONE_COMPUTE_COURSES=1`。课堂入口只选一个模型。内部回调默认走宿主机回环端口 8720，端口不同时为课堂服务设置 `EDONE_COMPUTE_PORT`。公网应拒绝 `/__compute/course`。托管模式不会回退到旧厂商凭据。简答题如显示规则评分，需要讲师复核。
+
+## 个人客户端
+
+将客户端基础地址设为工作台显示的地址，例如 `https://api.team.example.test/v1`。使用 `Authorization: Bearer` 或 `x-api-key` 携带个人模型密钥。不要把密钥写入仓库，也不要贴进工单或调试截图。
+
+| 相对路径 | 功能 |
+|---|---|
+| `GET /models` | 当前成员与该密钥可用的模型 |
+| `POST /chat/completions` | Chat Completions 文本生成 |
+| `POST /responses` | Responses 文本生成 |
+| `POST /messages` | Messages 文本生成 |
+
+三种文本协议均支持普通响应和流式响应，实际可用性取决于网关与上游。上线前用无敏感内容的小请求核对模型标识、缓存、推理和输出字段。调用正文会交给配置的厂商。EDone 的算力台账只记录身份、入口、模型、状态、用量和价格等信息，不保存问题和回答。网关、业务系统和厂商的留存策略需分别核对。
+
+## 维护与测试
+
+- 通道轮换使用 `compute_config.py put` 附加 `--rotate`。先确认新凭据可用再撤销旧凭据。新通道接管已授权模型会影响已有成员和客户端。
+- 恢复前关闭团队调用。分别备份 EDone、网关数据库、私有配置及卷。恢复演练将撤销个人模型密钥、停用团队授权并把未完成请求标为中断。重新开放前还需对照上游账单和最近一次撤权记录，按需重新签发密钥。
+- [原生安装](../deployment/compute_native.py)与[原生网关备份](../deployment/compute_backup.py)针对特定 Ubuntu amd64 目录与固定版本的独立服务，不能用于 Compose 的卷。[试运行脚本](../deployment/compute_pilot.py)只适用于已有唯一企业管理员、已开通课堂、已核对 DeepSeek 目录且无算力数据的空实例。它会开启真实调用。一般部署请使用上述管理页面。
+- 测试使用临时数据库、模拟账号与合成响应。可选课堂验收需要将 `EDONE_COURSE_TEST_DIR` 指向重新适配的 `templates` 目录。完整网关联调会运行独立的临时 Compose 项目，要求支持 `!reset` 的 Compose 版本，并使用本机 19328 端口。不要把测试配置用作正式部署。
+
+```sh
+python -m pytest -q -k "compute or snapshot or guide"
+python handbook/build.py docs/flows.html
+python handbook/build_pricing.py --check
+npm --prefix web run build
+npm --prefix web test
+python -m pytest -q tests/ui_compute.py::test_ui_synthetic tests/ui_compute.py::test_ui_compute_handbook
+# 可选，首次运行会下载固定镜像，只使用模拟厂商
+python -B tests/compute_lab/run.py --pull --browser
+```

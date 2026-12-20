@@ -17,6 +17,7 @@ GROUPS = {
     "项目与日程": {"project"},
     "协作标准与工作流": {"spec", "workflow"},
     "课程运营": {"course"},
+    "算力中心": {"compute"},
 }
 ROLE = {"member": "成员", "editor": "编辑者", "admin": "管理员"}
 

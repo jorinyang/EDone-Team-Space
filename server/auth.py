@@ -138,6 +138,7 @@ def renew_membership(db,user):
             with transaction(db):
                 db.execute('DELETE FROM logins WHERE uid=?',(user['id'],))
                 db.execute("UPDATE tokens SET revoked=? WHERE uid=? AND revoked IS NULL",(now(),user["id"]))
+                db.execute("UPDATE compute_keys SET revoked=? WHERE uid=? AND revoked IS NULL",(now(),user["id"]))
         raise
     db.execute("UPDATE users SET verified=?,name=? WHERE id=?",(now(),flat(profile["name"],120),user["id"]))
 

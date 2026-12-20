@@ -1,7 +1,7 @@
 import React,{Suspense,lazy,useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ArrowRight,ArrowUpRight,BookOpen,CalendarDays,Check,ChevronDown,ChevronRight,CircleHelp,Command,Copy,ExternalLink,FileText,KeyRound,Keyboard,LoaderCircle,LogOut,Menu,MessageSquare,Mic,Search,Settings,ShieldCheck,SlidersHorizontal,Sparkles,Workflow,X,Boxes,Layers3,Network,TriangleAlert,SquareArrowOutUpRight} from 'lucide-react'
-import {api,Btn,can,call,cls,domains,Empty,Feedback,formVals,IconBtn,linkTo,Me,Obj,param,roleName,setMe,Sheet,shortName,Site,site,Status,Toast,useApp,useDebounce,useLoad,Workspace,errText,changeParams} from './lib'
+import {api,Btn,can,call,showCompute,cls,domains,Empty,Feedback,formVals,IconBtn,linkTo,Me,Obj,param,roleName,setMe,Sheet,shortName,Site,site,Status,Toast,useApp,useDebounce,useLoad,Workspace,errText,changeParams} from './lib'
 import {Brand,Login} from './Visuals'
 import './base.css'
 import './home.css'
@@ -15,8 +15,9 @@ const Ability=lazy(()=>import('./Ability'))
 const Consent=lazy(()=>import('./Consent'))
 const Admin=lazy(()=>import('./Admin'))
 const Loops=lazy(()=>import('./Loops'))
+const Compute=lazy(()=>import('./Compute'))
 const navGroups: [string,Site[]][]=[
-  ["",["work"]],["业务协作",["project","courses"]],["团队资产",["kb","case","context","ability"]],["管理",["mcp"]]
+  ["",["work"]],["业务协作",["project","courses","compute"]],["团队资产",["kb","case","context","ability"]],["管理",["mcp"]]
 ]
 const isLoop=site==="mcp"&&param("tab")==="loops"
 function MainPage(){
@@ -24,6 +25,7 @@ function MainPage(){
   if(isLoop)return <Loops/>
   switch(site){
     case 'work':return <Home/>
+    case 'compute':return showCompute(me)?<Compute/>:<Empty title="没有算力中心访问权限" hint="请联系团队管理员检查成员权限。"/>
     case 'context':return <ContextMap/>
     case 'case':return <Gallery/>
     case 'kb':return <Library/>
@@ -57,7 +59,7 @@ function QuickSearch({initial,close}:{initial:string,close:()=>void}){
     return {ok,fail}
   },[key],!!key)
   const box=useRef<HTMLDivElement>(null)
-  const all=(Object.keys(domains) as Site[]).filter(name=>name!==site)
+  const all=(Object.keys(domains) as Site[]).filter(name=>name!==site&&(name!=='compute'||showCompute(me)))
   function keydown(e:React.KeyboardEvent){
     if(e.nativeEvent.isComposing)return
     const links=Array.from(box.current?.querySelectorAll<HTMLAnchorElement>("a")||[])
@@ -86,6 +88,7 @@ function QuickSearch({initial,close}:{initial:string,close:()=>void}){
   </Sheet>
 }
 function flowPage(){
+  if(site==='compute')return '/compute/flows#compute'
   const first:Partial<Record<Site,string>>={work:'meeting',kb:'evidence',case:'publish',ability:'skill',project:'project',context:'version',mcp:'oauth',courses:'class'}
   return "https://work.team.example.test/guide/flows.html#"+(isLoop?'loop':site==='kb'&&param('tab')==='minutes'?'minutes':first[site]||'meeting')
 }
@@ -131,11 +134,11 @@ function Sidebar({account,help,hide}:{account:()=>void,help:()=>void,hide:()=>vo
     <div className="rail-scroll">
       {navGroups.map(([heading,items])=><nav key={heading||'main'} aria-label={heading||"主页"}>
         {heading&&<div className="rail-caption">{heading}</div>}
-        {items.map(name=>{const I=domains[name].icon,sel=name===site&&!isLoop
+        {items.filter(name=>name!=='compute'||showCompute(me)).map(name=>{const I=domains[name].icon,sel=name===site&&!isLoop
           return <a key={name} href={linkTo(name)} aria-current={sel?'page':undefined} className={cls('rail-link',sel&&'active')}><I size={18}/>{domains[name].short}{name==='courses'&&<ArrowUpRight className="trailing" size={14}/>}</a>})}
       </nav>)}
       {can(me,'spec.list')&&<a className={cls('rail-link',isLoop&&'active')} href={linkTo('mcp',{tab:'loops'})}><Workflow size={18}/>标准与工作流</a>}
-      {me.guide&&<a className="rail-link" href={flowPage()} target="_blank" rel="noopener"><Network size={18}/>协作流程图<ArrowUpRight className="trailing" size={14}/></a>}
+      {(me.guide||site==='compute')&&<a className="rail-link" href={flowPage()} target="_blank" rel="noopener"><Network size={18}/>协作流程图<ArrowUpRight className="trailing" size={14}/></a>}
     </div>
     <div className="rail-footer">
       <button className="rail-link" onClick={help}><CircleHelp size={18}/>使用指南</button>

@@ -209,3 +209,36 @@ CREATE TABLE IF NOT EXISTS upload_sources (
  agent TEXT NOT NULL, device TEXT NOT NULL, channel TEXT NOT NULL,
  owner TEXT NOT NULL REFERENCES users(id), PRIMARY KEY(kind,target,version)
 );
+
+-- Only opaque channel names and hashes of client credentials belong here.
+-- An in-flight call holds its reservation in nanoyuan until it is settled.
+CREATE TABLE IF NOT EXISTS compute_models (
+ id TEXT PRIMARY KEY, title TEXT NOT NULL, provider TEXT NOT NULL, channel TEXT NOT NULL,
+ enabled INTEGER NOT NULL DEFAULT 0, max_output INTEGER NOT NULL, revision INTEGER NOT NULL,
+ custom_price TEXT
+);
+CREATE TABLE IF NOT EXISTS compute_policies (
+ id TEXT PRIMARY KEY, enabled INTEGER NOT NULL, models TEXT NOT NULL, apps TEXT NOT NULL,
+ day_requests INTEGER NOT NULL, day_tokens INTEGER NOT NULL, week_tokens INTEGER NOT NULL,
+ month_tokens INTEGER NOT NULL, rpm INTEGER NOT NULL, parallel INTEGER NOT NULL,
+ revision INTEGER NOT NULL, day_fen INTEGER, week_fen INTEGER, month_fen INTEGER
+);
+CREATE TABLE IF NOT EXISTS compute_keys (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users(id), label TEXT NOT NULL,
+ digest TEXT UNIQUE NOT NULL, prefix TEXT NOT NULL, models TEXT NOT NULL,
+ created INTEGER NOT NULL, expires INTEGER NOT NULL, last_used INTEGER, revoked INTEGER
+);
+CREATE INDEX IF NOT EXISTS compute_keys_owner ON compute_keys(uid,created DESC);
+CREATE TABLE IF NOT EXISTS compute_calls (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users(id), app TEXT NOT NULL,
+ model TEXT NOT NULL REFERENCES compute_models(id), key_id TEXT REFERENCES compute_keys(id),
+ room TEXT NOT NULL DEFAULT '', started INTEGER NOT NULL, finished INTEGER, elapsed_ms INTEGER,
+ state TEXT NOT NULL, units INTEGER NOT NULL, input_tokens INTEGER, output_tokens INTEGER,
+ estimated INTEGER NOT NULL DEFAULT 0, code INTEGER,
+ cost_nano INTEGER, reserved_nano INTEGER, price_snapshot TEXT,
+ cached_tokens INTEGER, write_tokens INTEGER, long_write_tokens INTEGER
+);
+CREATE INDEX IF NOT EXISTS compute_call_time ON compute_calls(started DESC);
+CREATE INDEX IF NOT EXISTS compute_call_user ON compute_calls(uid,started DESC);
+CREATE INDEX IF NOT EXISTS compute_call_app ON compute_calls(app,started DESC);
+CREATE INDEX IF NOT EXISTS compute_call_pending ON compute_calls(started) WHERE finished IS NULL;

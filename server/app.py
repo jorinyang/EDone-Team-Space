@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse,FileResponse,HTMLResponse,PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 from . import auth,access,protocol,projects,abilities,knowledge,minutes,handoffs,loops,courses,a2a,discovery,topics,materials
-from . import exhibits,oauth
+from . import exhibits,oauth,compute
 from .core import *
 
 @asynccontextmanager
@@ -20,6 +20,7 @@ async def lifespan(app):
 app=FastAPI(title="EDone Team Space",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan,redirect_slashes=False)
 app.add_exception_handler(oauth.OAuthProblem,oauth.oauth_error)
 app.include_router(oauth.router)
+app.include_router(compute.router)
 TITLE=dict(work="团队工作台",context="上下文地图",kb="知识库",case="案例库",ability="能力共享中心",project="项目信息中心",
            courses="课程运营中心",mcp="MCP 管理后台",auth="授权中心",static="静态资源",api="API 网关")
 PUBLIC_ASSET={".svg",".png",".webp",".js",".css",".woff2",".ico",".txt"}
@@ -287,6 +288,26 @@ async def agent(request:Request):
     auth.rate.use('a2a:'+auth.remote(request),900)
     return await run_in_threadpool(agent_call,request,await request.body())
 
+def flow_policy(html):
+    import base64
+    code=re.findall(r'<script(?: type="module")?>(.*?)</script>',html,flags=re.S)
+    policy=" ".join("'sha256-"+base64.b64encode(hashlib.sha256(v.encode()).digest()).decode()+"'" for v in code)
+    return ("default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; "
+            "script-src "+(policy or "'none'")+"; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+@app.get("/compute/flows")
+def compute_flows(request:Request):
+    """The published, self-contained diagram is independent of any private manual."""
+    require(request.state.site=='work','请从工作台打开算力中心',404)
+    with connection() as db:
+        if not auth.web(db,request,required=False):
+            return auth.goto('/sso/login?next='+quote('/compute/flows#compute',safe=""))
+    page=BASE.parent/'docs'/'flows.html'
+    require(page.is_file(),"协作流程图尚未生成",404)
+    html=page.read_text(encoding='utf8')
+    return HTMLResponse(html,headers={'Cache-Control':'private, no-store',
+        'Content-Security-Policy':flow_policy(html),'Cross-Origin-Resource-Policy':'same-origin'})
+
 @app.api_route("/guide",methods=["GET","HEAD"])
 @app.api_route("/guide/{asset:path}",methods=["GET","HEAD"])
 def guide(request:Request,asset:str=""):
@@ -305,11 +326,7 @@ def guide(request:Request,asset:str=""):
     require(target.is_relative_to(root) and target.is_file(),"手册资源尚未就绪",404)
     headers={"Cache-Control":"private, no-store","Cross-Origin-Resource-Policy":"same-origin"}
     if name=="flows.html":
-        import base64
-        code=re.findall(r'<script(?: type="module")?>(.*?)</script>',target.read_text(encoding='utf8'),flags=re.S)
-        policy=" ".join("'sha256-"+base64.b64encode(hashlib.sha256(v.encode()).digest()).decode()+"'" for v in code)
-        headers["Content-Security-Policy"]=("default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; "
-            "script-src "+policy+"; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        headers["Content-Security-Policy"]=flow_policy(target.read_text(encoding='utf8'))
     types={'.vtt':'text/vtt','.js':'text/javascript','.mp4':'video/mp4','.webp':'image/webp'}
     return FileResponse(target,filename=name if name.endswith('.zip') else None,media_type=types.get(target.suffix),headers=headers)
 
@@ -340,4 +357,6 @@ def site(request:Request,path:str):
     page=FRONTEND/"index.html"
     require(page.is_file(),"部署中，请稍后访问",503)
     text=page.read_text(encoding='utf8').replace('<title>EDone Team Space</title>','<title>'+TITLE[name]+' · EDone Team Space</title>')
+    if name=='work' and path.rstrip('/')=='compute':
+        text=text.replace('<title>'+TITLE[name]+' · EDone Team Space</title>','<title>算力中心 · EDone Team Space</title>')
     return HTMLResponse(text)

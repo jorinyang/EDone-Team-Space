@@ -30,8 +30,17 @@ def fixture(root,reader):
 
 def test_recovery_set_and_tamper_detection(tmp_path,users,monkeypatch):
     from types import SimpleNamespace
+    from server import compute_budget as budgets
     owner=users[0]
     original=fixture(tmp_path,owner)
+    budgets.save_policy(owner,budgets.Policy(**{**budgets.policy(owner.db,"team"),"enabled":True}))
+    C.insert(owner.db,"compute_keys",dict(id="demo",uid=owner.uid,label="qa",prefix="test",
+             digest=C.digest("example"),models="[]",created=C.now(),expires=C.now()+3600))
+    budgets.save(owner.db,"compute_models",budgets.ModelEntry(id="demo",title="Test",channel="demo",
+                 provider="other",enabled=True,max_output=50,revision=0,
+                 custom_price=dict(input="1",read="1",write="1",long_write="1",output="4")))
+    C.insert(owner.db,"compute_calls",dict(id="run",uid=owner.uid,app="client",model="demo",key_id="demo",
+             started=C.now(),state="pending",units=100))
     vault=tmp_path/'vault'
     # /tmp is often a small tmpfs. Exercise both branches deterministically.
     monkeypatch.setattr(snap.shutil,"disk_usage",lambda _:SimpleNamespace(free=20))
@@ -49,10 +58,14 @@ def test_recovery_set_and_tamper_detection(tmp_path,users,monkeypatch):
     with snap.contextlib.closing(sqlite3.connect(copy/snap.DBS[0])) as db:
         assert not db.execute('SELECT 1 FROM logins').fetchall()
         assert not db.execute('SELECT 1 FROM tokens WHERE revoked IS NULL').fetchall()
+        assert not db.execute("SELECT 1 FROM compute_keys WHERE revoked IS NULL").fetchall()
+        assert db.execute("SELECT enabled,revision FROM compute_policies WHERE id='team'").fetchone()==(0,2)
+        assert db.execute("SELECT state,estimated,units FROM compute_calls").fetchone()==("interrupted",1,100)
         assert not db.execute('SELECT 1 FROM workflows WHERE enabled=1').fetchall()
         assert db.execute('SELECT count(*) FROM index_queue').fetchone()[0]==1
         assert db.execute('SELECT count(*) FROM revisions').fetchone()[0]==3
-    for table,where in (('tokens','revoked IS NULL'),('logins','1'),('workflows','enabled=1')):
+    for table,where in (('tokens','revoked IS NULL'),('logins','1'),('workflows','enabled=1'),
+                        ('compute_policies','enabled=1'),('compute_keys','revoked IS NULL'),('compute_calls','finished IS NULL')):
         assert C.scalar(owner.db,'SELECT count(*) FROM '+table+' WHERE '+where)==1
     saved.write_bytes(b'bad bytes')
     with pytest.raises(snap.Invalid,match='backup originals'):snap.validate(vault,sid)

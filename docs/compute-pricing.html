@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>人民币额度换算 · EDone 算力中心</title>
+<style>
+:root{color-scheme:light;--paper:#f4f7fa;--ink:#172d48;--muted:#52667c;--rule:#dae3ed;--blue:#174fbd;--teal:#006d62;--warm:#945207;--pad:clamp(16px,2vw,26px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1120px,100% - 48px);margin:auto}
+header{background:#fff;border-bottom:1px solid var(--rule)}
+header>div,.line,.bar,.cluster{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header>div{min-height:58px;padding:10px 0}
+header b{font-size:16px;letter-spacing:.02em}
+header b span{font-weight:800;color:var(--blue);margin-right:8px}
+main{padding:29px 0 44px}
+a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+a:hover{color:#073489}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,3vw,32px);font-weight:700;letter-spacing:-.03em;line-height:1.4}
+h2{font-size:18px;line-height:1.5}
+h3{font-size:15px}
+.lead{color:var(--muted);margin:6px 0 20px}
+small,.meta{font-size:13px;color:var(--muted)}
+.panel{margin:0 0 18px;border:1px solid var(--rule);border-radius:16px;background:white;padding:var(--pad);box-shadow:0 3px 8px rgba(32,70,102,.025)}
+.line{margin-bottom:16px}
+.cluster{justify-content:start;gap:8px}
+button,input,select{font:inherit;color:var(--ink);background:white;border-radius:8px;border:1px solid #c7d4e2;line-height:1.45;min-width:0}
+button,select{padding:7px 12px;cursor:pointer}
+button:hover,select:hover{background:#f3f7fe;border-color:#a5bada}
+input{display:block;padding:9px 11px;width:100%;font-size:16px;margin-top:6px;font-weight:550}
+input:disabled{background:#f1f5fa;color:#54677e;opacity:1}
+input[aria-invalid=true]{border-color:#b12423}
+input[type=checkbox]{display:inline-block;margin:0;width:17px;height:17px;accent-color:var(--blue)}
+:focus-visible{outline:3px solid #8eb8f9;outline-offset:2px}
+label{font-size:13px;color:var(--muted);font-weight:500}
+.budget{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--ink)}
+.budget input{width:125px;margin:0;color:var(--blue)}
+.top{padding-bottom:16px;border-bottom:1px solid var(--rule);margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.cap{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:6px;min-height:24px}
+.cap h3{display:flex;align-items:center;gap:7px}
+.cap h3:before{content:"";width:9px;height:9px;background:var(--teal);border-radius:50%}
+.cap.peak h3:before{background:#c17b19}
+.check{display:inline-flex;gap:7px;align-items:center;cursor:pointer}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.fields>*{min-width:0}.fields input{padding-inline:7px}
+.guide{margin-top:14px;font-size:13px;color:var(--muted)}
+#warning{background:#fff0ed;border-radius:8px;color:#992219;margin:14px 0 0;padding:10px 14px}
+.rate-head{margin:21px 0 12px}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:10px}
+.metric{padding:18px 21px 16px;border:1px solid #cae5df;background:#f1fbf8;border-radius:13px;min-width:0;color:var(--teal)}
+.metric.busy{background:#fff9ef;border-color:#efdfc6;color:var(--warm)}
+.metric.total{background:#164cb5;border-color:#164cb5;color:#fff}
+.metric p{font-size:14px;font-weight:600}
+.metric output{display:block;font-size:clamp(20px,2.35vw,30px);font-weight:650;line-height:1.4;letter-spacing:-.035em;margin:5px 0;overflow-wrap:anywhere}
+.metric span{display:block;font-size:13px}
+.dialog{font-size:13px;margin:10px 0 20px;color:var(--muted)}
+.board{padding:0;overflow:hidden}
+.board .bar{padding:17px var(--pad)}
+table{border-collapse:collapse;width:100%;text-align:right;table-layout:fixed}th:first-child{width:27%}
+th,td{padding:12px 18px;vertical-align:middle;border-top:1px solid #e2e8f0}
+th{font-size:13px;font-weight:500;background:#f6f8fc;color:var(--muted)}
+td{font-size:14px;font-weight:520;white-space:normal;overflow-wrap:anywhere}
+th:first-child,td:first-child{text-align:left;padding-left:var(--pad)}
+th:last-child,td:last-child{padding-right:var(--pad)}
+td:first-child{white-space:normal;min-width:0}
+td strong{font-weight:650}
+td small{display:block;font-size:12px;margin-top:2px;font-weight:400}
+td a{font-weight:500;text-decoration:none}
+tr.live{background:#f0f6ff}
+tr.live strong,td.cost{color:var(--blue);font-weight:680}
+td.short{color:#ab3029}
+tfoot td{white-space:normal;text-align:left}
+.explain{margin:0;padding:14px var(--pad);font-size:13px;color:var(--muted);border-top:1px solid var(--rule)}
+details{border-top:1px solid var(--rule);padding:13px var(--pad)}
+summary{cursor:pointer;color:var(--blue);font-weight:550}
+details p{margin:8px 0 0;color:var(--muted);font-size:13px}
+footer{font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:930px){.grid{grid-template-columns:1fr;gap:16px}.totals{gap:8px}.metric{padding:15px}th,td{padding:11px 8px}td{font-size:13px}.metric output{font-size:21px}}
+@media(max-width:790px){
+ main,header>div{width:calc(100% - 28px)}
+ main{padding:18px 0 32px}
+ .totals{grid-template-columns:repeat(2,minmax(0,1fr))}.metric.total{grid-column:1/-1}.metric output{font-size:clamp(18px,4vw,22px)}
+ thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ table,tbody{display:block}tr{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--rule);gap:9px 14px;padding:14px var(--pad)}
+ td,td:first-child,td:last-child{display:block;text-align:left;border:0;padding:0;min-width:0;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+ td:first-child{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:0 10px}
+ td[data-label]:before{content:attr(data-label);display:block;font-size:12px;font-weight:400;color:var(--muted)}
+ td small{font-size:12px}
+}
+@media(max-width:520px){
+ header>div{gap:4px}header b{font-size:15px}header .meta{font-size:12px}
+ button,select{font-size:13px;padding:8px 10px}
+ .fields{grid-template-columns:1fr 1fr}.budget{width:100%;justify-content:space-between}
+ .rate-head{margin-top:16px;gap:5px}.metric{padding:13px 12px}.metric span{font-size:12px}
+ .metric.total output{font-size:25px}.cap{margin-bottom:7px}.cap .meta{font-size:12px}
+ .lead{font-size:13px;margin-bottom:14px}
+}
+@media print{body{background:white;color:black;font-size:11px}main,header>div{width:100%}.cluster button,select,details,footer .links{display:none}.panel,.metric,.metric.total{color:#111;background:white;box-shadow:none}tr,.panel:not(.board),.metric{break-inside:avoid}td,th{font-size:11px;padding:8px}.metric output{font-size:19px}}
+</style>
+</head>
+<body>
+<header><div><b><span>EDone Team Space</span>算力中心</b><div class="meta">离线试算　·　价目更新于 2026-12-20</div></div></header>
+<main>
+<h1>人民币额度换算</h1>
+<p class="lead">填入一次请求的用量，再输入各时段的调用次数。所有计算都在本机完成，不会访问模型或扣减团队额度。</p>
+<section class="panel" aria-label="试算条件">
+<div class="line top">
+<label class="budget">共享预算（元）<input type="text" id="budget" inputmode="decimal" autocomplete="off" maxlength="12" value="1.00"></label>
+<div class="cluster"><button id="sample" type="button">试用缓存命中样例</button><button id="mix" type="button">比较不同工作量</button><button id="reset" type="button">重置</button></div>
+</div>
+<div class="grid"><section>
+<div class="cap idle"><h3>空闲时段</h3><span class="meta">每次用量以 Token 计</span></div>
+<div class="fields"><label>总输入<input type="text" inputmode="numeric" aria-label="空闲总输入" autocomplete="off" id="idle0" value="10000" maxlength="9"></label><label>其中缓存命中<input type="text" inputmode="numeric" aria-label="空闲其中缓存命中" autocomplete="off" id="idle1" value="0" maxlength="9"></label><label>输出<input type="text" inputmode="numeric" aria-label="空闲输出" autocomplete="off" id="idle2" value="2000" maxlength="9"></label><label>调用次数<input type="text" inputmode="numeric" aria-label="空闲调用次数" autocomplete="off" id="idle3" value="1" maxlength="9"></label></div>
+</section><section>
+<div class="cap peak"><h3>高峰时段</h3><label class="check"><input type="checkbox" id="link" checked>每次用量与空闲相同</label></div>
+<div class="fields"><label>总输入<input type="text" inputmode="numeric" aria-label="高峰总输入" autocomplete="off" id="peak0" value="10000" maxlength="9"></label><label>其中缓存命中<input type="text" inputmode="numeric" aria-label="高峰其中缓存命中" autocomplete="off" id="peak1" value="0" maxlength="9"></label><label>输出<input type="text" inputmode="numeric" aria-label="高峰输出" autocomplete="off" id="peak2" value="2000" maxlength="9"></label><label>调用次数<input type="text" inputmode="numeric" aria-label="高峰调用次数" autocomplete="off" id="peak3" value="1" maxlength="9"></label></div>
+</section></div>
+<p class="guide">总输入已包含缓存命中。输出包含已计入的推理用量。只核算一个时段时，把另一时段的调用次数填为 0。</p>
+<p id="warning" role="alert" hidden></p>
+</section>
+<noscript>请在浏览器中启用 JavaScript 后打开本文件。</noscript>
+<div id="results">
+<div class="line rate-head"><h2>DeepSeek Flash</h2><span class="meta" id="breakdown"></span></div>
+<div class="totals" aria-live="polite" aria-atomic="true">
+<section class="metric"><p>空闲 · 每次</p><output id="idleCost"></output><span id="idleDesc"></span></section>
+<section class="metric busy"><p>高峰 · 每次</p><output id="peakCost"></output><span id="peakDesc"></span></section>
+<section class="metric total"><p id="nCalls"></p><output id="charge"></output><span id="balance"></span></section>
+</div>
+<p class="dialog">按北京时间，周一至周五 09:00–12:00、14:00–18:00 为高峰，中国法定节假日除外。EDone 按收到请求并预留额度时的价格结算。<a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noopener noreferrer">查看官方价目</a></p>
+<section class="panel board">
+<div class="bar"><h2>八家厂商费用对比</h2><div class="cluster">
+<select id="scope" aria-label="选择价目范围"><option value="main">代表模型 · 8 款</option><option value="all">全部价目 · 22 组</option></select>
+<select id="sort" aria-label="排序方式"><option value="vendor">按厂商排列</option><option value="cost">总费用从低到高</option></select>
+</div></div>
+<table aria-label="各模型分时单价与总费用">
+<thead><tr><th scope="col">模型与计价档</th><th scope="col">空闲每次</th><th scope="col">高峰每次</th><th scope="col">两时段合计</th><th scope="col">预算结余</th></tr></thead>
+<tbody id="rows"></tbody></table>
+<p class="explain">「可用次数」按全部预算都用于该行的一个时段计算。两时段合计按各自次数相加。除 DeepSeek 外，其他模型按输入长度或固定价计费。两列用量不同时，单次费用也可能不同。</p>
+<details><summary>怎么算出每笔费用</summary>
+<p>单次金额 = ［（总输入 − 缓存命中）× 普通输入单价 ＋ 缓存命中 × 命中单价 ＋ 输出 × 输出单价］÷ 1,000,000。单价单位为元 / 百万 Token。每次合计向上取整至十亿分之一元，再乘调用次数。</p>
+<p>Flash 空闲的普通输入、命中与输出单价依次为 1、0.02、4 元，高峰为 2、0.04、8 元。默认样例的空闲金额为（10,000 × 1 + 2,000 × 4）÷ 1,000,000，合计 0.018 元。</p>
+<p>缓存样例假设总输入 393、命中 256、输出 11。两个时段使用相同用量换算。不同工作量样例使用虚构的调用次数和用量，仅供演算。</p>
+<p>本表比较标准在线文本请求。百炼采用中国内地隐式缓存，按每次总输入选档。不同厂商对同一文本计得的 Token 可能不同。未另计显式缓存写入、缓存存储、图片、语音、工具、批处理、税费、合同折扣等费用，也不检验模型上下文长度或账户可用性。</p>
+</details>
+<details><summary>如何核对团队额度</summary>
+<p>本文件只做费用换算。能够调用哪些模型由自托管团队自行配置。按 <a href="https://www.chinamoney.com.cn/chinese/bkccpr/index.html?tab=2" target="_blank" rel="noopener noreferrer">2026 年 12 月 18 日汇率中间价</a>，1 美元固定折算 6.7060 元。最新价格及实际账单以厂商为准。</p>
+<p>EDone 按成员、入口、团队同时检查，预留未命中的输入成本与最大输出成本后再转发。收到完整用量后按实际结果调整。缺少用量时保留估算。请求次数和并发数也会限制调用，试算次数只反映预算所能覆盖的理论数量。</p>
+</details>
+</section>
+</div>
+<footer>EDone Team Space · 仅供预算参考，使用时请核对模型版本与正式价目。</footer>
+</main>
+<script>
+'use strict';
+// Match the server's integer ledger. One yuan = 100 fen = 10^9 nanoyuan.
+const PER_FEN=10000000
+function yuan(nano, places=4){
+  if(nano==null||!Number.isFinite(nano))return '待核对'
+  const digits=Math.max(2,Math.min(9,places))
+  if(nano>0&&nano<10**(9-digits))return '<¥'+(10**(-digits)).toFixed(digits)
+  const amount=(nano/1e9).toFixed(digits)
+  return '¥'+amount.replace(/(\.\d{2}[0-9]*?)0+$/,'$1')
+}
+
+function parseFen(raw){
+  const str=String(raw).trim()
+  if(!/^(?:\d{1,7}(?:\.\d{0,2})?|\.\d{1,2})$/.test(str))return null
+  const [unit,part='']=str.split('.')
+  const fen=Number(unit)*100+Number(part.padEnd(2,'0'))
+  return fen<=100000000?fen:null
+}
+
+// For the interactive reference calculator only. Actual settlement is server-side.
+function estimate(rate,counts){
+  const {input,read,output,write,long_write}=counts
+  const fresh=input-read-write-long_write
+  if(![fresh,input,read,output,write,long_write].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=10000000))return null
+  let total=0n
+  for(const [k,count] of Object.entries({input:fresh,read,output,write,long_write})){
+    const [whole,part='']=rate[k].split('.')
+    const price=BigInt(whole)*1000000n+BigInt(part.padEnd(6,'0'))
+    total+=BigInt(count)*price
+  }
+  return Number((total+999n)/1000n)
+}
+
+const cards=[{"source":"https://api-docs.deepseek.com/zh-cn/quick_start/pricing/","as_of":"2026-12-20","usd":null,"clock":true,"note":"北京时间周一至周五 09:00–12:00、14:00–18:00 为高峰，周末和中国法定节假日全天空闲。按请求发起时刻定价。","rates":[{"label":"空闲","upto":null,"input":"1","read":"0.02","output":"4","write":"1","long_write":"1"},{"label":"高峰","upto":null,"input":"2","read":"0.04","output":"8","write":"2","long_write":"2"}],"firm":"DeepSeek","key":"deepseek-flash","ids":["deepseek-flash","deepseek-v4-flash","deepseek-v4-flash-vision-exp"],"title":"DeepSeek Flash","featured":true},{"source":"https://api-docs.deepseek.com/zh-cn/quick_start/pricing/","as_of":"2026-12-20","usd":null,"clock":true,"note":"北京时间周一至周五 09:00–12:00、14:00–18:00 为高峰，周末和中国法定节假日全天空闲。按请求发起时刻定价。","rates":[{"label":"空闲","upto":null,"input":"4.5","read":"0.15","output":"13.5","write":"4.5","long_write":"4.5"},{"label":"高峰","upto":null,"input":"9","read":"0.3","output":"27","write":"9","long_write":"9"}],"firm":"DeepSeek","key":"deepseek-v4-pro","ids":["deepseek-v4-pro"],"title":"DeepSeek V4 Pro","featured":false},{"source":"https://bigmodel.cn/pricing","as_of":"2026-12-20","usd":null,"clock":false,"note":"","rates":[{"label":"标准","upto":null,"input":"8","read":"2","output":"28","write":"8","long_write":"8"}],"firm":"智谱","key":"glm-5.4","ids":["glm-5.4"],"title":"GLM-5.4","featured":false},{"source":"https://bigmodel.cn/pricing","as_of":"2026-12-20","usd":null,"clock":false,"note":"","rates":[{"label":"标准","upto":null,"input":"0.8","read":"0.23","output":"2.8","write":"0.8","long_write":"0.8"}],"firm":"智谱","key":"glm-5.3-flash","ids":["glm-5.3-flash"],"title":"GLM-5.3-Flash","featured":true},{"source":"https://bigmodel.cn/pricing","as_of":"2026-12-20","usd":null,"clock":false,"note":"","rates":[{"label":"标准","upto":null,"input":"2","read":"0.57","output":"7","write":"2","long_write":"2"}],"firm":"智谱","key":"glm-5.3-flashx","ids":["glm-5.3-flashx"],"title":"GLM-5.3-FlashX","featured":false},{"source":"https://help.aliyun.com/zh/model-studio/model-pricing","as_of":"2026-12-20","usd":null,"clock":false,"note":"中国内地实时推理，按整次输入长度分档。隐式缓存读按 20%，显式读按 10%，显式写入按 125%。","rates":[{"label":"≤128K","upto":128000,"input":"0.8","read":"0.16","output":"4.8","write":"1","long_write":"1"},{"label":"128K–256K","upto":256000,"input":"2","read":"0.4","output":"12","write":"2.5","long_write":"2.5"},{"label":">256K","upto":null,"input":"4","read":"0.8","output":"24","write":"5","long_write":"5"}],"firm":"阿里云百炼","key":"qwen3.5-plus","ids":["qwen3.5-plus","qwen3.5-plus-2026-04-20"],"title":"Qwen3.5-Plus","featured":true},{"source":"https://help.aliyun.com/zh/model-studio/model-pricing","as_of":"2026-12-20","usd":null,"clock":false,"note":"中国内地实时推理，按整次输入长度分档。隐式缓存读按 20%，显式读按 10%，显式写入按 125%。","rates":[{"label":"≤256K","upto":256000,"input":"2","read":"0.4","output":"12","write":"2.5","long_write":"2.5"},{"label":">256K","upto":null,"input":"8","read":"1.6","output":"48","write":"10","long_write":"10"}],"firm":"阿里云百炼","key":"qwen3.6-plus","ids":["qwen3.6-plus"],"title":"Qwen3.6-Plus","featured":false},{"source":"https://platform.minimax.cn/docs/pricing/overview","as_of":"2026-12-20","usd":null,"clock":false,"note":"","rates":[{"label":"标准","upto":null,"input":"5","read":"0.3","output":"20","write":"5","long_write":"5"}],"firm":"MiniMax","key":"minimax-m4","ids":["minimax-m4"],"title":"MiniMax-M4","featured":true},{"source":"https://platform.minimax.cn/docs/pricing/overview","as_of":"2026-12-20","usd":null,"clock":false,"note":"","rates":[{"label":"高速","upto":null,"input":"10","read":"0.6","output":"40","write":"10","long_write":"10"}],"firm":"MiniMax","key":"minimax-m4-highspeed","ids":["minimax-m4-highspeed"],"title":"MiniMax-M4 Highspeed","featured":false},{"source":"https://platform.minimax.cn/docs/pricing/overview","as_of":"2026-12-20","usd":null,"clock":false,"note":"","rates":[{"label":"标准","upto":null,"input":"1","read":"0.1","output":"4","write":"1","long_write":"1"}],"firm":"MiniMax","key":"minimax-m3.1-flash","ids":["minimax-m3.1-flash"],"title":"MiniMax-M3.1 Flash","featured":false},{"source":"https://platform.kimi.com/docs/pricing/chat","as_of":"2026-12-20","usd":null,"clock":false,"note":"默认写入缓存 5 分钟，长时写入 1 小时。","rates":[{"label":"标准","upto":null,"input":"20","read":"2","output":"100","write":"20","long_write":"40"}],"firm":"Kimi","key":"kimi-k3","ids":["kimi-k3"],"title":"Kimi K3","featured":false},{"source":"https://platform.kimi.com/docs/pricing/chat","as_of":"2026-12-20","usd":null,"clock":false,"note":"默认写入缓存 5 分钟，长时写入 1 小时。","rates":[{"label":"标准","upto":null,"input":"13","read":"1.3","output":"68","write":"13","long_write":"26"}],"firm":"Kimi","key":"kimi-k3.1-pro","ids":["kimi-k3.1-pro"],"title":"Kimi K3.1 Pro","featured":true},{"source":"https://platform.kimi.com/docs/pricing/chat","as_of":"2026-12-20","usd":null,"clock":false,"note":"默认写入缓存 5 分钟，长时写入 1 小时。","rates":[{"label":"标准","upto":null,"input":"26","read":"1.3","output":"136","write":"26","long_write":"52"}],"firm":"Kimi","key":"kimi-k3.1-pro-highspeed","ids":["kimi-k3.1-pro-highspeed"],"title":"Kimi K3.1 Pro Highspeed","featured":false},{"source":"https://developers.openai.com/api/docs/models/gpt-5.4-mini","as_of":"2026-12-20","usd":"6.7060","clock":false,"note":"","rates":[{"label":"标准","upto":null,"input":"5.0295","read":"0.50295","output":"30.177","write":"5.0295","long_write":"5.0295"}],"firm":"OpenAI","key":"gpt-5.4-mini","ids":["gpt-5.4-mini","gpt-5.4-mini-2026-03-17"],"title":"GPT-5.4 mini","featured":true},{"source":"https://developers.openai.com/api/docs/pricing","as_of":"2026-12-20","usd":"6.7060","clock":false,"note":"Standard 按整次输入长度选档。短时写入 30 分钟，长时写入 12 小时。","rates":[{"label":"≤272,000","upto":272000,"input":"53.648","read":"2.6824","output":"268.24","write":"67.06","long_write":"134.12"},{"label":">272,000","upto":null,"input":"107.296","read":"5.3648","output":"402.36","write":"134.12","long_write":"268.24"}],"firm":"OpenAI","key":"gpt-6.3-astra","ids":["gpt-6.3-astra"],"title":"GPT-6.3 Astra","featured":false},{"source":"https://developers.openai.com/api/docs/pricing","as_of":"2026-12-20","usd":"6.7060","clock":false,"note":"Standard 按整次输入长度选档。短时写入 30 分钟，长时写入 12 小时。","rates":[{"label":"≤272,000","upto":272000,"input":"13.412","read":"0.6706","output":"67.06","write":"16.765","long_write":"33.53"},{"label":">272,000","upto":null,"input":"26.824","read":"1.3412","output":"100.59","write":"33.53","long_write":"67.06"}],"firm":"OpenAI","key":"gpt-6.2-sol","ids":["gpt-6.2-sol"],"title":"GPT-6.2 Sol","featured":false},{"source":"https://developers.openai.com/api/docs/pricing","as_of":"2026-12-20","usd":"6.7060","clock":false,"note":"Standard 按整次输入长度选档。短时写入 30 分钟，长时写入 12 小时。","rates":[{"label":"≤272,000","upto":272000,"input":"6.706","read":"0.3353","output":"33.53","write":"8.3825","long_write":"16.765"},{"label":">272,000","upto":null,"input":"13.412","read":"0.6706","output":"50.295","write":"16.765","long_write":"33.53"}],"firm":"OpenAI","key":"gpt-6.1-terra","ids":["gpt-6.1-terra"],"title":"GPT-6.1 Terra","featured":false},{"source":"https://developers.openai.com/api/docs/pricing","as_of":"2026-12-20","usd":"6.7060","clock":false,"note":"Standard 按整次输入长度选档。短时写入 30 分钟，长时写入 12 小时。","rates":[{"label":"≤272,000","upto":272000,"input":"0.6706","read":"0.06706","output":"3.353","write":"0.83825","long_write":"1.6765"},{"label":">272,000","upto":null,"input":"1.3412","read":"0.13412","output":"5.0295","write":"1.6765","long_write":"3.353"}],"firm":"OpenAI","key":"gpt-6-luna","ids":["gpt-6-luna"],"title":"GPT-6 Luna","featured":false},{"source":"https://platform.claude.com/docs/en/about-claude/pricing","as_of":"2026-12-20","usd":"6.7060","clock":false,"note":"标准推理。短时写入 5 分钟，长时写入 1 小时。","rates":[{"label":"标准","upto":null,"input":"20.118","read":"2.0118","output":"100.59","write":"25.1475","long_write":"40.236"}],"firm":"Anthropic","key":"claude-sonnet-4-6","ids":["claude-sonnet-4-6"],"title":"Claude Sonnet 4.6","featured":true},{"source":"https://platform.claude.com/docs/en/about-claude/pricing","as_of":"2026-12-20","usd":"6.7060","clock":false,"note":"标准推理。短时写入 5 分钟，长时写入 1 小时。","rates":[{"label":"标准","upto":null,"input":"6.706","read":"0.6706","output":"33.53","write":"8.3825","long_write":"13.412"}],"firm":"Anthropic","key":"claude-haiku-4-5","ids":["claude-haiku-4-5","claude-haiku-4-5-20251001"],"title":"Claude Haiku 4.5","featured":false},{"source":"https://platform.claude.com/docs/en/about-claude/pricing","as_of":"2026-12-20","usd":"6.7060","clock":false,"note":"标准推理。短时写入 5 分钟，长时写入 1 小时。","rates":[{"label":"标准","upto":null,"input":"33.53","read":"3.353","output":"167.65","write":"41.9125","long_write":"67.06"}],"firm":"Anthropic","key":"claude-opus-4-8","ids":["claude-opus-4-8","claude-opus-4-7","claude-opus-4-6"],"title":"Claude Opus 4.8 / 4.7 / 4.6","featured":false},{"source":"https://ai.google.dev/gemini-api/docs/pricing","as_of":"2026-12-20","usd":"6.7060","clock":false,"note":"标准付费文本推理，输出含思考，不含单独的缓存存储。","rates":[{"label":"标准","upto":null,"input":"2.0118","read":"0.20118","output":"16.765","write":"2.0118","long_write":"2.0118"}],"firm":"Google","key":"gemini-3.5-flash-lite","ids":["gemini-3.5-flash-lite"],"title":"Gemini 3.5 Flash-Lite","featured":true}]
+const el=id=>document.getElementById(id)
+const order=['idle','peak']
+const titles=['空闲','高峰']
+const grouped=n=>n.toLocaleString('zh-CN')
+const value=(n)=>{
+  const v=n<0n?-n:n
+  const fraction=(v%1000000000n).toString().padStart(9,'0').replace(/(\d{2}[0-9]*?)0+$/,'$1')
+  return '¥'+grouped(v/1000000000n)+'.'+fraction
+}
+const left=amount=>amount<0n?'超出 '+value(amount):'剩余 '+value(amount)
+function mark(field,reason){
+  field.setAttribute('aria-invalid','true')
+  throw new Error(reason)
+}
+function fields(id,j){
+  const nums=[0,1,2,3].map(k=>{
+    const field=el(id+k)
+    const raw=field.value.trim()
+    if(!/^\d{1,8}$/.test(raw)||Number(raw)>10000000)mark(field,field.getAttribute('aria-label')+'请填 0 到 10,000,000 之间的整数。')
+    return Number(raw)
+  })
+  const [input,read,output,n]=nums
+  if(read>input)mark(el(id+1),titles[j]+'时段的缓存命中不能超过总输入。')
+  if(n>0&&input+output===0)mark(el(id+0),titles[j]+'时段有调用时，请填写输入或输出用量。')
+  return {input,read,output,write:0,long_write:0,n}
+}
+function evaluate(card,pairs){
+  const pieces=pairs.map((usage,i)=>{
+    const rate=card.clock?card.rates[i]:card.rates.find(r=>r.upto==null||usage.input<=r.upto)
+    const fee=estimate(rate,usage)
+    if(fee===null)throw Error('请检查输入和缓存用量。')
+    return {rate,fee,subtotal:BigInt(fee)*BigInt(usage.n)}
+  })
+  return {card,pieces,sum:pieces[0].subtotal+pieces[1].subtotal}
+}
+function draw(){
+  const linked=el('link').checked
+  for(let k=0;k<3;k++){
+    el('peak'+k).disabled=linked
+    if(linked)el('peak'+k).value=el('idle'+k).value
+  }
+  document.querySelectorAll('input[aria-invalid]').forEach(i=>i.removeAttribute('aria-invalid'))
+  try{
+    const fen=parseFen(el('budget').value)
+    if(!fen)mark(el('budget'),'试算预算请填 0.01 到 1,000,000 元，最多保留两位小数。')
+    const budget=BigInt(fen)*BigInt(PER_FEN)
+    const pairs=order.map(fields)
+    const count=pairs[0].n+pairs[1].n
+    if(count===0)mark(el('idle3'),'请为至少一个时段填写调用次数。')
+    const cap=fee=>fee===0?'无用量':'可用 '+grouped(budget/BigInt(fee))+' 次'
+    const full=cards.filter(c=>el('scope').value==='all'||c.featured).map(c=>evaluate(c,pairs))
+    const ds=full.find(o=>o.card.key==='deepseek-flash')
+    order.forEach((id,i)=>{
+      const p=ds.pieces[i]
+      el(id+'Cost').textContent=yuan(p.fee,9)
+      el(id+'Desc').textContent=cap(p.fee)+' · 本段合计 '+value(p.subtotal)
+    })
+    el('nCalls').textContent=grouped(count)+' 次合计'
+    el('charge').textContent=value(ds.sum)
+    el('balance').textContent='预算 '+value(budget)+' · '+left(budget-ds.sum)
+    el('breakdown').textContent='空闲 '+grouped(pairs[0].n)+' 次 ＋ 高峰 '+grouped(pairs[1].n)+' 次'
+    if(el('sort').value==='cost')full.sort((a,b)=>a.sum===b.sum?0:a.sum<b.sum?-1:1)
+    const body=document.createDocumentFragment()
+    for(const {card,pieces,sum} of full){
+      const tr=document.createElement('tr')
+      const live=card.key==='deepseek-flash'
+      if(live)tr.className='live'
+      const td=(label,content,cls)=>{
+        const cell=document.createElement('td')
+        if(label)cell.dataset.label=label
+        if(cls)cell.className=cls
+        cell.textContent=content
+        tr.append(cell)
+        return cell
+      }
+      const make=(target,tag,content)=>{
+        const node=document.createElement(tag)
+        node.textContent=content
+        target.append(node)
+        return node
+      }
+      const one=td('','')
+      make(one,'strong',card.title).title=card.ids.join(' / ')
+      const note=make(one,'small',card.firm+' · '+(live?'示例模型':card.usd?'美元折算':'人民币')+' · ')
+      const url=make(note,'a','官方价目 ↗')
+      url.href=card.source
+      url.target='_blank'
+      url.rel='noopener noreferrer'
+      url.setAttribute('aria-label',card.title+' 官方价目')
+      for(const [i,p] of pieces.entries()){
+        const cell=td(titles[i]+'每次',yuan(p.fee,9))
+        make(cell,'small',(card.rates.length>1&&!card.clock?p.rate.label+' · ':'')+cap(p.fee))
+        cell.title='每百万 Token 的人民币价，输入 '+p.rate.input+'，命中 '+p.rate.read+'，输出 '+p.rate.output
+      }
+      td('两时段合计',value(sum),'cost')
+      td('预算结余',left(budget-sum),sum>budget?'short':'')
+      body.append(tr)
+    }
+    el('rows').replaceChildren(body)
+    el('results').hidden=false
+    el('warning').hidden=true
+  }catch(e){
+    el('results').hidden=true
+    el('warning').textContent=e.message
+    el('warning').hidden=false
+  }
+}
+function setCase(a,b,budget,link){
+  el('link').checked=link
+  el('budget').value=budget
+  order.forEach((id,j)=>[a,b][j].forEach((v,i)=>el(id+i).value=v))
+  draw()
+}
+el('sample').onclick=()=>setCase([393,256,11,1],[393,256,11,1],'1.00',true)
+el('mix').onclick=()=>setCase([10000,4000,2000,20],[5000,2000,1200,10],'0.70',false)
+el('reset').onclick=()=>{
+  el('scope').value='main'
+  el('sort').value='vendor'
+  setCase([10000,0,2000,1],[10000,0,2000,1],'1.00',true)
+}
+document.querySelectorAll('input,select').forEach(n=>n.addEventListener(n.tagName==='SELECT'||n.type==='checkbox'?'change':'input',draw))
+draw()
+</script>
+</body>
+</html>

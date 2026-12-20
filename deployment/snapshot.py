@@ -193,6 +193,16 @@ def rehearse(vault,sid,keep=False):
         # Never replay agent operations or reactivate credentials during recovery.
         with contextlib.closing(sqlite3.connect(root/DBS[0])) as app:
             app.execute("UPDATE tokens SET revoked=? WHERE revoked IS NULL",(int(time.time()),))
+            # A recovery set can predate both a key revocation and a quota
+            # change. Do not re-open spending until an operator reconciles it.
+            tables={r[0] for r in app.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "compute_keys" in tables:
+                app.execute("UPDATE compute_keys SET revoked=? WHERE revoked IS NULL",(int(time.time()),))
+            if "compute_policies" in tables:
+                app.execute("UPDATE compute_policies SET enabled=0,revision=revision+1 WHERE id='team'")
+            if "compute_calls" in tables:
+                app.execute("""UPDATE compute_calls SET finished=?,state='interrupted',estimated=1,code=504
+                               WHERE finished IS NULL""",(int(time.time()),))
             app.execute("UPDATE workflows SET enabled=0")
             app.execute("UPDATE runs SET status='stopped' WHERE status IN ('queued','running','waiting','review')")
             app.execute("DELETE FROM markers WHERE name IN ('worker','minute-indexed','index-health')")
