@@ -17,7 +17,7 @@ const Admin=lazy(()=>import('./Admin'))
 const Loops=lazy(()=>import('./Loops'))
 const Compute=lazy(()=>import('./Compute'))
 const navGroups: [string,Site[]][]=[
-  ["",["work"]],["业务协作",["project","courses","compute"]],["团队资产",["kb","case","context","ability"]],["管理",["mcp"]]
+  ["",["work"]],["业务协作",["project","courses"]],["团队资产",["kb","case","context","ability"]],["管理",["mcp","compute"]]
 ]
 const isLoop=site==="mcp"&&param("tab")==="loops"
 function MainPage(){
