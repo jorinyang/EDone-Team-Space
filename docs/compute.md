@@ -1,8 +1,8 @@
 # 团队算力中心
 
-[人民币计价与预算](compute-pricing.md) · [离线试算](compute-pricing.html) · [协作流程图](flows.html) · [基础部署](deploy.md) · [工具权限](tools.md)
+[站内接入与滚动保护](compute-features.md) · [人民币计价与预算](compute-pricing.md) · [离线试算](compute-pricing.html) · [协作流程图](flows.html) · [基础部署](deploy.md) · [工具权限](tools.md)
 
-一个成员可以在工作台试用模型，在编辑器里使用自己的模型密钥，也可以在获授权的课堂调用模型。三种入口共用个人和团队的人民币预算。企业负责采购和结算。成员无须在网关创建账号或充值。
+同一位成员可在站内整理资料、在编辑器里使用个人模型密钥，也可在获授权的课堂调用模型。三种入口共用个人和团队的人民币预算。企业负责采购和结算。成员无须在网关创建账号或充值。
 
 **新安装默认不开放模型调用。** 离线换算与试用系统不需要真实密钥。下载 [compute-pricing.html](compute-pricing.html) 后用浏览器打开，可以分别设置空闲和高峰用量，比较八家厂商的参考价格。团队部署只需启用自己已获授权的模型。
 
@@ -10,7 +10,7 @@
 
 ```mermaid
 flowchart LR
-    Web["工作台会话"] --> Access["EDone 核对成员与模型权限"]
+    Web["站内应用 · 工作台、知识库、上下文等"] --> Access["EDone 核对成员与模型权限"]
     Client["个人工具 · 专用密钥"] --> Access
     Course["课堂 · 签名与操作人"] --> Access
     Access --> Budget["团队、入口、个人同时预留人民币预算"]
@@ -22,9 +22,13 @@ flowchart LR
 
 | 入口 | 如何开通 | 额度记在谁名下 |
 |---|---|---|
-| 网页 | 登录工作台，打开「算力中心 → 我的算力」，选模型试用 | 当前成员 |
+| 站内应用 | 登录后从「管理 → 算力中心」试用，或从业务页直接打开算力助手 | 当前成员 |
 | 个人工具 | 在「个人密钥」按客户端签发密钥，选择模型和有效期 | 密钥所属成员 |
 | 课堂 | 教师和学员使用同一团队的课堂身份，业务服务签名转交实际成员与场次 | 一般调用按操作人，学员提交简答题触发的评分按提交人 |
+
+知识库的「上传与清洗」可将核对后的草稿保存到个人画布。正文和原件分开处理。只有确认过的文字会发给模型。上下文、听记、项目、案例、能力、标准与工作流也有专门的操作。查看、手工编辑和本地解析不调用模型。各功能同时检查原有业务权限。
+
+在「本月用量」按功能或入口查看费用。不要把个人、入口和团队的数字相加。额度不足时，网页给出原因与恢复方式，客户端收到 HTTP 429。简答题如降为规则评分，学员可见提示，讲师需复核。新成员由管理员显式开通。
 
 EDone 执行成员权限和额度检查。网关管理员使用独立的运维身份，厂商凭据由网关保管。成员不能自行指定上游地址。模型个人密钥和 MCP 令牌分别管理。个人密钥最长有效 365 天，每人最多 16 把有效密钥，明文只在创建时显示。丢失时立即撤销。退出网页不会自动撤销设备密钥。
 
@@ -82,7 +86,7 @@ python handbook/build.py docs/flows.html
 python handbook/build_pricing.py --check
 npm --prefix web run build
 npm --prefix web test
-python -m pytest -q tests/ui_compute.py::test_ui_synthetic tests/ui_compute.py::test_ui_compute_handbook
+python -m pytest -q tests/ui_compute_features.py tests/ui_compute.py::test_ui_synthetic tests/ui_compute.py::test_ui_compute_handbook
 # 可选，首次运行会下载固定镜像，只使用模拟厂商
 python -B tests/compute_lab/run.py --pull --browser
 ```

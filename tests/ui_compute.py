@@ -268,6 +268,9 @@ def test_ui_compute_handbook(tmp_path):
         shot("compute")
         for i,entry in enumerate(("mine","keys","mine","mine","team","team","models","mine","mine")):
             f.locator(f'#stage [data-i="{i}"]').click()
+            if i==0:
+                expect(f.locator("#facts")).to_contain_text("上传与清洗")
+                expect(f.locator("#facts")).to_contain_text("识别上下文")
             if i==5:expect(f.locator("#facts")).to_contain_text("按元设置")
             if i==7:expect(f.locator("#facts")).to_contain_text("高峰价")
             if i==8:expect(f.locator("#facts")).to_contain_text("人民币费用")
@@ -277,7 +280,7 @@ def test_ui_compute_handbook(tmp_path):
         f.locator("#arch").click()
         expect(f.locator('#stage svg [data-hub="compute"]')).to_have_attribute("aria-pressed","true")
         expect(f.locator("#line")).to_contain_text("Sub2API")
-        expect(f.locator("#facts .links button")).to_have_count(3)
+        expect(f.locator("#facts .links button")).to_have_count(4)
         shot("architecture")
         f.locator("#facts .jump").click()
         expect(f.locator("#stage [data-i]")).to_have_count(9)

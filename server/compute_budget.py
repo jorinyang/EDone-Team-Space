@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Annotated
 import time
 
-from . import compute_pricing as pricing
+from . import compute_guard as guard, compute_pricing as pricing
 from .core import (
     Context, Field, Model, Problem, audit, dump, found, insert, key, now,
     one, parsed, require, rows, scalar, transaction, update,
@@ -69,12 +69,14 @@ def migrate_cny(db):
         ("compute_models", {"custom_price": "TEXT"}),
         ("compute_policies", {p+"_fen": "INTEGER" for p, _ in PERIODS}),
         ("compute_calls", dict(cost_nano="INTEGER", reserved_nano="INTEGER", price_snapshot="TEXT",
-                               cached_tokens="INTEGER", write_tokens="INTEGER", long_write_tokens="INTEGER")),
+                               cached_tokens="INTEGER", write_tokens="INTEGER", long_write_tokens="INTEGER",
+                               gateway_channel="TEXT", gateway_nano="INTEGER")),
     ):
         columns = {r["name"] for r in db.execute(f"PRAGMA table_info({table})")}
         for name, kind in additions.items():
             if name not in columns:
                 db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+    db.execute("CREATE INDEX IF NOT EXISTS compute_guard_time ON compute_calls(gateway_channel,started,gateway_nano)")
     for rule in rows(db, """SELECT * FROM compute_policies
             WHERE day_fen IS NULL OR week_fen IS NULL OR month_fen IS NULL"""):
         values = {p+"_fen": initial_fen(rule[p+"_tokens"]) for p, _ in PERIODS if rule[p+"_fen"] is None}
@@ -230,48 +232,96 @@ def totals(db, scope, t):
              oldest=min(week, month, t-LEASE), id=scope))
 
 
+def next_reset(period, t):
+    day, week, month = windows(t)
+    if period == "day":
+        return day + 86400
+    if period == "week":
+        return week + 7 * 86400
+    start = datetime.fromtimestamp(month, SHANGHAI)
+    return int((start + timedelta(days=32)).replace(day=1).timestamp())
+
+
+def reset_text(reset):
+    return datetime.fromtimestamp(reset, SHANGHAI).strftime("北京时间 %Y-%m-%d %H:%M 重置")
+
+
+def yuan(amount):
+    return "¥" + f"{Decimal(amount) / 10**9:.9f}".rstrip("0").rstrip(".")
+
+
+class Limit(Problem):
+    """Only non-sensitive scope names, never a member id or someone else's usage."""
+    def __init__(self, scope, period, detail, reset=None, **fields):
+        super().__init__(429, detail + "。本次未调用模型，不扣额度。")
+        self.quota = dict(scope=scope if scope in SCOPES or scope == "gateway" else "personal", period=period,
+                          reset_at=reset, **fields)
+
+
+def projection(c, app, model, incoming, requested, default_max, t, token=None, explicit_cache=False):
+    """The preview is advisory. Repeat every check under the reservation lock."""
+    db = c.db
+    rules, allowed = access(c, app, token)
+    require(model in allowed, "未授权此模型")
+    entry = one(db, "SELECT * FROM compute_models WHERE id=? AND enabled=1", (model,))
+    require(entry, "该模型未启用")
+    book = pricing.card(entry)
+    require(book, "模型缺少人民币单价，请联系管理员", 503)
+    snapshot = pricing.freeze(book, t, explicit=explicit_cache)
+    rate = pricing.select(snapshot, incoming)
+    cap = entry["max_output"]
+    require(requested is None or requested <= cap, f"模型输出上限为 {cap} tokens", 400)
+    capacity = cap
+    for rule in rules:
+        current = totals(db, rule["id"], t)
+        prefix = scope_name(rule["id"])
+        for field, label in (("parallel", "并发"), ("rpm", "每分钟请求"), ("day_requests", "今日请求")):
+            if rule[field] and current[field] >= rule[field]:
+                reset = next_reset("day", t) if field == "day_requests" else None
+                advice = (reset_text(reset) if reset else
+                          "请在一分钟后重试" if field == "rpm" else "请等当前请求结束后重试")
+                raise Limit(rule["id"], field, f"{prefix}{label}已达上限（{rule[field]} 次），{advice}",
+                            reset, maximum=rule[field])
+        for p, label in PERIODS:
+            limit = rule[p+"_fen"] * pricing.NANO_PER_FEN
+            if not limit:
+                continue
+            require(not current[p+"_unpriced"], prefix + label + "有未定价的旧记录，请联系管理员核对", 429)
+            remaining = limit - current[p+"_nano"]
+            available = pricing.output_capacity(rate, incoming, remaining)
+            if available < (requested or 1):
+                reset = next_reset(p, t)
+                minimum = pricing.provision(rate, incoming, requested or 1)
+                left = max(remaining, 0)
+                hint = "，请缩短输入或降低输出上限" if left else ""
+                raise Limit(rule["id"], p, f"{prefix}{label}人民币额度不足，剩余 {yuan(left)} / {yuan(limit)}"
+                            f"{hint}。{reset_text(reset)}", reset,
+                            remaining_nano=left, limit_nano=limit, minimum_nano=minimum)
+            capacity = min(capacity, available)
+    capacity = guard.project(db, entry, t, incoming, requested, capacity, snapshot)
+    output = requested or min(default_max, capacity)
+    reserved = pricing.provision(rate, incoming, output)
+    snapshot.update(input=incoming, output=output)
+    return entry, output, reserved, snapshot
+
+
 def reserve(c, app, model, incoming, requested, default_max, *, token=None, room="", request_id=None,
-            explicit_cache=False):
+            explicit_cache=False, feature=None):
     """Reserve once across all three scopes; a rejection never consumes a call."""
     db = c.db
     with transaction(db):
         t = now()
         expire(db, t)
-        rules, allowed = access(c, app, token)
-        require(model in allowed, "未授权此模型")
-        entry = one(db, "SELECT * FROM compute_models WHERE id=? AND enabled=1", (model,))
-        require(entry, "该模型未启用")
-        book = pricing.card(entry)
-        require(book, "模型缺少人民币单价，请联系管理员", 503)
-        snapshot = pricing.freeze(book, t, explicit=explicit_cache)
-        rate = pricing.select(snapshot, incoming)
-        cap = entry["max_output"]
-        require(requested is None or requested <= cap, f"模型输出上限为 {cap} tokens", 400)
-        capacity = cap
-        for rule in rules:
-            current = totals(db, rule["id"], t)
-            prefix = scope_name(rule["id"])
-            for field, label in (("parallel", "并发"), ("rpm", "每分钟请求"), ("day_requests", "今日请求")):
-                if rule[field] and current[field] >= rule[field]:
-                    raise Problem(429, prefix + label + "已达上限")
-            for p, label in PERIODS:
-                limit = rule[p+"_fen"] * pricing.NANO_PER_FEN
-                if not limit:
-                    continue
-                require(not current[p+"_unpriced"], prefix + label + "有未定价的旧记录，请联系管理员核对", 429)
-                remaining = limit - current[p+"_nano"]
-                available = pricing.output_capacity(rate, incoming, remaining)
-                if available < (requested or 1):
-                    raise Problem(429, prefix + label + "人民币额度不足，请缩短输入或降低输出上限")
-                capacity = min(capacity, available)
-        output = requested or min(default_max, capacity)
-        reserved = pricing.provision(rate, incoming, output)
-        snapshot.update(input=incoming, output=output)
+        entry, output, reserved, snapshot = projection(
+            c, app, model, incoming, requested, default_max, t, token, explicit_cache)
+        if feature:
+            snapshot["feature"] = feature
         ident = request_id or key("cc_")
         require(not scalar(db, "SELECT 1 FROM compute_calls WHERE id=?", (ident,)), "请勿重复发送请求", 409)
         insert(db, "compute_calls", dict(id=ident, uid=c.uid, app=app, model=model, started=t,
             room=room, key_id=token, state="pending", units=incoming+output,
-            cost_nano=reserved, reserved_nano=reserved, price_snapshot=dump(snapshot)))
+            cost_nano=reserved, reserved_nano=reserved, price_snapshot=dump(snapshot),
+            **guard.provision(snapshot, entry, incoming, output)))
         if token:
             update(db, "compute_keys", token, {"last_used": t})
         return ident, entry, output
@@ -287,17 +337,21 @@ def finish(ident, started, state, code, usage=None):
         # Unknown usage on a partial delivery keeps the reservation. A definite
         # rejection (no output) releases it. The final update is idempotent.
         inp = out = read = write = long_write = None
+        snapshot = parsed(call["price_snapshot"] or "{}")
+        usd = 0 if "gateway_rate" in snapshot and state == "failed" else None
         cost = actual = 0 if state == "failed" else None
         if usage and state != "failed":
             counts = pricing.Usage(*usage)
             inp, out, read, write, long_write = counts
             actual = inp + out
-            rate = pricing.select(parsed(call["price_snapshot"]), inp)
+            rate = pricing.select(snapshot, inp)
+            if "gateway_rate" in snapshot:
+                usd = guard.charge(snapshot["gateway_rate"], counts)
             cost = pricing.charge(rate, counts)
         db.execute("""UPDATE compute_calls SET finished=?,elapsed_ms=?,state=?,code=?,input_tokens=?,
             output_tokens=?,units=coalesce(?,units),estimated=?,cached_tokens=?,write_tokens=?,long_write_tokens=?,
-            cost_nano=coalesce(?,cost_nano) WHERE id=? AND finished IS NULL""",
-            (now(), elapsed, state, code, inp, out, actual, int(actual is None), read, write, long_write, cost, ident))
+            cost_nano=coalesce(?,cost_nano),gateway_nano=coalesce(?,gateway_nano) WHERE id=? AND finished IS NULL""",
+            (now(), elapsed, state, code, inp, out, actual, int(actual is None), read, write, long_write, cost, usd, ident))
 
 
 def report(db, uid=None):
@@ -314,6 +368,9 @@ def report(db, uid=None):
         ORDER BY nano DESC""", params)
     by_app = rows(db, f"""SELECT app,SUM(units) tokens,COALESCE(SUM(cost_nano),0) nano,COUNT(*) requests FROM compute_calls
         WHERE {condition} AND started>=:month AND state!='failed' GROUP BY app""", params)
+    by_feature = rows(db, f"""SELECT app, json_extract(price_snapshot,'$.feature') feature,
+        COALESCE(SUM(cost_nano),0) nano,COUNT(*) requests FROM compute_calls
+        WHERE {condition} AND started>=:month AND state!='failed' GROUP BY app,feature ORDER BY nano DESC""", params)
     by_period = rows(db, f"""SELECT COALESCE(json_extract(price_snapshot,'$.period'),'未定价') period,
         SUM(units) tokens,COALESCE(SUM(cost_nano),0) nano,COUNT(*) requests,
         COALESCE(SUM(input_tokens) FILTER(WHERE estimated=0),0) input,
@@ -329,9 +386,9 @@ def report(db, uid=None):
     for call in calls:
         snapshot = parsed(call.pop("price_snapshot") or "{}")
         incoming = call["input_tokens"] if call["input_tokens"] is not None else snapshot.get("input", 0)
-        call.update(rate=pricing.select(snapshot, incoming) if snapshot.get("rates") else None,
+        call.update(feature=snapshot.get("feature"), rate=pricing.select(snapshot, incoming) if snapshot.get("rates") else None,
                     usd=snapshot.get("usd"), as_of=snapshot.get("as_of"),
                     reserved_input=snapshot.get("input"), reserved_output=snapshot.get("output"))
-    return dict(used=totals(db, uid or "team", t), models=by_model, apps=by_app, periods=by_period, recent=calls,
+    return dict(used=totals(db, uid or "team", t), models=by_model, apps=by_app, features=by_feature, periods=by_period, recent=calls,
                 week=[dict(series.get(i, {"tokens": 0, "requests": 0, "nano": 0}), date=params["since"]+i*86400)
                       for i in range(7)])

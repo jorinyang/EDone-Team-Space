@@ -1,3 +1,4 @@
+import ComputeAssist from "./ComputeAssist"
 import React,{Suspense,lazy,useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ArrowRight,ArrowUpRight,BookOpen,CalendarDays,Check,ChevronDown,ChevronRight,CircleHelp,Command,Copy,ExternalLink,FileText,KeyRound,Keyboard,LoaderCircle,LogOut,Menu,MessageSquare,Mic,Search,Settings,ShieldCheck,SlidersHorizontal,Sparkles,Workflow,X,Boxes,Layers3,Network,TriangleAlert,SquareArrowOutUpRight} from 'lucide-react'
@@ -185,6 +186,7 @@ function Authenticated({me,logout}:{me:Me,logout:()=>void}){
           <div className="tools">
             <button aria-label="搜索与跳转" onClick={()=>Q('')} className={site==="work"?"icon-btn mobile":"top-search"}><Search size={17}/>{site!=='work'&&<><span className="desktop">全局搜索</span><kbd className="desktop">Ctrl K</kbd></>}</button>
             {site==='work'&&<span className="muted desktop today"><CalendarDays size={15}/>{new Date().toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'long',day:'numeric',weekday:'long'})}</span>}
+            <ComputeAssist feature="assist" label="算力助手" compact text=""/>
             <IconBtn title="使用指南" icon={CircleHelp} onClick={()=>H(true)}/>
             <button aria-label="我的账号" onClick={()=>A(true)} className="avatar mobile">{shortName(me.name)[0]}</button>
           </div>

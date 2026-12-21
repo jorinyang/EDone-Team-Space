@@ -1,3 +1,4 @@
+import ComputeAssist from "./ComputeAssist"
 import {useState,useEffect} from 'react'
 import {Archive,ArrowRight,ArrowUpRight,BookOpen,Box,Boxes,Check,CheckCircle2,ChevronRight,CloudDownload,Code2,Copy,Download,ExternalLink,File,FileText,Folder,FunctionSquare,Globe,Info,KeyRound,Layers3,Link2,Plus,Plug,PlugZap,Search,Server,ShieldCheck,Terminal,Trash2,Upload,UserRound,X} from 'lucide-react'
 import {api,Btn,call,can,changeParams,cls,CopyBtn,Empty,External,Feedback,Field,formVals,IconBtn,linkTo,Markdown,Mono,Obj,param,publicPath,SearchBox,Sheet,Status,Tabs,textDate,useApp,useAction,useDebounce,useTool,Pager,fmt,bytes} from "./lib"
@@ -48,6 +49,8 @@ function SkillDetail({id,close,removed}:{id:string,close:()=>void,removed:()=>vo
     {r&&<div className="stack">
       <div className="spread wrap"><div className="row"><Status tone="blue">{r.author}</Status><small>{r.count} 个文件 · {bytes(r.size)}</small>{r.script&&<Status tone="amber">含脚本</Status>}</div>
         <div className="actions">
+          {!s.loading&&<ComputeAssist feature="skill" label="分析适用性" source={{id}}
+            text={[r.title,r.description,r.script?'含脚本':'未标记脚本'].join('\n')}/>}
           <CopyBtn text={publicPath('ability',{skill:id})} label="复制链接"/>
           {can(me,'skill.download')&&<a href={'/files/skills/'+id} download className="btn primary"><Download size={15}/>下载 ZIP</a>}
         </div>

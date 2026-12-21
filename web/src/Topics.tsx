@@ -1,9 +1,10 @@
+import ComputeAssist from "./ComputeAssist"
 import {useEffect,useMemo,useRef,useState} from "react"
 import {ReactFlow,Background,BackgroundVariant,Controls,Handle,Position,MarkerType,MiniMap,useNodesState,useReactFlow} from "@xyflow/react"
 import type {Node,NodeProps,Edge} from "@xyflow/react"
 import {ArrowLeft,ArrowRight,ArrowUpRight,ChevronDown,CloudCheck,FolderInput,GripHorizontal,Layers3,Link2,List,Mic,Network,PenLine,Plus,RefreshCw,Share2,Trash2,Unlink,UsersRound,Waypoints} from "lucide-react"
 import {Btn,call,can,cls,CopyBtn,Empty,errText,Feedback,Field,formVals,IconBtn,linkTo,Markdown,Obj,Pager,param,publicPath,SearchBox,Sheet,Status,Tabs,textDate,useAction,useApp,useDebounce,useLoad,useTool} from "./lib"
-import {allCards,CardIcon,Composer,Connect,kinds,MaterialFile,ProcessView} from "./Map"
+import {contextText,allCards,CardIcon,Composer,Connect,kinds,MaterialFile,ProcessView} from "./Map"
 import TopicList,{EditTopic} from "./TopicList"
 import "./topics.css"
 
@@ -58,6 +59,8 @@ function ReadCard({r,close,remove,link,busy,updated}:{r:Obj,close:()=>void,remov
   return <Sheet title={r.title} subtitle={"团队公开版 v"+r.version+" · "+r.author+(["session","dialog"].includes(r.kind)?" · "+r.agent:"")} onClose={close} wide>
     <div className="stack">
       <div className="actions">
+        {!doc.loading&&v&&v.published===r.version&&<ComputeAssist feature="context" label="识别上下文"
+          source={{id:v.id,version:v.version,scope:"team"}} text={()=>contextText(v)}/>}
         {can(me,"context.attach")&&v&&v.published===r.version&&<Btn icon={Link2} tone="primary" onClick={()=>link(r)}>关联到我的会话</Btn>}
         <a className="btn" href={linkTo("context",{session:r.id})}>在个人画布打开<ArrowUpRight size={15}/></a>
         {r.kind==="minutes"&&<a className="btn" href={linkTo("kb",{minute:r.id})}><Mic size={15}/>查看听记</a>}

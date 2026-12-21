@@ -1,5 +1,7 @@
+import ComputeAssist from "./ComputeAssist"
+import KnowledgeMaterials,{UploadMaterial,useMaterials} from "./KnowledgeMaterials"
 import React,{useEffect,useState} from "react"
-import {GalleryHorizontalEnd,FileText,Image,BookOpen,BookText,NotebookTabs,FileCode2,FileArchive,Presentation,Sheet as SheetI,ArrowRight,ArrowUpRight,CloudDownload,Search,ChevronRight,ChevronLeft,ExternalLink,Headphones,ShieldCheck,Sparkles,Check,Clock3,Film,Copy,LibraryBig,Layers3,Mic,RotateCcw,LockKeyhole,LoaderCircle,Info,FileSpreadsheet,ListFilter,Folder,Link2} from "lucide-react"
+import {Upload,GalleryHorizontalEnd,FileText,Image,BookOpen,BookText,NotebookTabs,FileCode2,FileArchive,Presentation,Sheet as SheetI,ArrowRight,ArrowUpRight,CloudDownload,Search,ChevronRight,ChevronLeft,ExternalLink,Headphones,ShieldCheck,Sparkles,Check,Clock3,Film,Copy,LibraryBig,Layers3,Mic,RotateCcw,LockKeyhole,LoaderCircle,Info,FileSpreadsheet,ListFilter,Folder,Link2} from "lucide-react"
 import {api,Btn,call,changeParams,cls,CopyBtn,Empty,External,Feedback,Field,formVals,linkTo,Markdown,Mono,Obj,param,publicPath,SearchBox,Sheet,Status,Tabs,textDate,useApp,useAction,useDebounce,useTool,Pager,fmt,site,can,bytes} from "./lib"
 import {MinuteView,MinutesPanel} from "./Minutes"
 import "./library.css"
@@ -63,6 +65,8 @@ function DocumentView({id,from,at,close}:{id:string,from:number,at:number,close:
           <a className="btn" href={linkTo("context",{from_doc:r.id,...cur})}><Layers3 size={16}/>摘录到画布</a>}
         {!r.restricted&&r.format!=="hlink"&&!state.loading&&<ConvertCase id={r.id} part={cur.part}/>}
         {!state.loading&&!r.restricted&&r.format!=="hlink"&&r.parts.length>0&&<ConvertSpec id={r.id} {...cur}/>}
+        {!state.loading&&!r.restricted&&r.parts.length>0&&<ComputeAssist feature="read" label="分析原文"
+          source={{id:r.id}} text={()=>r.parts.map((p:Obj)=>[p.label,p.content].join('\n')).join('\n\n')}/>}
         <External className="btn plain" href={r.source}>钉钉来源</External>
         {can(me,"kb.check")&&<Btn icon={ShieldCheck} onClick={()=>K(!checking)}>{checking?"收起检查":"资料检查"}</Btn>}
         <CopyBtn label="复制引用" text={'《'+r.name+'》 · '+(r.parts[0]?.label||r.quality)+' · '+publicPath('kb',{doc:id,...cur})}/>
@@ -96,8 +100,9 @@ function DocumentView({id,from,at,close}:{id:string,from:number,at:number,close:
   </Sheet>
 }
 function Knowledge(){
-  const {me}=useApp()
-  const [tab,T]=useState(param('minute')||param('tab')==='minutes'?'minutes':'all')
+  const {me,toast}=useApp()
+  const material=useMaterials(),[upload,pick]=useState(false)
+  const [tab,T]=useState(param('minute')||param('tab')==='minutes'?'minutes':material.list&&param('tab')==='mine'?'mine':'all')
   const [draft,D]=useState(param('q')),[q,Q]=useState(param('q'))
   const [mode,M]=useState("fast"),[category,C]=useState(""),[teacher,F]=useState(""),[format,G]=useState("")
   const [offset,O]=useState(0)
@@ -115,8 +120,14 @@ function Knowledge(){
   const cats=stats.data?.categories||{}
   return <div className="library">
     <div className="heading"><div><h1>知识库</h1><p>{stats.data?fmt(stats.data.documents)+' 条可见资料 · '+fmt(stats.data.minutes)+' 份团队听记':'浏览团队原件与来源记录'}</p></div>
-      <div className="actions"><Tabs compact items={[[ "all","全部资料"],["minutes","听记专区",cats['听记']]]} active={tab} choose={v=>{T(v);changeParams({tab:v})}}/></div></div>
-    {tab==="minutes"?<MinutesPanel key={tick} open={id=>{U(id);changeParams({minute:id})}}/>:<>
+      <div className="actions">
+        {material.upload&&<Btn icon={Upload} tone="primary" onClick={()=>pick(true)}>上传与清洗</Btn>}
+        <Tabs compact items={[["all","全部资料"],["minutes","听记专区",cats['听记']],...material.list?[["mine","我的素材"] as [string,string]]:[]]}
+          active={tab} choose={v=>{T(v);changeParams({tab:v})}}/></div></div>
+    {upload&&<UploadMaterial close={()=>pick(false)} saved={()=>{
+      pick(false);refresh(tick+1);T('mine');changeParams({tab:'mine'});toast('已保存到我的素材，仅本人可见')
+    }}/>}
+    {tab==="mine"?<KnowledgeMaterials key={tick} open={()=>pick(true)}/>:tab==="minutes"?<MinutesPanel key={tick} open={id=>{U(id);changeParams({minute:id})}}/>:<>
       <div className="library-search panel">
         <SearchBox value={draft} onChange={v=>{D(v);if(!v){Q('');O(0);if(category==='听记')C('');changeParams({q:''})}}} onEnter={search} placeholder="搜索资料原文、标题或会议内容" extra={<Btn tone="primary" onClick={search} loading={results.loading&&!!q}>检索</Btn>}/>
         <div className="spread wrap"><Tabs compact items={[["fast","快速检索"],["deep","深入检索"]]} active={mode} choose={M}/>

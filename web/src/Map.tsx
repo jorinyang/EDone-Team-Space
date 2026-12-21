@@ -1,3 +1,4 @@
+import ComputeAssist from "./ComputeAssist"
 import React,{useCallback,useEffect,useMemo,useRef,useState} from "react"
 import TopicList,{AddToTopic,hasTopics} from "./TopicList"
 import {List,Waypoints,FileDown} from "lucide-react"
@@ -469,6 +470,9 @@ export default function Map(){
   return <ReactFlowProvider>{param("topic")&&hasTopics(me)?<React.Suspense fallback={<div className="loading">正在打开主题画布</div>}><Topics/></React.Suspense>:<Surface/>}</ReactFlowProvider>
 }
 
+export function contextText(v:Obj):string{
+  return v.events?v.events.map((e:Obj)=>e.label+' · '+e.text).join('\n\n'):v.body||''
+}
 export function Composer({session:r,parent,draft,close,saved}:{session?:Obj,parent?:Obj,draft?:Obj,close:()=>void,saved:(s:Obj)=>void}){
   const [kind,K]=useState(r?.kind||draft?.kind||"session"),a=useAction()
   const [empty,blank]=useState(!(r?.body||draft?.body))
@@ -544,6 +548,14 @@ export function Composer({session:r,parent,draft,close,saved}:{session?:Obj,pare
       <Field label={history?(r?"新增内容":"第一条用户原话"):"交接内容 · Markdown"} hint={history?"逐字保留用户发言。请勿提交密钥、未授权原文或内部推理。":"仅提交需要引用的内容，省略密钥、个人敏感信息和未授权原文。"}>
         <textarea name="body" rows={history?7:12} ref={input} readOnly={reading} onChange={e=>blank(!e.target.value)} defaultValue={r?.body??draft?.body} required maxLength={160000} placeholder={history?(r?"只填写本次新增内容":"按原文输入，后续可追加纠偏、依据、失败尝试和结果"):kinds[kind]?.[3]+'\n\n目标\n\n已确认的事实和决定\n\n约束与踩坑记录\n\n材料和下一步'}/>
       </Field>
+      {!history&&can(me,'session.register')&&<div className="actions">
+        <ComputeAssist feature="organize" label="整理交接稿" text={()=>input.current?.value||''} disabled={reading||empty}
+          applyLabel="追加到草稿" apply={value=>{
+            const field=input.current
+            if(field){field.value=[field.value,value].filter(Boolean).join('\n\n');blank(false)}
+          }}/>
+        <small>保留已有文字，核对后再保存。</small>
+      </div>}
       {r?.published&&<p className="note">当前已公开第 {r.published} 版。本次修改保存为私有新版，需另行确认才会更新看板。</p>}
       {parent&&<p className="note">保留分支关系。原会话内容需要另行连线后才能进入引用清单。</p>}
       <div className="actions"><Btn onClick={close}>取消</Btn><Btn icon={Save} type="submit" loading={a.busy} tone="primary">保存到个人画布</Btn></div>
@@ -576,6 +588,8 @@ function Detail({r,close,updated,branch,link,hide}:{r:Obj,close:()=>void,updated
           </select>:<small>第 {v.version} 版</small>}</div>
         <div className="actions">
           {can(me,'context.attach')&&(actual||!r.mine)&&<Btn icon={Link2} tone="primary" onClick={()=>link({...r,...v})}>关联到会话</Btn>}
+          {!doc.loading&&<ComputeAssist feature="context" label="识别上下文" source={{id:v.id,version:v.version,scope:r.mine?'auto':'team'}}
+            text={()=>contextText(v)}/>}
           {teamView&&<AddToTopic card={v}/>}
           {teamView&&<CopyBtn text={publicPath("context",{session:r.id})} label="复制链接"/>}
         </div>

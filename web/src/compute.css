@@ -72,7 +72,8 @@ button.cc-line:last-child{border-radius:0 0 var(--radius) var(--radius)}
 .cc-more{width:100%;border-top:1px solid var(--line);justify-content:center;padding:12px 16px}
 .cc-small{font-size:13px;min-height:33px;padding:4px 10px}
 .cc-charts{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:17px}
-.cc-switch{display:flex;gap:2px;background:var(--soft);padding:3px;border-radius:8px}
+.cc-charts .panel-head{flex-wrap:wrap}
+.cc-switch{display:flex;flex-wrap:wrap;gap:2px;background:var(--soft);padding:3px;border-radius:8px}
 .cc-switch button{font-size:12px;color:var(--dim);border-radius:6px;padding:4px 9px}
 .cc-switch button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 3px #0d22401a;color:var(--blue);font-weight:580}
 .cc-bars{display:flex;align-items:end;justify-content:space-between;height:168px;margin:0 22px 20px;background:repeating-linear-gradient(to top,transparent 0 34px,var(--line) 34px 35px);background-size:100% 105px;background-position:bottom 25px center;background-repeat:no-repeat}

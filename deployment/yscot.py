@@ -37,10 +37,13 @@ line(53,'function freshTeacher','function freshTeacher(t){return t}')
 # vendor key. The gateway credential never enters the Node process.
 patch(93,'const requestCtx = new AsyncLocalStorage();',r"""const requestCtx = new AsyncLocalStorage();
 const edoneCompute=process.env.EDONE_COMPUTE_COURSES==='1';
+const edonePending=new Set();
 async function edoneModelCall(payload){
-  const caller=requestCtx.getStore()?.edone;
+  const context=requestCtx.getStore();
+  const caller=context?.edone;
+  if(context?.denied)throw Error(context.denied.message);
   if(!caller || caller.via!=='web')throw Error('请使用已授权的课堂账号');
-  const body=JSON.stringify({uid:caller.id,room:ctxRoom(),body:payload});
+  const body=JSON.stringify({uid:caller.id,room:ctxRoom(),feature:context.feature,body:payload});
   const ts=Math.floor(Date.now()/1000);
   const nonce=crypto.randomBytes(16).toString('hex');
   const sig=crypto.createHmac('sha256',SESSION_SECRET)
@@ -72,7 +75,11 @@ async function edoneModelCall(payload){
   });
   if(!reply.ok){
     const err=await reply.json().catch(()=>({}));
-    throw Error('算力中心 · '+(err.error?.message||'调用失败，请检查权限与剩余额度'));
+    const message='算力中心 · '+(err.error?.message||'调用失败，请检查权限与剩余额度');
+    if([401,403,429].includes(reply.status)){
+      context.denied={status:reply.status,message,quota:err.error?.quota};
+    }
+    throw Error(message);
   }
   return reply;
 }""")
@@ -104,7 +111,32 @@ for n,i in ((1330,1),(1331,2),(1332,3),(1333,4),(1339,5),(1341,6),(1342,7)):
 require('const pk=newPackageDir(title)' in lines[1333])
 lines[1342]=lines[1333]+'\n'+lines[1342]
 lines[1333]=''
+# Keep a submitter's quota/identity detail on their own HTTP response only.
+# While model grading awaits I/O, a second submit for the same seat must not
+# reserve twice. Block repeated denials in this request, including batch grade.
+patch(1053,"const raw=Buffer",r"""const blocked=requestCtx.getStore()?.denied;
+  if(edoneCompute&&code===502&&blocked&&obj?.ok===false){
+    code=blocked.status;
+    obj={...obj,error:blocked.message,quota:blocked.quota};
+  }
+  const raw=Buffer""")
+patch(1632,"const qs=quizPaperFor(k);",r"""const submission=JSON.stringify([_room,k]);
+  if(edonePending.has(submission))return send(res,409,{ok:false,error:'正在评分，请勿重复交卷'});
+  edonePending.add(submission);
+  try{
+  const qs=quizPaperFor(k);""")
 patch(1637,"via='model'; }", "via='model'; }else if(edoneCompute){via='rule-fallback';}")
+patch(1639,"via:via", """via:via,reason:via==='rule-fallback'?(requestCtx.getStore()?.denied?.quota?'quota':'model'):undefined""")
+line(1643,"return send(res,200",r"""  const fallback=detail.some(it=>it.via==='rule-fallback');
+  const notice=fallback?(requestCtx.getStore()?.denied?.message||'算力中心未返回有效评分。')+' 部分简答题已按规则评分，请联系讲师复核。':'';
+  return send(res,200,{ok:true,score:Math.round(score*10)/10,total:total,computeNotice:notice});
+  }finally{edonePending.delete(submission)}""")
+patch(342,"submitted:!!a", """submitted:!!a,computeNotice:(a?.detail||[]).some(it=>it.via==='rule-fallback')?
+  ((a.detail||[]).some(it=>it.reason==='quota')?'算力额度或请求次数受限，':'模型未能评分，')+'部分简答题已按规则评分，请联系讲师复核。':''""")
+patch(1884,"via:d.via||'rule'","via:d.via||'rule',reason:d.reason")
+patch(1959,"error:rr.error||'failed'});","""error:rr.error||'failed'});
+  if(requestCtx.getStore()?.denied)break;""")
+patch(1962,'items.length-queue.length','items.length-scored-failed.length')
 patch(381,'config:state.config||{}','config:{...(state.config||{}),model:undefined}')
 patch(381,'model:{baseUrl:_mc.base','model:{managed:edoneCompute,baseUrl:_mc.base')
 patch(1217,'teacher:f','teacher:f,compute:edoneCompute')
@@ -118,13 +150,16 @@ patch(1922,"if(p==='/api/admin/model'){", """if(p==='/api/admin/model'){
 patch(1072,'const p=u.pathname;',r"""const p=u.pathname;
   const edoneIdentity=getTeacher(req);
   if(!edoneIdentity || (p==='/mcp')!==(edoneIdentity.via==='mcp'))return send(res,401,{ok:false,error:'请从EDone Team Space 登录'});
-  requestCtx.enterWith({edone:edoneIdentity});
+  const feature=({'/api/admin/model':'test','/api/admin/quizgen':'quiz','/api/generate/course':'package',
+  '/api/packages/ai':'outline','/api/quiz/submit':'answer','/api/admin/scoreai':'grade','/api/admin/rescore':'batch'})[p];
+requestCtx.enterWith({edone:edoneIdentity,feature});
   const permitted=(name)=>(edoneIdentity.access||[]).includes(name);
   if(edoneIdentity.via==='download'&&(p!=='/api/admin/homework/zip'||req.method!=='GET'))return send(res,403,{ok:false,error:'仅限作业下载'});
   const action=({'/api/rooms/create':'room.create','/api/rooms':'room.list','/api/admin/state':'room.state',
     '/api/admin/homework/zip':'homework.download','/api/report':'report.export','/api/report.csv':'report.export',
     '/api/quiz-export.csv':'report.export','/api/admin/buzz':'buzz.start','/api/admin/quiz':'quiz.publish',
-    '/api/admin/score':'score.adjust','/api/admin/material-release':'material.put','/api/admin/cards':'card.put',
+    '/api/admin/quizgen':'quiz.publish','/api/admin/scoreai':'score.adjust','/api/admin/rescore':'score.adjust',
+  '/api/admin/score':'score.adjust','/api/admin/material-release':'material.put','/api/admin/cards':'card.put',
     '/api/admin/rubric':'rubric.put'})[p];
   if(action&&!permitted(action))return send(res,403,{ok:false,error:'当前账号未获此项课程权限'});
   if(p.startsWith('/auth/') || p.startsWith('/api/me/mcp-token') || p.startsWith('/api/teachers') || p.startsWith('/api/dingtalk') || p==='/teachers')return send(res,403,{ok:false,error:'请在EDone权限中心管理'});
@@ -305,7 +340,9 @@ def write_page(rel):
         subprocess.run(["node","--check"],input=code.encode(),check=True)
     (root/rel).write_text(s,encoding='utf8')
 lines=(root/'course/admin.html').read_text(encoding='utf8').splitlines()
-patch(548,"it.via==='model'?'模型':'规则'", "it.via==='model'?'模型':it.via==='rule-fallback'?'规则（模型未返回有效评分，请复核）':'规则'")
+patch(253,"if(!r.ok) throw new Error('HTTP '+r.status);", """if(!r.ok){var msg=await r.json().catch(function(){return {}});throw new Error(msg.error||('HTTP '+r.status))}""")
+patch(431,"document.getElementById('quizGenMsg').textContent=''","document.getElementById('quizGenMsg').textContent=e.message||'生成失败'")
+patch(548,"it.via==='model'?'模型':'规则'", "it.via==='model'?'模型':it.via==='rule-fallback'?(it.reason==='quota'?'规则（算力受限，请复核）':'规则（模型未返回有效评分，请复核）'):'规则'")
 for n in (570,574):
     patch(n,"local?'grader?embed=1':'grader.html?embed=1'","'/grader?embed=1&room='+encodeURIComponent(ROOM)")
 patch(682,'f.released!==false','f.released===true')
@@ -369,6 +406,9 @@ line(382,'matCount',r"""    if(mshow){
         a.textContent=f.name;row.appendChild(a);$('matList').appendChild(row);
       });
     }""")
+patch(311,"+d.total+' 分'",r"""+d.total+' 分'+(d.computeNotice?'\n'+d.computeNotice:'')""")
+patch(396,"'以上是你的最终得分，记录已保存在课程系统里。'","qz.computeNotice||'以上是你的最终得分，记录已保存在课程系统里。'")
+patch(425,"'答卷已提交，等待讲师汇总。'","(qz.computeNotice||'答卷已提交，等待讲师汇总。')")
 write_page('live.html')
 source=Path(__file__).resolve().parent
 (root/'edone.css').write_bytes((source/'course-home.css').read_bytes())

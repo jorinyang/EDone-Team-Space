@@ -62,7 +62,7 @@ function draw(nav=false){
  $('alternate').textContent=failure?'返回图解':pan?'共享边界':'遇到问题'
  pressed($('alternate'),failure)
  $('tag').textContent=model?'组成关系':failure?'出现分支':pan?'协作方式':'业务场景'
- $('brief').textContent=model?'标准约束工作流和知识。入口关联成员权限，算力中心为已接入的工具提供模型服务。':failure?route.stop:route.goal
+ $('brief').textContent=model?'算力中心按成员权限支持站内应用与课堂，统一检查人民币限额。标准约束工作流和知识。':failure?route.stop:route.goal
  const clear=document.documentElement.classList.contains('light')
  toggle('theme',clear?'moon':'sun',clear?'切换深色图':'切换浅色图')
  toggle('move',motion?'pulse':'still',motion?'关闭流动效果':'开启流动效果')

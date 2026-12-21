@@ -1,4 +1,5 @@
-import React,{useEffect,useState} from "react"
+import ComputeAssist from "./ComputeAssist"
+import React,{useEffect,useRef,useState} from "react"
 import {ArrowDown,ArrowRight,ArrowUp,BookCheck,ChevronRight,Clock3,FileCheck2,History,ListChecks,PenLine,Play,Plus,RefreshCw,ShieldCheck,Trash2,Workflow} from "lucide-react"
 import {api,Btn,call,can,changeParams,linkTo,cls,Empty,Feedback,Field,formVals,Heading,IconBtn,Mono,Obj,param,Sheet,Status,Tabs,textDate,useAction,useApp,useLoad,useTool} from "./lib"
 import "./admin.css"
@@ -17,10 +18,11 @@ function argsFor(text:string,label:string){
   throw new Error(label+'须为 JSON 对象')
 }
 export function EditSpec({item,tools,close,saved}:{item:Obj,tools:Obj[],close:()=>void,saved:(s:Obj)=>void}){
+  const form=useRef<HTMLFormElement>(null)
   const [selected,S]=useState<string[]>(item.allowed||[])
   const a=useAction()
   return <Sheet title={item.id?"修改标准":item.source?"核对知识标准草稿":"新建团队标准"} subtitle="所有成员可查看标准" onClose={close} wide>
-    <form className="stack" onSubmit={e=>{e.preventDefault()
+    <form className="stack" ref={form} onSubmit={e=>{e.preventDefault()
       const f=formVals(e.currentTarget)
       a.run(()=>call("spec.save",{...f,allowed:selected,required:Array.from(new Set(f.required.split(/[，,\s、]+/).filter(Boolean))),id:item.id,revision:item.revision,source:item.source}),saved)
     }}>
@@ -38,7 +40,9 @@ export function EditSpec({item,tools,close,saved}:{item:Obj,tools:Obj[],close:()
           <Status tone={t.write?'amber':''}>{t.write?'写入':'只读'}</Status>
         </label>)}
       </div>
-      <div className="actions"><Btn onClick={close}>取消</Btn><Btn type="submit" tone="primary" disabled={!selected.length} loading={a.busy}>保存标准</Btn></div>
+      <div className="actions"><ComputeAssist feature="standard" label="复核规则"
+        text={()=>[...Object.values(formVals(form.current!)),selected.join('、')].join('\n')}/>
+      <Btn onClick={close}>取消</Btn><Btn type="submit" tone="primary" disabled={!selected.length} loading={a.busy}>保存标准</Btn></div>
     </form>
   </Sheet>
 }
@@ -193,6 +197,9 @@ export default function Loops(){
           <StepStrip steps={f.steps}/>
           {s(f.spec)?.revision!==f.spec_rev&&<p className="warn">标准已更新，请先核对流程。</p>}
           <div className="actions">
+            <ComputeAssist feature="workflow" label="检查步骤" source={{id:f.id,version:f.revision}}
+              text={()=>[f.name,f.trigger_type,...f.steps.map((step:Obj,i:number)=>
+                (i+1)+'. '+step.tool+' · 参数 '+Object.keys(step.args||{}).join('、')+(step.review?' · 人工复核':''))].join('\n')}/>
             {can(me,'workflow.run')&&s(f.spec)&&<Btn tone="primary" icon={Play} disabled={s(f.spec)?.revision!==f.spec_rev} onClick={()=>S(f)}>运行一次</Btn>}
             {can(me,'workflow.save')&&s(f.spec)&&<Btn icon={PenLine} onClick={()=>E(f)}>编辑</Btn>}
           </div>

@@ -1,3 +1,4 @@
+import ComputeAssist from "./ComputeAssist"
 import {useEffect,useState} from "react"
 import {ArrowRight,CalendarDays,CalendarPlus,ChevronLeft,ChevronRight,ClipboardCheck,FileText,Folder,FolderOpen,GanttChart,LayoutGrid,Link2,MapPin,PanelsTopLeft,PencilLine,Plus,UserRound,UsersRound,Timer,Layers,ExternalLink,Check,CalendarClock} from "lucide-react"
 import {Btn,call,changeParams,cls,CopyBtn,Empty,External,Feedback,Field,formVals,linkTo,Obj,param,publicPath,SearchBox,Sheet,Status,Tabs,textDate,useApp,useAction,useDebounce,useTool,Pager,fmt,can,bytes,day,IconBtn} from "./lib"
@@ -104,6 +105,9 @@ function Detail({id,close,refresh}:{id:string,close:()=>void,refresh:()=>void}){
       <div className="spread wrap"><div className="row"><ProjectBadge status={p.status}/>{p.progress!=null&&<strong>{p.progress}%</strong>}
         <small>记录截至 {p.as_of||textDate(p.updated)}</small></div>
       <div className="actions"><CopyBtn text={publicPath("project",{project:id})} label="复制链接"/>
+      {!data.loading&&<ComputeAssist feature="project" label="分析进度" source={{id,version:p.revision}}
+        text={()=>[p.title,p.description,'进度 '+(p.progress??'未记录')+' · '+p.status,projectDate(p),
+          ...p.items.map((i:Obj)=>[i.kind,i.title,i.start,i.end,i.status].filter(Boolean).join(' · '))].join('\n')}/>}
       {can(me,'project.update')&&<Btn icon={PencilLine} onClick={()=>E(true)}>编辑项目</Btn>}</div></div>
       <div className="project-facts">
         <span><CalendarDays size={16}/>{projectDate(p)}</span>

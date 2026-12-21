@@ -3,7 +3,7 @@ import {Book,Rate,RateValues,PER_FEN,yuan} from './computeMoney.js'
 import {Activity, ChartColumn, CircleAlert, KeyRound, ShieldCheck, Trash2} from 'lucide-react'
 import {api, Btn, cls, fmt, Sheet, Status, textDate, useAction, useApp} from './lib'
 
-export const apps = {center:'算力中心', client:'个人工具', courses:'课堂运行'}
+export const apps = {center:'站内应用', client:'个人工具', courses:'课堂运行'}
 export const scopes = {team:'全团队', ...apps}
 export type App = keyof typeof apps
 export type Scope = keyof typeof scopes
@@ -20,7 +20,7 @@ export type Entry = {id:string, title:string, provider:string, max_output:number
 export type Model = Entry & {enabled:boolean, revision:number, channel:string, ready:boolean,custom_price:RateValues|null}
 export type Credential = {id:string, uid:string, label:string, prefix:string, models:string[],
   name:string, expires:number, created:number, last_used:number|null, revoked:number|null}
-type Call = {id:string, name:string, app:App, room:string, label:string|null, model:string, started:number,
+type Call = {id:string, name:string, app:App, feature:string|null, room:string, label:string|null, model:string, started:number,
   units:number, estimated:number, elapsed_ms:number|null, code:number|null,
   input_tokens:number|null, output_tokens:number|null, state:'ok'|'failed'|'pending'|'interrupted',
   cost_nano:number|null,reserved_nano:number|null,cached_tokens:number|null,write_tokens:number|null,
@@ -28,13 +28,15 @@ type Call = {id:string, name:string, app:App, room:string, label:string|null, mo
   reserved_input:number|null,reserved_output:number|null}
 type Totals = {tokens:number, requests:number,nano:number}
 export type Report = {used:Usage, week:(Totals & {date:number})[], recent:Call[],
+  features:{feature:string|null,app:App,nano:number,requests:number}[],
   models:(Totals & {model:string})[], apps:(Totals & {app:App})[],
   periods:(Totals & {period:string,input:number,cached:number,output:number,estimates:number})[]}
 export type Personal = {policy:Policy, report:Report, keys:Credential[], models:Record<App,Entry[]>,peak:boolean,
   blocked:Partial<Record<App,string>>, providers:Record<string,string>, base_url:string, course_bridge:boolean}
 export type Member = {id:string, name:string, role:string, active:number, granted:number, policy:Policy,
   used:Pick<Usage,'day_requests'|'month_nano'>}
-export type Team = {models:Model[], members:Member[], scopes:Policy[], keys:Credential[], channels:string[],
+export type Protection = {channel:string,windows:{id:string,label:string,used_nano:number,limit_nano:number,review:boolean}[]}
+export type Team = {protection:Protection[],models:Model[], members:Member[], scopes:Policy[], keys:Credential[], channels:string[],
   report:Report, used:Record<Scope,Usage>, warning:string, course_bridge:boolean,prices:Record<string,Book>}
 export type Dialog = {close:()=>void, refresh:()=>void}
 export function toggle<T>(list:T[], item:T){
@@ -81,6 +83,9 @@ export function Meters({usage,policy}:{usage:Usage,policy:Policy}){
   </>
 }
 
+function task(row:{feature:string|null,app:App}){
+  return row.feature||(row.app==='center'?'网页试用':apps[row.app])
+}
 const states={ok:['成功','green'],pending:['进行中','blue'],failed:['失败','red'],interrupted:['已中断','amber']}
 export function Trends({report,team=false}:{report:Report,team?:boolean}){
   const [metric,metricSet]=useState<'nano'|'requests'>('nano')
@@ -88,8 +93,9 @@ export function Trends({report,team=false}:{report:Report,team?:boolean}){
   const max=Math.max(1,...report.week.map(w=>w[metric]))
   const recent=report.recent.filter(r=>!app||r.app===app)
   const [detail,inspect]=useState<Call>()
-  const [breakdown,by]=useState<'model'|'app'|'period'>('app')
+  const [breakdown,by]=useState<'model'|'app'|'feature'|'period'>('app')
   const items=breakdown==='app'?report.apps.map(x=>({...x,title:apps[x.app]})):
+    breakdown==='feature'?report.features.map(x=>({...x,title:task(x)})):
     breakdown==='period'?report.periods.map(x=>({...x,title:x.period})):
     report.models.map(x=>({...x,title:x.model}))
   const scale=Math.max(1,...items.map(x=>x.nano))
@@ -108,8 +114,8 @@ export function Trends({report,team=false}:{report:Report,team?:boolean}){
       </section>
       <section className="panel">
         <header className="panel-head"><h2>本月用量</h2>
-          <div className="cc-switch">{(['app','model','period'] as const).map(k=>
-            <button key={k} aria-pressed={breakdown===k} onClick={()=>by(k)}>{k==='app'?'工具':k==='period'?'时段':'模型'}</button>)}</div>
+          <div className="cc-switch">{(['app','feature','model','period'] as const).map(k=>
+            <button key={k} aria-pressed={breakdown===k} onClick={()=>by(k)}>{k==='app'?'入口':k==='feature'?'功能':k==='period'?'时段':'模型'}</button>)}</div>
         </header>
         <div className="cc-split">{items.sort((a,b)=>b.nano-a.nano).map(d=>
           <div key={d.title}><div className="spread"><span className="truncate" title={d.title}>{d.title}</span>
@@ -128,7 +134,7 @@ export function Trends({report,team=false}:{report:Report,team?:boolean}){
       <p>最近 50 条，按北京时间显示。点开可核对单价与实际用量。</p>
       {!recent.length?<div className="cc-blank"><Activity size={22}/>暂无调用记录</div>:
         recent.slice(0,more?50:6).map(r=><button key={r.id} className="cc-line cc-log" onClick={()=>inspect(r)}>
-          <span className="cc-name"><strong>{r.model}</strong><small>{team?r.name+' · ':''}{apps[r.app]}{r.room?' · '+r.room:''}{r.rate?' · '+r.rate.label:''}</small></span>
+          <span className="cc-name"><strong>{r.model}</strong><small>{team?r.name+' · ':''}{task(r)}{r.room?' · '+r.room:''}{r.rate?' · '+r.rate.label:''}</small></span>
           <span className="cc-number" title={yuan(r.cost_nano,9)}>{r.state==='pending'?'预留 ':r.estimated?'估算 ':''}{yuan(r.cost_nano,6)}<small>{textDate(r.started,true)}</small></span>
           <Status tone={states[r.state][1]}>{states[r.state][0]}</Status>
         </button>)}
@@ -136,7 +142,7 @@ export function Trends({report,team=false}:{report:Report,team?:boolean}){
     </section>
     {detail&&<Sheet title="调用详情" subtitle={detail.model} modal onClose={()=>inspect(undefined)}>
       <dl className="cc-details">{[
-        ['请求编号',detail.id],['发起人',detail.name],['工具',apps[detail.app]],['场次',detail.room],['个人密钥',detail.label],
+        ['请求编号',detail.id],['发起人',detail.name],['工具',apps[detail.app]],['功能',detail.feature],['场次',detail.room],['个人密钥',detail.label],
         ['时间',textDate(detail.started,true)],['结果',states[detail.state][0]+(detail.code?' · '+detail.code:'')],
         ['耗时',detail.elapsed_ms!=null?fmt(detail.elapsed_ms)+' ms':'—'],
         ['人民币用量',yuan(detail.cost_nano,9)+(detail.state==='pending'?'（预留）':detail.estimated?'（估算）':'')],

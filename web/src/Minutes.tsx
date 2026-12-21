@@ -1,3 +1,4 @@
+import ComputeAssist from "./ComputeAssist"
 import {useMemo,useState} from "react"
 import ConvertCase from "./ConvertCase"
 import {Check,Mic,FileText,LoaderCircle,ArrowRight,Link2,Network,Upload,BookOpen,ChevronRight,HelpCircle,ClipboardList,X,Sparkles,History,CopyCheck,Unlink} from "lucide-react"
@@ -110,6 +111,12 @@ export function PublishMinutes({existing,close,published}:{existing?:Obj,close:(
           <textarea disabled={busy} aria-label={title} value={val} onChange={e=>{set(e.target.value);A(false);K(false)}} placeholder="纪要和转写至少填写一项，请移除不宜公开的内容。"/>
           {val&&<small className={count>max?'warn':''}>{fmt(count)} / {fmt(max)} 字</small>}
         </div>)}
+        {can(me,"minutes.publish")&&<div className="actions">
+          <ComputeAssist feature="minutes" label="提炼纪要" disabled={busy||!(transcript||notes).trim()}
+            text={transcript.trim()||notes} applyLabel={notes?'追加到纪要':'填入纪要'}
+            apply={value=>{N([notes,value].filter(Boolean).join('\n\n'));A(false);K(false)}}/>
+          <small>先检查要发送的转写，生成结果只加入草稿。</small>
+        </div>}
         {omitted&&<label className="check warn"><input type="checkbox" checked={omit} onChange={e=>{K(e.target.checked);A(false)}}/>已确认新版不再公开原有的{omitted}。</label>}
         <label className="check"><input type="checkbox" checked={ok} onChange={e=>A(e.target.checked)}/>我已核对分享范围和敏感信息，同意向整个EDone团队公开以上文字，允许其他会话引用。</label>
         <Btn type="submit" tone="primary" loading={busy} disabled={!ok||!!(omitted&&!omit)||nNotes>250000||nTranscript>1800000||(!notes.trim()&&!transcript.trim())}>确认并发布到两处</Btn>
@@ -161,6 +168,7 @@ export function MinuteView({id,close}:{id:string,close:()=>void}){
     {r&&<div className="stack">
       <div className="spread wrap"><small>{r.author} 发布　·　{r.occurred||textDate(r.updated)}　·　第 {r.version} 版</small><External href={r.source}>在钉钉中打开</External></div>
       <div className="actions"><a className="btn primary" href={linkTo('context',{session:id})}><Network size={16}/>在画布中查看</a>
+        {!state.loading&&<ComputeAssist feature="actions" label="识别行动项" source={{id,version:r.version}} text={r.body}/>}
         <ConvertCase id={id}/>
         {r.mine&&can(me,'minutes.publish')&&<Btn onClick={()=>E(true)}>更新版本</Btn>}
         {(r.mine||me.admin)&&can(me,'minutes.withdraw')&&<Btn onClick={()=>W(true)} icon={Unlink}>撤回</Btn>}

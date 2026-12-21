@@ -49,6 +49,9 @@ async def guard(request:Request,next):
     if resp.headers.get('content-type','').startswith('text/html'):
         resp.headers.setdefault("Content-Security-Policy","default-src 'self'; script-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
     return resp
+@app.exception_handler(compute.budget.Limit)
+async def handle_limit(request,exc):
+    return JSONResponse({"error":exc.detail,"quota":exc.quota},status_code=429)
 @app.exception_handler(Problem)
 async def handle_problem(request,exc):
     if request.url.path in ('/callback','/start','/sso/finish','/sso/login','/api/dingtalk/callback') and 'text/html' in request.headers.get('accept',''):

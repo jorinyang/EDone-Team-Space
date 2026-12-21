@@ -100,13 +100,15 @@ python -m demo.studio
 
 ## 算力中心
 
-在网页试用一次、在编辑器调用一次、在课堂评阅一份作业，三笔费用如何汇总？算力中心将这些调用归到实际操作人，同时检查团队、入口、成员的人民币预算。成员沿用 EDone 账号。可选的私有 [Sub2API](https://github.com/Wei-Shaw/sub2api) 网关保管上游凭据。
+在知识库清洗一份材料、在上下文画布整理一份交接稿、在课堂评阅一份作业，三笔费用如何汇总？算力中心沿用 EDone 成员身份，对每次调用同时检查个人、入口和团队的人民币额度。知识库和上下文共用站内入口，课堂和个人工具各有入口。同一笔请求在团队账上只算一次。可选的私有 [Sub2API](https://github.com/Wei-Shaw/sub2api) 网关保管上游凭据。
+
+工作台「管理 → 算力中心」展示可用模型、剩余额度及按功能划分的用量。在业务页面先核对选中的文字、模型和预计预留，再决定是否发送。额度不足时，页面会标明受限范围和恢复方式。手工整理仍可用。
 
 **先算一笔。** 下载 [离线人民币换算器](https://github.com/jorinyang/EDone-Team-Space/raw/refs/heads/main/docs/compute-pricing.html)，输入未命中缓存的 10,000 个输入 Token 和 2,000 个输出 Token。按内置 DeepSeek Flash 参考价，空闲用 ¥0.018，高峰用 ¥0.036。点「比较不同工作量」可以分别修改两段用量和次数，同时比较八家厂商。试算不需要密钥，也不会向模型发送请求。
 
 **自行部署。** 新实例不开放真实推理。管理员配置获授权的 API、通道和成员策略后，可在工作台打开「算力中心」。个人客户端支持 Chat Completions、Responses 和 Messages 的普通与流式文本调用。
 
-[部署与课堂接入](docs/compute.md) · [单价与核算公式](docs/compute-pricing.md) · [换算器源文件](handbook/build_pricing.py)
+[部署与课堂接入](docs/compute.md) · [接入业务页面](docs/compute-features.md) · [单价与核算公式](docs/compute-pricing.md) · [换算器源文件](handbook/build_pricing.py)
 
 ## 系统如何协作
 

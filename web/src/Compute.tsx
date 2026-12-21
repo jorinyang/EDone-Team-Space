@@ -1,12 +1,13 @@
 import {useState} from 'react'
 import {ArrowUpRight, BookOpen, ChevronRight, CircleHelp, Cpu, KeyRound, MessageSquareText, Play, Plus, RefreshCw, Send, ShieldCheck, Terminal} from 'lucide-react'
-import {api, Btn, changeParams, CopyBtn, Feedback, Field, fmt, Heading, IconBtn, linkTo, param, Sheet, Status, Tabs, useAction, useApp, useLoad} from './lib'
+import {api, errText, Btn, changeParams, CopyBtn, Feedback, Field, fmt, Heading, IconBtn, linkTo, param, Sheet, Status, Tabs, useAction, useApp, useLoad} from './lib'
 import {appIDs, apps, Dialog, Entry, KeyList, Meters, ModelChoices, Note, Personal, Team, Trends} from './ComputeShared'
 import Administration from './ComputeAdmin'
 import {CalculatorButton} from './ComputePrice'
 import './compute.css'
 
 function PlayModel({model,close,refresh}:Dialog & {model:Entry}){
+  const [error,fail]=useState('')
   const [question,set]=useState(''),[reply,answer]=useState('')
   const {run,busy}=useAction()
   return <Sheet title="试用模型" subtitle={model.title+' · '+model.id} noClose={busy} onClose={close} modal
@@ -15,19 +16,20 @@ function PlayModel({model,close,refresh}:Dialog & {model:Entry}){
     <form id="cc-play" className="stack" onSubmit={e=>{
       e.preventDefault()
       if(!question.trim()||busy)return
-      answer('')
+      answer('');fail('')
       run(async()=>{
         try{
           const data=await api('/compute/play',{model:model.id,text:question})
           const content=data.choices?.[0]?.message?.content
           answer(typeof content==='string'&&content?content:'模型未返回可显示的文本，请查看调用详情。')
-        }finally{refresh()}
+        }catch(e){fail(errText(e))}finally{refresh()}
       })
     }}>
       <Note>按模型实际用量占用人民币预算。内容经团队网关发给模型服务商，请勿提交学生隐私、密钥或机密资料。</Note>
       <Field label="单次提问" hint={question.length+' / 4000 字 · 每次独立发送，不携带上一次内容'}>
         <textarea autoFocus required rows={5} maxLength={4000} disabled={busy} value={question} onChange={e=>set(e.target.value)} placeholder="例如，给出两个适合课堂讨论的开放式问题。"/>
       </Field>
+      {error&&<div role="alert"><Note warn>{error}</Note></div>}
       <div role="status">{busy?'模型正在生成回复…':reply&&<div className="cc-reply"><strong>模型回复</strong><p>{reply}</p><CopyBtn text={reply} label="复制回复"/></div>}</div>
     </form>
   </Sheet>
@@ -57,7 +59,7 @@ function IssueKey({models,close,refresh}:Dialog & {models:Entry[]}){
         {[1,7,30,90,180,365].map(d=><option key={d} value={d}>{d} 天</option>)}</select></Field>
       <div className="stack tight"><strong>授权模型 · 已选 {selected.length}</strong>
         <ModelChoices items={models} chosen={selected} set={set}/></div>
-      <Note>只选当前工具需要的模型。所有个人密钥、网页试用和课堂调用共享你的个人额度。</Note>
+      <Note>只选当前工具需要的模型。所有个人密钥、站内应用和课堂调用共享你的个人额度。</Note>
     </form>
   </Sheet>
 }
@@ -128,7 +130,8 @@ function Guide({admin,close}:{admin:boolean,close:()=>void}){
     <div className="stack guide">
       <a className="link" href="/compute/flows#compute" target="_blank" rel="noopener">查看算力中心协作流程图 <ArrowUpRight size={15}/></a>
       <section><h3>从哪里开始</h3><p>使用现有钉钉账号进入工作台。开通后可在「我的算力」试用文本模型，或在「个人密钥」连接自己的工具。教师使用已接入的课堂功能无需粘贴密钥。</p></section>
-      <section><h3>为什么还有余量却不能调用</h3><p>每次调用同时检查团队、当前工具和个人的授权与限额。任意一层达到上限都会暂停新请求。个人页面仅展示本人的用量。按北京时间每日零点、每周一和每月一日重置对应额度。</p></section>
+      <section><h3>知识库和上下文如何使用</h3><p>站内应用包括网页试用、素材清洗、听记、上下文识别和其他页面的算力助手。先核对发送片段与预留金额，再点「确认发送」。本地提取、手动整理和查看结果不占算力。</p></section>
+      <section><h3>为什么还有余量却不能调用</h3><p>每次调用同时检查团队、当前工具和个人的授权与限额。同一笔用量只记录一次，任意一层达到上限都会暂停新请求。个人页面仅展示本人的用量。按北京时间每日零点、每周一和每月一日重置对应额度。</p></section>
       <section><h3>用量如何计算</h3><p>以人民币设置预算，按模型的普通输入、缓存读写和输出分别核算。DeepSeek 依据发起时的北京时间区分空闲和高峰。发出前预留，收到完整用量后返还差额。明确失败会释放预留，中断且缺少用量时保留估算。员工无需充值。</p></section>
       <section><h3>哪些信息会被记录</h3><p>管理员可查看使用人、工具、模型、时间、状态与用量。算力台账不存提问与回答，模型服务商和业务工具有各自的数据处理规则。密钥若泄露，请立即撤销。</p></section>
       {admin&&<section><h3>管理员开通顺序</h3><p>运维配置受限的 Sub2API 通道后，在「模型与通道」添加模型。在「团队管理」设置全团队和工具限额，再向指定成员开放模型与工具。课堂还需要单独配置统一入口。</p></section>}

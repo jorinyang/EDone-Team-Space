@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import auth, compute_budget as budget, compute_gateway as gateway, compute_pricing as pricing
+from . import compute_features as features
 from .core import (
     Context, Field, Identifier, Model, Problem, audit, connection, digest, dump, found, insert,
     key, now, one, parsed, require, rows, scalar, tool, transaction, update,
@@ -89,6 +90,61 @@ def visible_models(c, app, token=None):
     return visible
 
 
+@contextmanager
+def station(request, name, *, dispatch=False):
+    """A station action does not need a personal API key or a work-site cookie."""
+    write = request.method == "POST"
+    with connection() as db:
+        host = auth.host(request)
+        c = auth.web(db, request, mutate=write)
+        auth.rate.use("compute:station:" + c.uid, 180)
+        with transaction(db) if dispatch else nullcontext():
+            if dispatch:
+                c = auth.web(db, request, mutate=True)
+            yield c, features.authorize(c, host, name)
+
+
+@router.get("/api/compute/features/{name}")
+def feature_options(request: Request, name: str):
+    with station(request, name) as (c, item):
+        models = visible_models(c, "center")
+        require(models, "站内应用暂无可用模型，请联系管理员", 403)
+        return dict(name=item.name, instruction=item.instruction,
+                    models=[{k:row[k] for k in ("id","title","max_output")} for row in models],
+                    **personal_limits(c))
+
+
+@router.post("/api/compute/features/{name}/quote")
+def feature_quote(request: Request, name: str, data: features.Quote):
+    with station(request, name) as (c, item):
+        return features.quote(c, item, data)
+
+
+def prepare_feature(request, name, data):
+    with station(request, name, dispatch=True) as (c, item):
+        return features.reserve(c, item, data)
+
+
+def result_for(ident):
+    with connection() as db:
+        return one(db, "SELECT cost_nano,estimated,state FROM compute_calls WHERE id=?", (ident,))
+
+
+@router.post("/api/compute/features/{name}")
+async def run_feature(request: Request, name: str, data: features.Task):
+    ident, entry, body = await run_in_threadpool(prepare_feature, request, name, data)
+    reply = await gateway.Delivery(ident).deliver(entry, gateway.CHAT, body)
+    # Never render a provider's raw HTML, tool calls or hidden reasoning.
+    choices = parsed(reply.body).get("choices")
+    first = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+    msg = first.get("message")
+    content = msg.get("content") if isinstance(msg, dict) else None
+    require(isinstance(content, str) and content.strip(),
+            "模型未返回可显示的正文，请先在算力中心核对本次用量", 502)
+    return dict(text=content, truncated=first.get("finish_reason") == "length",
+                charge=await run_in_threadpool(result_for, ident))
+
+
 @router.get("/api/compute")
 def summary(request: Request):
     with console(request) as c:
@@ -134,7 +190,7 @@ def admin_summary(request: Request):
         return dict(models=models, members=people, scopes=scopes, channels=channels, warning=warning,
                     prices={provider+":"+model:card for (provider,model),card in pricing.BOOK.items()},
                     course_bridge=os.getenv("EDONE_COMPUTE_COURSES") == "1",
-                    report=budget.report(c.db), keys=credentials(c),
+                    report=budget.report(c.db), keys=credentials(c), protection=budget.guard.summary(c.db,t),
                     used={s:budget.totals(c.db,s,t) for s in budget.SCOPES})
 
 
@@ -150,6 +206,7 @@ def set_model(request: Request, data: budget.ModelEntry):
         require(data.provider in budget.PROVIDERS, "请选择模型厂商", 422)
         if data.enabled:
             gateway.connect(data.channel)
+            budget.guard.check_model(c.db, data.channel, data.id)
         budget.save(c.db, "compute_models", data)
         audit(c, "compute.model", "enabled" if data.enabled else "disabled", data.id)
         return {"id": data.id, "revision": data.revision+1}
@@ -212,6 +269,8 @@ def error_response(e, endpoint):
     kind = {400:"invalid_request_error",401:"authentication_error",403:"permission_error",
             404:"not_found_error",429:"rate_limit_error"}.get(e.status, "api_error")
     payload = {"error":{"message":e.detail, "type":kind}}
+    if isinstance(e, budget.Limit):
+        payload["error"]["quota"] = e.quota
     if endpoint == "messages":
         payload["type"] = "error"
     return JSONResponse(payload, status_code=e.status,
@@ -228,6 +287,13 @@ def models(request: Request):
                                                owned_by=m["provider"]) for m in allowed])
     except Problem as e:
         return error_response(e, "models")
+
+
+COURSE_FEATURES = {
+    "test":"课堂 · 连接测试", "quiz":"课堂 · 生成题库", "package":"课堂 · 生成课程",
+    "outline":"课堂 · 整理大纲", "answer":"课堂 · 简答评分", "grade":"课堂 · 作业评分",
+    "batch":"课堂 · 批量重评",
+}
 
 
 def course_auth(db, request, raw):
@@ -251,15 +317,17 @@ def course_auth(db, request, raw):
     auth.renew_membership(db, user)
     body = data.get("body")
     require(isinstance(body, dict), "无效的课堂请求", 400)
-    return Context(db, user), body, room, "cr_"+match[2]
+    feature = data.get("feature", "")
+    require(isinstance(feature, str) and (not feature or feature in COURSE_FEATURES), "课堂功能无效", 400)
+    return Context(db, user), body, room, "cr_"+match[2], COURSE_FEATURES.get(feature)
 
 
 def prepare(request, raw, app, endpoint):
     with connection() as db:
-        token = rid = None
+        token = rid = feature = None
         room = ""
         if app == "courses":
-            c, body, room, rid = course_auth(db, request, raw)
+            c, body, room, rid, feature = course_auth(db, request, raw)
             course = budget.policy(db, app)
             require(course["enabled"] and len(course["models"]) == 1, "课堂算力尚未启用")
             body["model"] = course["models"][0]
@@ -277,7 +345,7 @@ def prepare(request, raw, app, endpoint):
         incoming, requested, field = gateway.validate(body, endpoint, c.uid)
         ident, entry, output = budget.reserve(c, app, body["model"], incoming, requested,
                                     512 if app == "center" else 4096, token=token, room=room, request_id=rid,
-                                    explicit_cache=gateway.explicit_cache(body))
+                                    explicit_cache=gateway.explicit_cache(body), feature=feature)
         body[field] = output
         return ident, entry, body
 

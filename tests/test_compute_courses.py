@@ -89,20 +89,23 @@ def test_course_compute_roles_and_limits(users,managed_course,mock_gateway):
     assert C.one(a.db,"SELECT uid,room,app FROM compute_calls")==dict(uid=a.uid,room=room,app="courses")
     set_policy(b,a.db,"courses",day_requests=1)
     r=model("test",a)
-    assert r.status_code==502 and "上限" in r.json()["error"],r.text
+    assert r.status_code==429 and "上限" in r.json()["error"],r.text
+    assert r.json()["quota"]["period"]=="day_requests"
     assert len(mock_gateway)==1
     assert b.post("/api/compute/admin/model",json={**ENTRY,"revision":1,"max_output":8500}).status_code==200
     r=http.post("/api/generate/course",params={"room":room},headers=who(t),json={"outline":"课堂测试"})
-    assert r.status_code==502 and "上限" in r.json()["error"],r.text
+    assert r.status_code==429 and "上限" in r.json()["error"],r.text
+    assert r.json()["quota"]["period"]=="day_requests"
     assert len(mock_gateway)==1
     set_policy(b,a.db,"courses",day_requests=0)
     set_policy(b,a.db,"courses",day_fen=1)
     r=http.post("/api/generate/course",params={"room":room},headers=who(t),json={"outline":"课堂测试"})
-    assert r.status_code==502 and "课堂运行今日人民币额度不足" in r.json()["error"]
+    assert r.status_code==429 and "课堂运行今日人民币额度不足" in r.json()["error"]
+    assert r.json()["quota"]["scope"]=="courses" and "重置" in r.json()["error"]
     assert len(mock_gateway)==1
     set_policy(b,a.db,"courses",day_fen=0)
     a.db.execute("INSERT INTO grants VALUES(?,?,0)",(a.uid,'course.room.list'))
-    assert model("test",a).status_code==502
+    assert model("test",a).status_code==403
     assert len(mock_gateway)==1
 
 
@@ -158,4 +161,12 @@ def test_short_answers_use_submitter_and_label_fallback(users,managed_course,moc
         post(learner,"quiz/submit",name="演示",tail="1100",answers={})
         detail=post(teacher,"admin/quiz/student",key="演示|1100")["items"][0]
         assert detail["via"]=="rule-fallback"
+    assert len(mock_gateway)==3
+    set_policy(b,admin.db,learner.uid,day_requests=3)
+    post(teacher,"admin/quizbank",bank={"short":[{"q":"第四题","ref":"要点"}]})
+    post(teacher,"admin/quiz",action="publish",mode="seq",counts={"short":1},scores={"short":10})
+    result=post(learner,"quiz/submit",name="演示",tail="1100",answers={})
+    assert "个人今日请求已达上限" in result["computeNotice"] and "按规则评分" in result["computeNotice"]
+    review=post(teacher,"admin/quiz/student",key="演示|1100")
+    assert review["items"][0]["reason"]=="quota" and "重置" not in str(review)
     assert len(mock_gateway)==3

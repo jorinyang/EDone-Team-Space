@@ -183,7 +183,7 @@ function PolicyTable({data,refresh}:{data:Team,refresh:()=>void}){
   return <>
     <section className="panel">
       <header className="panel-head"><h2>共享额度</h2><Shield size={17}/></header>
-      <p>同一笔人民币用量计入团队、工具和个人的预算。任一层剩余额度不足，暂停新调用。</p>
+      <p>站内应用包括知识库、上下文、听记等功能。每笔用量只记一次，同时受团队、入口和个人限额约束。新成员需管理员开通。</p>
       {data.scopes.map(rule=>{
         const id=rule.id as Scope,used=data.used[id]
         return <button key={id} className="cc-line" onClick={()=>set({policy:rule})}>
@@ -217,6 +217,19 @@ function PolicyTable({data,refresh}:{data:Team,refresh:()=>void}){
   </>
 }
 
+function GatewayCaps({data,detail}:{data:Team,detail:boolean}){
+  const show=(n:number)=>'$'+(n/1e9).toFixed(6).replace(/(\.\d{2}[0-9]*?)0+$/,'$1')
+  return <>{data.protection?.map(rule=>{
+    const review=rule.windows.some(w=>w.review)
+    if(!detail&&!review)return null
+    return <div key={rule.channel} role={review?'alert':undefined}><Note warn={review}>
+      <strong>私有网关保护 · {rule.channel}{review?' · 已达 80%，请复核':''}</strong>
+      <p>{rule.windows.map(w=>w.label+' '+show(w.used_nano)+' / '+show(w.limit_nano)).join('　')}</p>
+      <small>按网关内部单价估算，含在途预留。累计额不会自动重置。接近上限时请运维核对服务密钥和内部余额。成员的人民币用量只记一次。</small>
+    </Note></div>
+  })}</>
+}
+
 export default function Administration({data,providers,tab,refresh}:{data:Team,providers:Providers,tab:string,refresh:()=>void}){
   const [view,choose]=useState('settings')
   if(tab==='models')return <Catalog data={data} providers={providers} refresh={refresh}/>
@@ -224,6 +237,7 @@ export default function Administration({data,providers,tab,refresh}:{data:Team,p
   return <>
     <Tabs compact items={[['settings','权限与限额'],['report','团队用量'],['keys','成员密钥']]} active={view} choose={v=>{choose(v);refresh()}}/>
     {!team.enabled&&<Note warn>团队共享尚未开启。请配置模型和额度，再到「权限与限额」启用全团队。</Note>}
+    <GatewayCaps data={data} detail={view==='report'}/>
     {view==='settings'?<PolicyTable data={data} refresh={refresh}/>:view==='report'?<>
       <Meters usage={data.report.used} policy={team}/><Trends report={data.report} team/>
     </>:<KeyList items={data.keys} refresh={refresh} team/>}

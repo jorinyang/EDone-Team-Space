@@ -229,6 +229,9 @@ CREATE TABLE IF NOT EXISTS compute_keys (
  created INTEGER NOT NULL, expires INTEGER NOT NULL, last_used INTEGER, revoked INTEGER
 );
 CREATE INDEX IF NOT EXISTS compute_keys_owner ON compute_keys(uid,created DESC);
+CREATE TABLE IF NOT EXISTS compute_guards (
+ channel TEXT PRIMARY KEY, config TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS compute_calls (
  id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users(id), app TEXT NOT NULL,
  model TEXT NOT NULL REFERENCES compute_models(id), key_id TEXT REFERENCES compute_keys(id),
@@ -236,7 +239,8 @@ CREATE TABLE IF NOT EXISTS compute_calls (
  state TEXT NOT NULL, units INTEGER NOT NULL, input_tokens INTEGER, output_tokens INTEGER,
  estimated INTEGER NOT NULL DEFAULT 0, code INTEGER,
  cost_nano INTEGER, reserved_nano INTEGER, price_snapshot TEXT,
- cached_tokens INTEGER, write_tokens INTEGER, long_write_tokens INTEGER
+ cached_tokens INTEGER, write_tokens INTEGER, long_write_tokens INTEGER,
+ gateway_channel TEXT, gateway_nano INTEGER
 );
 CREATE INDEX IF NOT EXISTS compute_call_time ON compute_calls(started DESC);
 CREATE INDEX IF NOT EXISTS compute_call_user ON compute_calls(uid,started DESC);

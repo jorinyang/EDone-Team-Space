@@ -1,3 +1,4 @@
+import ComputeAssist from "./ComputeAssist"
 import React,{useEffect,useRef,useState} from "react"
 import {ArrowLeft,ArrowUpRight,Archive,BookOpen,BookOpenCheck,Check,ChevronRight,Clock3,Expand,ExternalLink,FilePenLine,GalleryHorizontalEnd,Globe2,History,Layers3,Link2,LockKeyhole,Maximize2,PanelTop,Save,Send,ShieldCheck,Sparkles,Unlink,X,ZoomIn} from "lucide-react"
 import {Btn,call,can,cls,CopyBtn,Empty,Feedback,Field,formVals,IconBtn,linkTo,Markdown,Obj,param,Sheet,Status,textDate,useApp,useAction,useTool} from "./lib"
@@ -110,6 +111,9 @@ export default function CaseReader({id,draft,close,changed,standalone=false}:Vie
         </div>
         <div className="actions">
           {team&&can(me,'session.register')&&can(me,'canvas.graph')&&can(me,'canvas.place')&&<a className="btn" href={linkTo("context",{from_case:id})}><Layers3 size={16}/>摘录到画布</a>}
+          {!state.loading&&(team||latest)&&<ComputeAssist feature="case" label="提炼案例"
+            source={{id,version:r.origin==='catalog'?undefined:r.version,scope:team?'team':'auto'}}
+            text={()=>[r.title,r.boundary,r.summary,r.body].filter(Boolean).join('\n\n')}/>}
           {team&&<CopyBtn label="复制内部链接" text={r.detail}/>}
           <SourceLink row={r}/>
         </div>
