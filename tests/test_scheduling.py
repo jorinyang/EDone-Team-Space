@@ -61,6 +61,42 @@ def test_confirm_new_reference_without_rewriting_existing_event(planner):
     assert updated["id"]==original["id"] and updated["title"]==renamed["title"]
     assert updated["note"]==original["note"] and updated["start"]==renamed["start"]
 
+def test_omitted_type_preserves_milestone_in_table_and_ics(planner):
+    from server import projects
+    _,_,ed,pid=planner
+    event=call(ed,"project.item.add",project_id=pid,kind="milestone",title="验收",person="甲",start="2027-03-10")
+    def extract(text):
+        return call(ed,"project.extract",project_id=pid,text=text)["tasks"][0]
+    def preview(row):
+        return call(ed,"project.plan",project_id=pid,tasks=[row])["items"][0]
+    exported=extract(projects.export_month(ed,"2027-03").decode())
+    assert exported["item"]==event["id"]
+    assert preview(dict(exported,person="甲"))["action"]=="unchanged"
+    row=extract("任务,负责人,开始,类型\n验收,甲,2027-03-11,")
+    assert preview(row)["proposed"]["kind"]=="milestone"
+    write(ed,pid,[row],acknowledge=True)
+    saved,=call(ed,"project.get",id=pid)["items"]
+    assert saved["id"]==event["id"] and saved["kind"]=="milestone"
+    ordinary=extract("任务,负责人,开始,类型\n验收,甲,2027-03-11,日程")
+    assert preview(ordinary)["changes"]==["kind"]
+    assert preview(dict(row,title="跟进"))["proposed"]["kind"]=="event"
+
+def test_explicit_add_with_new_reference_for_repeated_title(planner):
+    _,_,ed,pid=planner
+    task=dict(title="例会",person="甲",phase="周会",operation="add")
+    for n,day in enumerate(("01","08","15"),1):
+        row=dict(task,start="2027-03-"+day,ref="weekly-"+str(n))
+        added=write(ed,pid,[row])["items"][0]
+        assert added["action"]=="add"
+    def preview(**kwargs):
+        return call(ed,"project.plan",project_id=pid,tasks=[dict(row,**kwargs)])["items"][0]
+    assert preview()["action"]=="unchanged"
+    assert not preview(ref="",start="2027-03-22")["selectable"]
+    assert not preview(operation="auto",ref="weekly-4",start="2027-03-22")["selectable"]
+    assert not preview(ref="weekly-1",start="2027-03-22")["selectable"]
+    assert preview(ref="weekly-4")["action"]!="add"  # Never duplicate an exact match.
+    assert len(call(ed,"project.get",id=pid)["items"])==3
+
 def test_pinned_reschedule_cancel_and_partial_rollback(planner):
     admin,_,ed,id=planner
     task=dict(title="初稿",person="顾问甲",phase="评审",start="2027-01-10",ref="plan-1")
