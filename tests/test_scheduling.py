@@ -38,6 +38,29 @@ def test_real_header_preserves_history_and_separate_dates(planner):
     assert plan['items'][0]['action']=='unchanged' and not plan['eligible']
     assert len(call(ed,'project.get',id=id)['items'])==1
 
+def test_confirm_new_reference_without_rewriting_existing_event(planner):
+    _,_,ed,pid=planner
+    event=dict(title="第一轮",person="甲",start="2027-02-02",kind="event")
+    original=call(ed,"project.item.add",project_id=pid,**event,note="保留备注")
+    task=dict(event,ref="task-1")
+    renamed=dict(task,title="第一轮复核",start="2027-02-04")
+    def preview(row):
+        return call(ed,"project.plan",project_id=pid,tasks=[row])["items"][0]
+    assert preview(event)["action"]=="unchanged"
+    match=preview(task)
+    assert match["action"]=="bind" and match["selectable"]
+    assert preview(renamed)["action"]=="add"  # Preview alone never stores the reference.
+    result=write(ed,pid,[task],acknowledge=True)
+    assert result["items"][0]["id"]==original["id"]
+    assert call(ed,"project.get",id=pid)["items"]==[original]
+    assert call(ed,"project.history",id=pid)["items"][0]["action"]=="bind_ref"
+    assert preview(task)["action"]=="unchanged" and not preview(task)["selectable"]
+    assert preview(renamed)["action"]=="change"
+    write(ed,pid,[renamed],acknowledge=True)
+    updated,=call(ed,"project.get",id=pid)["items"]
+    assert updated["id"]==original["id"] and updated["title"]==renamed["title"]
+    assert updated["note"]==original["note"] and updated["start"]==renamed["start"]
+
 def test_pinned_reschedule_cancel_and_partial_rollback(planner):
     admin,_,ed,id=planner
     task=dict(title="初稿",person="顾问甲",phase="评审",start="2027-01-10",ref="plan-1")

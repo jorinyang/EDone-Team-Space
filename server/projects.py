@@ -133,7 +133,13 @@ def create_item(c,project_id:Identifier,kind:Kind,title:Title,person:Label="",st
 def edit_item(c,id:Identifier,revision:Revision,kind:Kind,title:Title,person:Label,start:Date,end:Date,hours:Hours|None,
               url:Note,note:Note,source:Label,status:State):
     current=found(one(c.db,"SELECT * FROM project_items WHERE id=?",(id,)));check_version(current,revision)
-    item=item_values(c,kind,title,person,start,end,hours,url,note,source,status)
+    # Cancelling an existing event retains its provenance even if the checklist was withdrawn.
+    fields=dict(kind=kind,title=title,person=person,start=start,end=end,hours=hours,url=url,note=note,source=source)
+    if (status=="cancelled" and current["status"]=="planned" and kind in ("event","milestone")
+            and source.startswith("kd_") and all(current[k]==v for k,v in fields.items())):
+        item=dict(status=status,updated=now())
+    else:
+        item=item_values(c,**fields,status=status)
     update(c.db,"project_items",id,dict(item,revision=revision+1));touch(c,current['project'])
     after=one(c.db,'SELECT * FROM project_items WHERE id=?',(id,))
     record(c,current['project'],'edit_item',current,after)

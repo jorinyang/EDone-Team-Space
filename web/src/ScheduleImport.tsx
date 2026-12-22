@@ -3,7 +3,7 @@ import {ArrowLeft,CalendarCheck,ClipboardList,FileSpreadsheet,Pencil} from "luci
 import {Btn,call,can,CopyBtn,Empty,Feedback,Field,Obj,Pager,SearchBox,Sheet,Status,Tabs,useApp,useDebounce,useTool} from "./lib"
 import {encodeOriginal} from "./knowledgeText"
 
-const labels:Record<string,string>={add:'新增',change:'调整',cancel:'取消',unchanged:'无变化'}
+const labels:Record<string,string>={add:'新增',change:'调整',cancel:'取消',bind:'关联标识',unchanged:'无变化'}
 function time(x:Obj){return [x.start||'缺日期',x.end].filter(Boolean).join(' 至 ').replaceAll('T',' ')}
 function summary(r:Obj){
   return [r.title||'缺少任务',r.phase,r.person||'缺负责人',time(r),r.kind==='milestone'?'里程碑':'日程'].filter(Boolean).join(' · ')
@@ -122,7 +122,7 @@ export function ScheduleImport({project:p,source='',close,saved}:{project:Obj,so
           <div className="spread wrap"><label className="plan-check">
             <input type="checkbox" checked={checked.includes(r.line)} disabled={busy||!allowed||!r.selectable||changing} onChange={()=>toggle(r.line)}/>
             <b>第 {r.line} 项</b><Status tone={r.errors.length?'amber':r.action==='cancel'?'violet':'blue'}>{labels[r.action]}</Status>
-            <small>{r.position}</small>
+            <small>{r.position}{r.action==='bind'&&` · 任务标识 ${tasks[r.line-1].ref}`}</small>
           </label><Btn icon={Pencil} disabled={busy||changing&&i!==edit} onClick={()=>{X(i);C([]);A(false);H(false);K('all')}}>修正本项</Btn></div>
           {r.old&&<small>原记录　{summary(r.old)} · 第 {r.old.revision} 版</small>}
           <p>{summary(r.proposed)}</p>

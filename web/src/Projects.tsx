@@ -61,7 +61,7 @@ function ItemEditor({project:p,item,close,saved}:{project:Obj,item:Obj,close:()=
 
 const labels:Obj={owner:'负责人',title:'标题',kind:'类型',start:'开始',end:'结束',person:'人员',status:'状态',as_of:'记录日期',progress:'进度',hours:'投入',description:'项目说明',source:'资料来源',url:'资源链接',note:'备注'}
 const channels:Obj={web:'网页',loop:'工作流',mcp:'MCP',import:'资料归档'}
-const actions:Obj={create:'登记项目',update:'修改基本信息',progress:'更新进度',add_item:'新增记录',edit_item:'修改记录',baseline:'首次归档'}
+const actions:Obj={create:'登记项目',update:'修改基本信息',progress:'更新进度',add_item:'新增记录',edit_item:'修改记录',bind_ref:'关联任务标识',baseline:'首次归档'}
 function display(k:string,v:any,item:boolean){
   if(v==null||v==='')return '未填'
   if(k==='status')return (item?statuses:projectStates)[v]||v

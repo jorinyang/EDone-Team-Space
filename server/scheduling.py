@@ -106,7 +106,8 @@ def diff(c,project_id,tasks,document,source_sha):
         if not old and t.operation=="change":errors.append("改期未匹配原日程")
         before=basic(old)
         changes=[k for k in proposed if not old or proposed[k]!=before[k]]
-        if old and not changes:action="unchanged"
+        if old and not changes:
+            action="bind" if t.operation!="cancel" and reference and reference not in by_ref else "unchanged"
         elif t.operation=="cancel":action="cancel"
         elif old:action="change"
         else:action="add"
@@ -134,7 +135,7 @@ def diff(c,project_id,tasks,document,source_sha):
         else:
             for v in group:v["errors"].append("多条安排指向同一任务，请核对标识和时间")
     for v in result:
-        if v['action'] in ('cancel','unchanged') or v['errors']:continue
+        if v['action'] in ('cancel','unchanged','bind') or v['errors']:continue
         old=v['old']
         for other in scheduled:
             if old and other['id']==old['id']:continue
@@ -142,7 +143,7 @@ def diff(c,project_id,tasks,document,source_sha):
                 v['conflicts'].append(dict(id=other["id"],revision=other['revision'],title=other['title'],
                      project=other['project_title'],start=other['start'],end=other['end']))
         for other in result:
-            if other is v or other['errors'] or other['action'] in ('cancel','unchanged'):continue
+            if other is v or other['errors'] or other['action'] in ('cancel','unchanged','bind'):continue
             if overlaps(v["proposed"],other["proposed"]):
                 v['conflicts'].append(dict(line=other["line"],title=other['proposed']['title'],start=other['proposed']['start'],end=other['proposed']['end']))
     for v in result:
@@ -184,7 +185,12 @@ def apply(c,project_id:Identifier,tasks:Tasks,revision:Revision,fingerprint:Sign
         values={k:task[k] for k in ("kind","title","person","start","end","status")}
         values.update(note=note_for(row,task['phase']),hours=None,url=row['url'] if row else "",
                       source=(row and row['source']) or document or "")
-        if row:r=p.edit_item(c,row['id'],row['revision'],**values)
+        if item['action']=="bind":
+            # The key belongs to the project. Leave all event data and its revision intact.
+            r=row
+            p.touch(c,project_id)
+            p.record(c,project_id,"bind_ref",row,row)
+        elif row:r=p.edit_item(c,row['id'],row['revision'],**values)
         else:r=p.create_item(c,project_id,**values)
         if item['ref']:
             c.db.execute("INSERT OR IGNORE INTO project_task_keys VALUES (?,?,?)",(project_id,item['ref'],r['id']))
