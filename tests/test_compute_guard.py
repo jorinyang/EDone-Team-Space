@@ -27,6 +27,20 @@ def protect(db,t,prior=0,recent=None):
         return rule
 
 
+@pytest.mark.parametrize("admin_view", [False, True])
+def test_reporting_uses_one_clock_at_year_end(users, mock_gateway, monkeypatch, admin_view):
+    admin, member, _ = users
+    manager, personal = provision(admin, member)
+    # The next clock read would be a different day, month and year in Shanghai.
+    ticks = iter((START, START + 1))
+    monkeypatch.setattr(B, "now", lambda: next(ticks))
+    response = manager.get("/api/compute/admin") if admin_view else personal.get("/api/compute")
+    assert response.status_code == 200
+    report = response.json()["report"]
+    assert report["week"][-1]["date"] == B.windows(START)[0]
+    assert next(ticks, None) == START + 1
+
+
 def test_real_window_and_consistent_settlement(users,mock_gateway,monkeypatch):
     admin,member,_=users
     b,m=provision(admin,member)

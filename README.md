@@ -148,9 +148,18 @@ flowchart LR
 
 接入真实服务前，阅读 [原文协议与接入示例](docs/handoffs.md)、[Windows 与 stdio 桥接](bridge/README.md)及[部署边界](docs/deploy.md)。示例中的 `team.example.test` 是保留域名。此仓库不提供公共托管账号。
 
+## 协作前先核对
+
+- 在知识库选择已获授权的文件，预览原文和重复项，再确认保存范围。仅自己保存的资料不会出现在同事的团队检索中。撤回后重新读取会检查权限。
+- 在项目中导入 CSV、TSV、XLSX 或单次 ICS 清单。先查看新增、调整、取消和冲突，逐项勾选再写入。清单没列出的日程会保留。项目或来源变化后请重新预览。
+- 在能力共享中按待核实或团队精品筛选。管理员可以记录复现依据，也可以将仅供演示的版本从安装入口隐藏。复核记录对应具体版本，不会自动沿用到内容不同的包。
+
 ## 开发与验证
 
+提交拉取请求前，请先在本地安装开发依赖并构建网页。GitHub Actions 会在每次面向 main 的拉取请求中运行 `EDone verification`，检查前后端、离线交接和文档一致性。
+
 ```bash
+npm --prefix web run build
 python -m pytest -q
 python deployment/tool_reference.py --check
 npm --prefix web test

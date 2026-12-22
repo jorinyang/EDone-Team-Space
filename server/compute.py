@@ -24,7 +24,7 @@ router = APIRouter()
 @tool("compute.use", "使用算力中心，查询个人额度与授权模型。实际调用还需管理员分配模型及额度。",
       web_only=True)
 def personal_limits(c):
-    return dict(policy=budget.policy(c.db, c.uid), used=budget.totals(c.db, c.uid, now()))
+    return dict(policy=budget.policy(c.db, c.uid), used=budget.totals(c.db, c.uid, budget.now()))
 
 
 class Issue(Model):
@@ -162,8 +162,9 @@ def summary(request: Request):
         if not bridge:
             models["courses"] = []
             blocked["courses"] = "课堂尚未切换至算力中心"
-        return dict(policy=budget.policy(c.db, c.uid), report=budget.report(c.db, c.uid), course_bridge=bridge,
-                    peak=pricing.is_peak(now()),
+        t = budget.now()
+        return dict(policy=budget.policy(c.db, c.uid), report=budget.report(c.db, c.uid, as_of=t), course_bridge=bridge,
+                    peak=pricing.is_peak(t),
                     models=models, blocked=blocked, keys=credentials(c,c.uid),
                     providers=budget.PROVIDERS, apps=budget.APPS, base_url="https://"+auth.HOSTS["api"]+"/v1")
 
@@ -180,7 +181,7 @@ def admin_summary(request: Request):
         people = rows(c.db, """SELECT u.id,u.name,u.role,u.active,COALESCE(g.allow,1) AS granted
             FROM users u LEFT JOIN grants g ON g.uid=u.id AND g.tool='compute.use'
             ORDER BY u.role='admin' DESC,u.name,u.id""")
-        t = now()
+        t = budget.now()
         member_usage = {r["uid"]: r for r in rows(c.db, """SELECT uid,COALESCE(SUM(cost_nano),0) month_nano,
             COUNT(*) FILTER (WHERE started>=? AND state!='failed') day_requests
             FROM compute_calls WHERE started>=? GROUP BY uid""", (budget.windows(t)[0],budget.windows(t)[2]))}
@@ -190,7 +191,7 @@ def admin_summary(request: Request):
         return dict(models=models, members=people, scopes=scopes, channels=channels, warning=warning,
                     prices={provider+":"+model:card for (provider,model),card in pricing.BOOK.items()},
                     course_bridge=os.getenv("EDONE_COMPUTE_COURSES") == "1",
-                    report=budget.report(c.db), keys=credentials(c), protection=budget.guard.summary(c.db,t),
+                    report=budget.report(c.db, as_of=t), keys=credentials(c), protection=budget.guard.summary(c.db,t),
                     used={s:budget.totals(c.db,s,t) for s in budget.SCOPES})
 
 

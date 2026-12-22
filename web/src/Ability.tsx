@@ -1,4 +1,5 @@
 import ComputeAssist from "./ComputeAssist"
+import {Evidence,SkillReview} from "./SkillReview"
 import {useState,useEffect} from 'react'
 import {Archive,ArrowRight,ArrowUpRight,BookOpen,Box,Boxes,Check,CheckCircle2,ChevronRight,CloudDownload,Code2,Copy,Download,ExternalLink,File,FileText,Folder,FunctionSquare,Globe,Info,KeyRound,Layers3,Link2,Plus,Plug,PlugZap,Search,Server,ShieldCheck,Terminal,Trash2,Upload,UserRound,X} from 'lucide-react'
 import {api,Btn,call,can,changeParams,cls,CopyBtn,Empty,External,Feedback,Field,formVals,IconBtn,linkTo,Markdown,Mono,Obj,param,publicPath,SearchBox,Sheet,Status,Tabs,textDate,useApp,useAction,useDebounce,useTool,Pager,fmt,bytes} from "./lib"
@@ -49,13 +50,14 @@ function SkillDetail({id,close,removed}:{id:string,close:()=>void,removed:()=>vo
     {r&&<div className="stack">
       <div className="spread wrap"><div className="row"><Status tone="blue">{r.author}</Status><small>{r.count} 个文件 · {bytes(r.size)}</small>{r.script&&<Status tone="amber">含脚本</Status>}</div>
         <div className="actions">
-          {!s.loading&&<ComputeAssist feature="skill" label="分析适用性" source={{id}}
+          {!s.loading&&!r.restricted&&<ComputeAssist feature="skill" label="分析适用性" source={{id}}
             text={[r.title,r.description,r.script?'含脚本':'未标记脚本'].join('\n')}/>}
           <CopyBtn text={publicPath('ability',{skill:id})} label="复制链接"/>
           {can(me,'skill.download')&&<a href={'/files/skills/'+id} download className="btn primary"><Download size={15}/>下载 ZIP</a>}
         </div>
       </div>
       <p className="soft-text">{r.description}</p>
+      <Evidence r={r}/>
       {r.script&&<p className="warn">包中包含脚本。请先核对来源、依赖和所需权限。预览与下载不会执行脚本。</p>}
       {r.normalized&&<p className="note">能力库副本已规范化名称或 YAML 格式。知识库中仍保留原始文件。</p>}
       <Tabs active={tab} items={[["content","文件预览"],["manifest","MCP 清单"],["about","来源与校验"]]} choose={T}/>
@@ -69,7 +71,7 @@ function SkillDetail({id,close,removed}:{id:string,close:()=>void,removed:()=>vo
       {tab==='about'&&<>
         <h3>资源文件</h3>
         {r.sources.map((source:string,i:number)=><a key={source+i} href={linkTo('kb',{doc:source})} className="link"><BookOpen size={15}/>打开来源 {i+1}<ArrowRight size={15}/></a>)}
-        {!r.sources.length&&<small>{r.author} · {r.created?textDate(r.created,true):'内部资料导入'}</small>}
+        {!r.sources.length&&<small>{r.author} · {r.created?textDate(r.created,true):'资料库导入'}</small>}
         <small>清单 SHA-256</small><Mono value={r.digest} copy/>
         <small>已选文件 SHA-256</small><Mono value={file.digest} copy/>
         {(r.mine||me.admin)&&can(me,"skill.withdraw")&&<Btn tone="danger" onClick={()=>R(true)}>从共享中心下架</Btn>}
@@ -98,7 +100,9 @@ export default function Ability(){
   const {me,toast}=useApp()
   const [tab,T]=useState(param("tab")==="mcp"||param('connector')?'mcp':'skill')
   const skill=tab==='skill'
-  const [text,Q]=useState(""),q=useDebounce(text)
+  const [text,Q]=useState(param("q")),q=useDebounce(text)
+  const [review,setReview]=useState(false)
+  const canReview=me.admin&&["skill.list","skill.manifest","skill.review_list","skill.review"].every(n=>can(me,n))
   const [kind,K]=useState("all")
   const [offset,O]=useState(0),limit=18
   const [share,H]=useState(false),[selected,S]=useState(param("skill")||param("connector"))
@@ -108,12 +112,16 @@ export default function Ability(){
   function removed(){toast('已从共享中心撤下');choose('');state.refresh()}
   return <div className="abilities">
     <div className="heading"><div><h1>能力共享中心</h1><p>查看使用说明和来源，按需下载 Skill 或连接 MCP 服务。</p></div>
-      {can(me,skill?'skill.upload':'connector.publish')&&<Btn icon={skill?Upload:Plus} tone="primary" onClick={()=>H(true)}>{skill?'上传 Skill':'发布 MCP'}</Btn>}</div>
+      <div className="actions">
+        {skill&&canReview&&<Btn icon={ShieldCheck} onClick={()=>setReview(true)}>用途复核</Btn>}
+        {can(me,skill?'skill.upload':'connector.publish')&&<Btn icon={skill?Upload:Plus} tone="primary" onClick={()=>H(true)}>{skill?'上传 Skill':'发布 MCP'}</Btn>}
+      </div></div>
     <Tabs active={tab} items={[["skill","Skill 库"],["mcp","MCP 服务"]]} choose={t=>{T(t);K("all");O(0);Q("");changeParams({tab:t})}}/>
     <div className="spread wrap ability-filter">
       <div className="row"><Status tone="blue">{state.data?.total??'…'} 项</Status>
-        {skill&&<select value={kind} aria-label="能力来源" onChange={e=>{K(e.target.value);O(0)}}>
-          <option value="all">全部来源</option><option value="imported">资料库导入</option><option value="team">成员上传</option><option value="mine">我的发布</option>
+        {skill&&<select value={kind} aria-label="能力来源或审核状态" onChange={e=>{K(e.target.value);O(0)}}>
+          <option value="all">全部能力</option><option value="imported">资料库导入</option><option value="team">成员上传</option><option value="mine">我的发布</option>
+          <option value="verified">团队精品</option><option value="pending">待核实</option>
         </select>}</div>
       <div className="limited-search"><SearchBox value={text} onChange={v=>{Q(v);O(0)}} placeholder="搜索名称、用途或发布人"/></div>
     </div>
@@ -129,13 +137,14 @@ export default function Ability(){
     <div className="ability-grid">{state.data?.items.map((r:Obj)=>(
       <button className="panel skill-card" key={r.id} onClick={()=>choose(r.id)}>
         <div className="spread"><span className={cls('skill-ico',r.script&&'code')}>{!skill?<PlugZap size={21}/>:r.script?<Terminal size={19}/>:<Boxes size={20}/>}</span>
-          <div className="row">{r.script&&<Status tone="amber">含脚本</Status>}<ArrowUpRight size={16}/></div></div>
+          <div className="row wrap">{r.verified&&<Status tone="green">团队精品</Status>}{r.restricted&&<Status tone="amber">受限</Status>}{r.script&&<Status tone="amber">含脚本</Status>}<ArrowUpRight size={16}/></div></div>
         <h3>{r.title}</h3>
         <p className="clamp">{r.description}</p>
         <div className="spread"><small className="truncate">{r.author}</small><small>{skill?r.count+' 个文件 · '+bytes(r.size):textDate(r.updated)}</small></div>
       </button>))}
     </div>
     <Pager offset={offset} limit={limit} total={state.data?.total||0} onPage={v=>{O(v);window.scrollTo(0,0)}}/>
+    {review&&canReview&&<SkillReview close={()=>{setReview(false);O(0);state.refresh()}}/>}
     {share&&<Share skill={skill} close={()=>H(false)} done={r=>{H(false);choose(r.id);state.refresh();toast(r.existing?'该能力已存在，已打开原版本':'已发布到团队')}}/>}
     {selected&&(skill?<SkillDetail id={selected} close={()=>choose("")} removed={removed}/>:<ConnectorDetail id={selected} close={()=>choose("")} removed={removed}/>)}
   </div>

@@ -41,8 +41,11 @@ def evidence(c,doc,part,offset):
     require(not doc.startswith("m_"),"请先把听记整理为可引用的知识资料",422)
     row=doc_info(c,doc)
     require(not row["restricted"] and row["format"]!="hlink","仅能引用团队可读的非受限正文")
-    p=found(one(c.db,"SELECT label,substr(content,?,16000) text FROM kb.passages WHERE sha=? AND part=?",
-               (offset+1,row["sha"],part)),"未找到该段正文")
+    require(row.get("reusable",True),"未获团队复用许可，暂不能转为标准")
+    from .contributions import passage_source
+    table,column,value=passage_source(row)
+    p=found(one(c.db,f"SELECT label,substr(content,?,16000) text FROM {table} WHERE {column}=? AND part=?",
+               (offset+1,value,part)),"未找到该段正文")
     require(p["text"].strip(),"所选段落没有可提取的文字",422)
     label=flat(p["label"] or f"第 {part} 段",140)
     fingerprint=digest(dump([doc,part,offset,row["sha"],p["text"],label]))
@@ -73,8 +76,10 @@ def draft_standard(c,id:Identifier,part:Annotated[int,Field(ge=1,le=500000)]=1,o
 @tool("spec.list","读取团队协作标准、必填字段及允许的步骤。")
 def standards(c):
     items=[decoded(r,"required","allowed") for r in rows(c.db,"SELECT * FROM specs ORDER BY updated DESC,rowid DESC")]
-    if c.can("kb.read") and has_catalog(c.db):
-        refs={r['spec']:r for r in rows(c.db,"SELECT o.* FROM spec_sources o JOIN kb.docs d ON d.id=o.doc WHERE d.restricted=0")}
+    if c.can("kb.read"):
+        refs={r['spec']:r for r in rows(c.db,"""SELECT o.* FROM spec_sources o JOIN kb_contributions k ON k.id=o.doc
+               JOIN users u ON u.id=k.owner AND u.active=1 WHERE k.stage='team'""")}
+        if has_catalog(c.db):refs.update({r['spec']:r for r in rows(c.db,"SELECT o.* FROM spec_sources o JOIN kb.docs d ON d.id=o.doc WHERE d.restricted=0")})
         for r in items:
             if r['id'] in refs:r["origin"]=refs[r["id"]]
     return dict(items=items,tools=[n for n in c.allowed() if TOOLS[n].loop])

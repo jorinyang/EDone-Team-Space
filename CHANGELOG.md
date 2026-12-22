@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Preview and confirm knowledge contributions, including reuse permission and withdrawal.
+- Preview spreadsheet and calendar changes, then apply only selected rows after rechecking the source and project version.
+- Review skill packages by digest, filter by evidence and hide demo-only versions from installation.
+- Add startup recovery hints and align the time used for compute usage and pricing indicators.
+- Verify the client, server, generated references and offline handoff on pull requests.
+
 - Add an opt-in compute center for the workspace, personal API clients and YSCOT classrooms. Keep provider credentials in a separate Sub2API gateway.
 - Reserve and settle one CNY amount per request across team, entry point and member budgets. Store pricing snapshots and handle time bands, cache classes and context-length tiers.
 - Add the [eight-provider calculator](docs/compute-pricing.html), [setup guide](docs/compute.md) and [interactive flows](docs/flows.html). The offline calculator sends no requests to model providers.

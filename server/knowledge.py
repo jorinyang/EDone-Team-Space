@@ -1,9 +1,9 @@
-"""Read the immutable DingTalk snapshot and live, opt-in minutes; execute the genuine SAG-Wiki CLI."""
+"""Search approved member contributions, snapshot documents and published minutes."""
 from __future__ import annotations
 import subprocess, threading
-from itertools import islice
 from .core import *
-from . import minutes, retrieval
+from . import auth, minutes, retrieval, contributions as live
+from collections import Counter
 
 Category=Literal['案例','课程','方法论','听记']
 MAX_SAG=threading.BoundedSemaphore(3)
@@ -15,31 +15,37 @@ def public(c,row):
     # Only opaque ids appear as download URLs, never a storage path or signed source link.
     r=dict(row)
     r.update(thumbnail="/files/thumb/"+row['id'] if row['thumb'] and not row['restricted'] else "",
-             detail="https://kb.team.example.test/?doc="+row['id'],type="doc")
+             detail=live.DETAIL+row['id'],type="doc")
     if not c.admin:r.pop('sha',None)
     return r
 
 @tool("kb.stats","读取知识库实际分类、资料覆盖范围与索引概况。",loop=True)
 def stats(c):
-    kb(c)
-    data=parsed(scalar(c.db,"SELECT v FROM kb.build WHERE k='stats'"),{})
-    where=visibility(c)
-    kind=rows(c.db,"SELECT category,count(*) n FROM kb.docs WHERE "+where+" GROUP BY category")
-    teachers=rows(c.db,"SELECT teacher,count(*) n FROM kb.docs WHERE "+where+" GROUP BY teacher ORDER BY n DESC")
-    docs=sum(r['n'] for r in kind)
+    attached=has_catalog(c.db)
+    data=parsed(scalar(c.db,"SELECT v FROM kb.build WHERE k='stats'"),{}) if attached else {}
+    records=rows(c.db,"SELECT k.sha,k.meta,u.name teacher,k.filename"+live.VISIBLE,(c.uid,)) if c.can("kb.read") else []
+    for row in records:
+        row.update(category=parsed(row["meta"])["category"],format=Path(row["filename"]).suffix[1:].lower())
+    if attached:records+=rows(c.db,"SELECT sha,category,teacher,format FROM kb.docs WHERE "+visibility(c))
+    def count(field):return [{field:name,'n':n} for name,n in Counter(r[field] for r in records).most_common()]
+    docs=len(records)
     ms=scalar(c.db,"SELECT count(*) FROM minutes m JOIN users u ON u.id=m.owner AND u.active=1 WHERE m.active=1") if c.can('minutes.list') else 0
-    formats=rows(c.db,"SELECT format,count(*) n FROM kb.docs WHERE "+where+" GROUP BY format ORDER BY n DESC")
-    return dict(total=docs+ms,documents=docs,categories={**{r['category']:r['n'] for r in kind},'听记':ms},
-                teachers=teachers,formats=formats,minutes=ms,snapshot=data.get("snapshot"),
-                cases=data.get("cases",0),skills=data.get('skills',0),build=data if c.admin else None)
+    return dict(total=docs+ms,documents=docs,unique_documents=len({r['sha'] for r in records}),
+                categories={**Counter(r['category'] for r in records),'听记':ms},
+                teachers=count('teacher'),
+                formats=count('format'),
+                minutes=ms,snapshot=data.get("snapshot"),cases=data.get("cases",0),
+                skills=data.get('skills',0),build=data if c.admin else None)
 
 def doc_info(c,id):
+    if id.startswith("kd_"):return live.lookup(c,id)
     kb(c)
     return found(one(c.db,"SELECT * FROM kb.docs WHERE id=? AND "+visibility(c),(id,)))
 def file_path(row):
-    # Use content hashes only from the verified immutable catalog.
+    if row.get('origin')=='contribution':return live.original(row["id"],row["sha"])
     return ROOT/"blobs"/row["sha"][:2]/row["sha"]
 def filename(row):
+    if row.get('original_name'):return row['original_name']
     ext=row['format']
     name=re.sub(r'[\r\n\\/:*?"<>|\x00-\x1f]','_',row['name'])[:130]
     if ext=='hlink':ext='json'
@@ -54,7 +60,7 @@ def office_export(row):
     file=base/(row['id']+'.docx')
     if not file.is_file() or file.stat().st_size!=info['bytes']:return None
     return dict(name=filename({**row,"format":"docx"}),size=info['bytes'],sha256=info['sha'],
-                url="https://api.team.example.test/files/office/"+row['id'])
+                url="https://"+auth.HOSTS["api"]+"/files/office/"+row['id'])
 def preview(c,row):
     r=public(c,row)
     path=file_path(row)
@@ -63,17 +69,43 @@ def preview(c,row):
     return r
 
 @tool("kb.list","按分类、文件类型、教师来源和标题浏览资料目录，支持分页。")
-def list_docs(c,q:Query="",category:Category|None=None,teacher:Label="",format:Label="",limit:Limit=28,offset:Offset=0):
-    kb(c)
+def list_docs(c,q:Query="",category:Category|None=None,teacher:Label="",format:Label="",limit:Limit=28,offset:Offset=0,
+              grouped:bool=True,collection:Literal['','exercises','mine','duplicates']='',
+              course:Label="",exercise:Label="",audience:Label="",material:Label=""):
     if category=='听记':
         c.need("minutes.list")
         return minutes.list_minutes(c,q,False,limit,offset)
-    where=''' WHERE (? IS NULL OR category=?) AND (?='' OR teacher=?) AND (?='' OR format=?)
-         AND (?='' OR instr(lower(name||' '||path),lower(?))>0) AND '''+visibility(c)
-    args=(category,category,teacher,teacher,format,format,q,q)
-    recs=rows(c.db,'SELECT * FROM kb.docs'+where+" ORDER BY updated DESC,id LIMIT ? OFFSET ?",(*args,limit,offset))
-    return dict(items=[public(c,r) for r in recs],total=scalar(c.db,'SELECT count(*) FROM kb.docs'+where,args))
-@tool("kb.read","读取知识库资料原文、页码与钉钉来源。part 为从 1 开始的段落编号，长文可按 next 续读。",loop=True)
+    # Filter by permission first. A restricted twin never adds to the visible count.
+    candidates=[]
+    if has_catalog(c.db) and collection not in ('exercises','mine'):
+        cond=""" WHERE (? IS NULL OR category=?) AND (?='' OR teacher=?) AND (?='' OR format=?)
+         AND (?='' OR instr(lower(name||' '||path),lower(?))>0) AND """+visibility(c)
+        candidates=rows(c.db,"SELECT id,sha,updated FROM kb.docs"+cond,(category,category,teacher,teacher,format,format,q,q))
+    for d in live.listing(c):
+        m=d['details']
+        if collection=='mine' and not d['owner_view']:continue
+        if collection=='exercises' and not m['exercise']:continue
+        if (category and category!=d['category']) or (teacher and d['teacher']!=teacher) or (format and d['format']!=format):continue
+        if any(value and value.lower() not in m[key].lower() for key,value in (
+            ('course',course),('audience',audience),('exercise',exercise),('material',material))):continue
+        if q.lower() not in ' '.join([d['teacher'],d['path'],d['original_name'],*m.values()]).lower():continue
+        candidates.append(d)
+    by_hash=Counter(d['sha'] for d in candidates)
+    selected=[];seen=set()
+    def normalized_date(d):
+        stamp=d['updated'] or 0
+        return stamp/1000 if stamp>100000000000 else stamp
+    for d in sorted(candidates,key=lambda x:(-normalized_date(x),x['id'])):
+        if collection=='duplicates' and by_hash[d['sha']]<2:continue
+        if (grouped or collection=='duplicates') and d['sha'] in seen:continue
+        seen.add(d['sha']);selected.append(d)
+    items=[]
+    for d in selected[offset:offset+limit]:
+        row=d if d.get('origin') else doc_info(c,d['id'])
+        item=dict(public(c,row),source_count=by_hash[d['sha']])
+        items.append(item)
+    return dict(items=items,total=len(selected),sources=sum(by_hash[v] for v in seen),grouped=grouped)
+@tool("kb.read","读取知识库资料原文、页码与资料来源。part 为从 1 开始的段落编号，长文可按 next 续读。",loop=True)
 def read_doc(c,id:Identifier,part:Annotated[int,Field(ge=1,le=500000)]=1,offset:minutes.LargeOffset=0,limit:minutes.Block=22000):
     if id.startswith("m_"):
         c.need("minutes.read")
@@ -81,7 +113,9 @@ def read_doc(c,id:Identifier,part:Annotated[int,Field(ge=1,le=500000)]=1,offset:
     row=doc_info(c,id)
     out=preview(c,row)
     parts=[];remain=limit;nxt=None
-    for p in c.db.execute('SELECT * FROM kb.passages WHERE sha=? AND part>=? ORDER BY part LIMIT 101',(row['sha'],part)):
+    if c.can("kb.list"):out['sources']=live.same_sources(c,row['sha'])
+    table,column,value=live.passage_source(row)
+    for p in c.db.execute(f'SELECT * FROM {table} WHERE {column}=? AND part>=? ORDER BY part LIMIT 101',(value,part)):
         start=offset if p['part']==part else 0
         if remain<=0 or len(parts)>=100:
             nxt={'part':p['part'],'offset':0};break
@@ -113,7 +147,7 @@ def check_source(c,id:Identifier,category:Category|None=None,min_chars:Annotated
         '正文可定位':row['sections']>0 and row['chars']>=min_chars and row['quality']!='仅元数据',
         '归档可读取':not require_original or ready,
         '文本来源符合要求':allow_ocr or row['quality'] not in ('图像说明','含识别文本'),
-        '可供团队使用':not row.get('restricted',False),
+        '可供团队使用':not row.get('restricted',False) and row.get('reusable',True),
     }
     failed=[k for k,v in checks.items() if not v]
     if strict and failed:
@@ -124,10 +158,12 @@ def check_source(c,id:Identifier,category:Category|None=None,min_chars:Annotated
 @tool("kb.download","获取归档原件的受保护下载路径与 SHA-256。在线文档默认 Markdown，也可设置 variant=docx。下载时仍需本人令牌。")
 def download(c,id:Identifier,variant:Literal["original","docx"]="original"):
     row=doc_info(c,id)
-    require(not row['restricted'] or c.admin,'受限原件仅可由管理员在网页端复核')
+    require(not row['restricted'] or c.admin or row.get('owner_view'),'受限原件仅可由管理员在网页端复核')
     if variant=="docx":return dict(id=id,**found(office_export(row),"没有可下载的 Word 导出件"))
     require(preview(c,row)['available'],'原件仍在转存或待校验',409)
-    return dict(id=id,name=filename(row),size=row['size'],sha256=row['sha'],url="https://api.team.example.test/files/kb/"+id)
+    if row.get("origin")=="contribution":
+        require(digest(file_path(row).read_bytes())==row['sha'],'资料原件校验未通过',503)
+    return dict(id=id,name=filename(row),size=row['size'],sha256=row['sha'],url="https://"+auth.HOSTS["api"]+"/files/kb/"+id)
 
 def sag(query,mode,category,n):
     limit=DEEP if mode=="deep" else MAX_SAG
@@ -178,7 +214,7 @@ def search_hit(c,item,category,q):
 @tool("kb.search","在 SAG-Wiki 中查找有页码的证据。fast 无模型，deep 使用 ECS 本机重排并扩展检索，结果附来源和片段。",loop=True)
 def search(c,q:Annotated[str,Field(min_length=1,max_length=180)],mode:Literal["fast","deep"]="fast",
            category:Category|None=None,limit:Annotated[int,Field(ge=1,le=40)]=12):
-    kb(c);start=time.monotonic()
+    attached=has_catalog(c.db);start=time.monotonic()
     if category=="听记":c.need('minutes.read');c.need("minutes.list")
     engine="SAG-Wiki / "+mode
     note=""
@@ -189,6 +225,7 @@ def search(c,q:Annotated[str,Field(min_length=1,max_length=180)],mode:Literal["f
         visible=[r for r in items if r]
         if visible:batches.append((kind,weight,visible))
     def query_sag(kind,n,weight):
+        if not attached:return False
         try:raw=sag(q,kind,category,n)
         except Problem:return False
         add(kind,weight,(search_hit(c,hit,category,q) for hit in raw))
@@ -204,6 +241,11 @@ def search(c,q:Annotated[str,Field(min_length=1,max_length=180)],mode:Literal["f
     if engine=='目录与原文':note='SAG 服务暂不可用，使用原文匹配'
     # Direct title matches should be findable even when documents contain no machine-readable text.
     if category!='听记':
+        current=live.matches(c,q,category,limit)
+        if current:
+            add('member',.51,(public(c,item)|dict(sha=item['sha']) for item in current))
+            engine+=' + 成员资料'
+    if attached and category!='听记':
         matches=rows(c.db,"SELECT * FROM kb.docs WHERE restricted=0 AND (? IS NULL OR category=?) AND instr(lower(name),lower(?))>0 ORDER BY length(name),updated DESC LIMIT ?",(category,category,q,max(16,limit)))
         add('title',.18,(public(c,r) for r in matches))
     if category in (None,'听记') and c.can('minutes.list') and c.can("minutes.read"):
@@ -217,7 +259,7 @@ def search(c,q:Annotated[str,Field(min_length=1,max_length=180)],mode:Literal["f
             text=minutes.serialize(minutes.load_minutes(m))
             if q.lower() in text.lower():matches.append(dict(minutes.summary(m,c),excerpt=highlight(text,q)))
         add('minutes',.25,matches)
-    if category!='听记' and not batches:
+    if attached and category!='听记' and not any(b[0] in ('fast','deep','title') for b in batches):
         hits=rows(c.db,"""SELECT d.id,p.part,p.content,p.label FROM kb.passages p JOIN kb.docs d ON p.sha=d.sha
             WHERE d.restricted=0 AND (? IS NULL OR d.category=?) AND instr(lower(p.content),lower(?))>0 LIMIT ?""",(category,category,q,limit*3))
         snippets=[]
@@ -231,6 +273,10 @@ def search(c,q:Annotated[str,Field(min_length=1,max_length=180)],mode:Literal["f
             if r.get('type')=='doc' and not r.get('sha'):
                 r['sha']=scalar(c.db,'SELECT sha FROM kb.docs WHERE id=?',(r['id'],))
     items=retrieval.merge(q,batches,limit)
+    if c.can('kb.list'):
+        for item in items:
+            if item.get("sha") and item.get('type')=='doc':
+                item['source_count']=len(live.same_sources(c,item['sha']))
     if not c.admin:
         for row in items:row.pop('sha',None)
     return dict(items=items,engine=engine,note=note,elapsed_ms=int((time.monotonic()-start)*1000))

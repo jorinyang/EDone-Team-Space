@@ -1,5 +1,6 @@
 from datetime import date,datetime,timedelta,timezone
 from urllib.parse import urlsplit
+from . import auth
 from .core import *
 
 Status=Literal["planned","active","review","completed","archived"]
@@ -44,10 +45,20 @@ def bundle(c,record):
     record['items']=rows(c.db,'SELECT * FROM project_items WHERE project=? ORDER BY start,updated DESC',(record['id'],))
     return record
 
-@tool("project.list","查询团队项目、进度、资源、投入与里程碑，可按状态筛选。",loop=True)
+def search_terms(q):
+    # An English initialism often has no spaces on either side in a Chinese title.
+    return re.sub(r"(?<=[\u3400-\u9fff])(?=[A-Za-z])|(?<=[A-Za-z])(?=[\u3400-\u9fff])"," ",q).split()
+
+def project_match(q,titles_only=False):
+    field="title" if titles_only else "title||' '||description||' '||owner"
+    terms=search_terms(q)
+    return " AND ".join([f"instr(lower({field}),lower(?))>0"]*len(terms)) or "1",tuple(terms)
+
+@tool("project.list","查询团队项目、进度、资源、投入与里程碑，可按状态或多个关键词筛选。",loop=True)
 def project_list(c,q:Query="",status:Status|None=None,limit:Limit=60,offset:Offset=0):
-    where=" WHERE (? IS NULL OR status=?) AND (?='' OR instr(lower(title||description||owner),lower(?))>0)"
-    a=(status,status,q,q)
+    clause,terms=project_match(q)
+    where=" WHERE (? IS NULL OR status=?) AND "+clause
+    a=(status,status,*terms)
     r=rows(c.db,"SELECT * FROM projects"+where+" ORDER BY updated DESC,id LIMIT ? OFFSET ?",(*a,limit,offset))
     return dict(items=[bundle(c,v) for v in r],total=scalar(c.db,"SELECT COUNT(*) FROM projects"+where,a))
 @tool("project.get","读取项目与每项安排的当前版本，变更前先读取。",loop=True)
@@ -102,7 +113,10 @@ def item_values(c,kind,title,person,start,end,hours,url,note,source,status):
         require(u.scheme=="https" and u.hostname and not u.username and not u.password and not re.search(r"(?i)[?&](?:token|signature|access_key|key|secret|sig|code)=",url),"请使用不含凭证的 HTTPS 链接",422)
     if source:
         c.need("kb.read")
-        require(has_catalog(c.db) and scalar(c.db,"SELECT 1 FROM kb.docs WHERE id=? AND restricted=0",(source,)),"无效的资料编号",422)
+        if source.startswith('kd_'):
+            from .contributions import lookup
+            require(lookup(c,source)['scope']=='team','请先选择团队可见资料')
+        else:require(has_catalog(c.db) and scalar(c.db,"SELECT 1 FROM kb.docs WHERE id=? AND restricted=0",(source,)),"无效的资料编号",422)
     return dict(kind=kind,title=title,person=person,start=start,end=end,hours=hours,url=url,note=note,source=source,status=status,updated=now())
 def touch(c,pid):c.db.execute("UPDATE projects SET updated=?, revision=revision+1 WHERE id=?",(now(),pid))
 
@@ -119,7 +133,13 @@ def create_item(c,project_id:Identifier,kind:Kind,title:Title,person:Label="",st
 def edit_item(c,id:Identifier,revision:Revision,kind:Kind,title:Title,person:Label,start:Date,end:Date,hours:Hours|None,
               url:Note,note:Note,source:Label,status:State):
     current=found(one(c.db,"SELECT * FROM project_items WHERE id=?",(id,)));check_version(current,revision)
-    item=item_values(c,kind,title,person,start,end,hours,url,note,source,status)
+    # Cancelling an existing event retains its provenance even if the checklist was withdrawn.
+    fields=dict(kind=kind,title=title,person=person,start=start,end=end,hours=hours,url=url,note=note,source=source)
+    if (status=="cancelled" and current["status"]=="planned" and kind in ("event","milestone")
+            and source.startswith("kd_") and all(current[k]==v for k,v in fields.items())):
+        item=dict(status=status,updated=now())
+    else:
+        item=item_values(c,**fields,status=status)
     update(c.db,"project_items",id,dict(item,revision=revision+1));touch(c,current['project'])
     after=one(c.db,'SELECT * FROM project_items WHERE id=?',(id,))
     record(c,current['project'],'edit_item',current,after)
@@ -147,11 +167,11 @@ def export_month(c,month):
     lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//EDone//Team Schedule 1.0//ZH","CALSCALE:GREGORIAN","X-WR-CALNAME:EDone团队日程 "+month]
     for i in items:
         start=i["start"];end=i["end"]
-        lines.extend(["BEGIN:VEVENT","UID:"+i["id"]+"@project.team.example.test",
+        lines.extend(["BEGIN:VEVENT","UID:"+i["id"]+"@"+auth.HOSTS["project"],
             "DTSTAMP:"+ical_stamp(datetime.fromtimestamp(i["updated"],tz=timezone.utc)),
             "SEQUENCE:"+str(i["project_revision"]),"CLASS:PRIVATE",
             "SUMMARY:"+ical_text(i["project_title"]+" · "+i["title"]),
-            "URL:https://project.team.example.test/?project="+i["project"]])
+            "URL:https://"+auth.HOSTS["project"]+"/?project="+i["project"]])
         if len(start)==10:
             lines.append("DTSTART;VALUE=DATE:"+start.replace("-",""))
             d=date.fromisoformat(end or start)

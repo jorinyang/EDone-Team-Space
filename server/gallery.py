@@ -57,7 +57,7 @@ def raw_source(c,row):
         return "minute",m
     c.need("kb.read")
     doc=knowledge.doc_info(c,row["source_id"])
-    require(not doc["restricted"] and "kb:"+doc["sha"]==row["source_tag"],"原资料版本已失效",404)
+    require(not doc["restricted"] and doc.get("reusable",True) and "kb:"+doc["sha"]==row["source_tag"],"原资料版本已失效",404)
     return "doc",doc
 
 def case_file(c,id,own=False):
@@ -168,8 +168,10 @@ def source_material(c,source_id,part):
     c.need("kb.read")
     row=knowledge.doc_info(c,source_id)
     require(not row["restricted"],"受限资料不能转为案例")
-    start=rows(c.db,"SELECT part,label,content FROM kb.passages WHERE sha=? AND part>=? ORDER BY part LIMIT 12",
-               (row["sha"],part))
+    require(row.get("reusable",True),"未获团队复用许可，暂不能转为案例")
+    table,column,value=knowledge.live.passage_source(row)
+    start=rows(c.db,f"SELECT part,label,content FROM {table} WHERE {column}=? AND part>=? ORDER BY part LIMIT 12",
+               (value,part))
     if part>1:require(start and start[0]["part"]==part,"未找到选中的原文段落",404)
     content="\n\n".join(x["content"] for x in start) or row["excerpt"]
     label=" · ".join(x for x in [row["category"],f"第 {part} 段起",start[0]["label"] if start else ""] if x)
