@@ -88,6 +88,8 @@ def manage(c,uid,data):
                  WHERE e.actor=? AND s.kind='minutes' AND e.revoked IS NULL""",(uid,)):
                 revoke(c,edge["id"],"听记读取权限已收回")
         if not data.active:
+            from .contributions import revoke_source_exhibits
+            revoke_source_exhibits(c,uid)
             c.db.execute("""UPDATE case_exhibits SET revoked=?,revoked_by=? WHERE revoked IS NULL
                           AND item IN (SELECT id FROM case_files WHERE owner=?)""",(now(),c.uid,uid))
             c.db.execute("UPDATE case_files SET team=NULL WHERE owner=?",(uid,))

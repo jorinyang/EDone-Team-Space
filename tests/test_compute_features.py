@@ -207,3 +207,19 @@ def test_all_station_features_registered_and_no_direct_provider_in_pages():
         assert "EDONE_SUB2API_CONFIG=" not in src
         if not p.name.startswith("Compute"):
             assert "/v1/chat/completions" not in src
+
+
+def test_restricted_skill_is_not_forwarded_even_for_admin(users,mock_gateway,monkeypatch):
+    admin,member,_=users
+    manager,_=provision(admin,member)
+    grant(manager,admin)
+    client=browser(admin,"ability")
+    source=dict(id="sample_skill")
+    row={"restricted":True}
+    monkeypatch.setattr(F.abilities,"skill_row",lambda c,id:row)
+    assert client.post(BASE+"skill",json=action(source=source)).status_code==403
+    assert not mock_gateway and not C.scalar(admin.db,"SELECT count(*) FROM compute_calls")
+    row["restricted"]=False
+    assert client.post(BASE+"skill",json=action(source=source)).status_code==200
+    assert len(mock_gateway)==1
+    assert source["id"] not in mock_gateway[0].content.decode()
