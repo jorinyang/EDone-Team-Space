@@ -20,7 +20,7 @@ class Task(Model):
     start:Day=""
     end:Day=""
     phase:Label=""
-    kind:Literal['event','milestone']='event'
+    kind:Literal['','event','milestone']=''
     operation:Literal['auto','cancel','add','change']='auto'
     ref:Annotated[str,Field(max_length=240)]=""
     item:Label=""
@@ -90,8 +90,8 @@ def as_task(data,position,year):
         if action not in ("","auto","planned","计划","已排期","待执行","待办","未开始"):warnings.append("请核对状态 "+action[:16])
     kind=g('kind').lower()
     if kind in ('里程碑','milestone','节点'):kind='milestone'
-    elif kind in ('','event','日程','活动','会议','任务'):kind='event'
-    else:kind='event';warnings.append("需核对任务类型")
+    elif kind in ('event','日程','活动','会议','任务'):kind='event'
+    elif kind:kind='';warnings.append("需核对任务类型")
     if len(start)>50 or len(end)>50:warnings.append("日期过长")
     return Task(title=field('title',200),person=field('person',200),phase=field("phase",100),ref=field("ref",240),
                 item=field("item",100),position=position[:100],start=start[:50],end=end[:50],kind=kind,

@@ -32,7 +32,9 @@ function Editing({value:x,set,project}:{value:Obj,set:(v:Obj)=>void,project:Obj}
   return <div className="plan-input">
     {([['title','任务',140],['phase','阶段',100],['person','负责人',100],['ref','任务标识（可选）',240],['start','开始日期或时间',16],['end','结束日期或时间',16]] as const).map(([k,label,max])=>
       <Field key={k} label={label}><input maxLength={max} placeholder={['start','end'].includes(k)?'YYYY-MM-DD 或 YYYY-MM-DDTHH:mm':''} value={x[k]||''} onChange={e=>update(k,e.target.value)}/></Field>)}
-    <Field label="类型"><select value={x.kind} onChange={e=>update('kind',e.target.value)}><option value="event">日程</option><option value="milestone">里程碑</option></select></Field>
+    <Field label="类型"><select value={x.kind||''} onChange={e=>update('kind',e.target.value)}>
+      <option value="">保留原类型，新增默认日程</option><option value="event">日程</option><option value="milestone">里程碑</option>
+    </select></Field>
     <Field label="操作"><select value={x.operation} onChange={e=>update('operation',e.target.value)}>
       <option value="auto">自动比对</option><option value="add">新增</option><option value="change">调整</option><option value="cancel">取消</option>
     </select></Field>

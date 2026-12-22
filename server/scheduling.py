@@ -69,8 +69,9 @@ def diff(c,project_id,tasks,document,source_sha):
         if t.item and reference and by_ref.get(reference,t.item)!=t.item:errors.append("任务标识与日程编号不符")
         if not found_id:
             if len(exact)==1:old=exact[0]
-            elif len(same)==1 and not (t.operation=='add' and reference):old=same[0]
-            elif len(same)>1:errors.append("多个同名日程，请选定原日程编号")
+            elif exact or not (t.operation=='add' and reference):
+                if len(same)==1:old=same[0]
+                elif len(same)>1:errors.append("多个同名日程，请选定原日程编号")
         if old and any(r["id"]!=old["id"] for r in exact):errors.append("与另一条已有日程完全相同")
         if not title or len(t.title)>140:errors.append("缺少任务或标题过长")
         if not t.person or len(t.person)>100 or t.person in ('待定','待确认','待核实','-','无','/'):errors.append("请明确负责人")
@@ -87,7 +88,8 @@ def diff(c,project_id,tasks,document,source_sha):
         if not t.phase and not phase_of(old):warnings.append("阶段未填")
         if project['status'] in ('completed','archived'):errors.append("项目已结项或归档")
         elif project['status']=='review':warnings.append("项目尚待核实")
-        proposed=dict(title=t.title,start=t.start,end=t.end,person=t.person,kind=t.kind,phase=t.phase or phase_of(old),status="planned")
+        kind=t.kind or (old["kind"] if old else "event")
+        proposed=dict(title=t.title,start=t.start,end=t.end,person=t.person,kind=kind,phase=t.phase or phase_of(old),status="planned")
         if t.operation=="cancel":
             proposed["status"]="cancelled"
             if not old:errors.append("未匹配待取消日程")
