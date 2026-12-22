@@ -19,3 +19,9 @@
 .drop-zone input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .skill-uri{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 13px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:12.5px}
 @media(max-width:650px){.ability-grid{grid-template-columns:1fr}.ability-grid .skill-card{padding:17px}.skill-card p{min-height:0}.builtin{flex-wrap:wrap}.builtin .grow{min-width:175px}.builtin .link{margin-left:auto}}
+.skill-proof{padding:18px;background:var(--soft);border-radius:12px;display:grid;gap:12px;overflow-wrap:anywhere}
+.skill-proof h3{display:flex;align-items:center;gap:6px;color:var(--blue)}
+.skill-proof p,.review-skill p{font-size:14px;color:var(--dim);white-space:pre-wrap;margin-top:4px}
+.review-filter,.review-skill{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.review-skill{border-bottom:1px solid var(--line);padding-bottom:12px;overflow-wrap:anywhere}
+@media(max-width:560px){.review-filter,.review-skill{grid-template-columns:minmax(0,1fr)}}

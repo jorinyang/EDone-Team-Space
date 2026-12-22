@@ -354,8 +354,9 @@ def finish(ident, started, state, code, usage=None):
             (now(), elapsed, state, code, inp, out, actual, int(actual is None), read, write, long_write, cost, usd, ident))
 
 
-def report(db, uid=None):
-    t = now()
+def report(db, uid=None, *, as_of=None):
+    # Use one instant for the report and the peak-rate indicator.
+    t = now() if as_of is None else as_of
     day, _, month = windows(t)
     params = {"user": uid, "since": day-6*86400, "month": month}
     condition = "uid=:user" if uid else "1"

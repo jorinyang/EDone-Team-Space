@@ -1,4 +1,10 @@
 @charset "utf-8";
+#edone-bootstrap{min-height:85vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:22px;box-sizing:border-box;text-align:center;font:15px/1.6 system-ui,sans-serif}
+#edone-bootstrap strong{font-size:23px}
+#edone-bootstrap p{margin:0}
+#edone-bootstrap p+p{font-size:14px;animation:edone-start-help 5s steps(1,end)}
+#edone-bootstrap a{color:inherit;text-underline-offset:3px;padding:10px 0}
+@keyframes edone-start-help{from{visibility:hidden}to{visibility:visible}}
 :root{
   font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif;
   --ink:#162238;--dim:#53617a;--muted:#67758c;--line:#e1e6ef;--soft:#f6f8fc;--paper:#fff;

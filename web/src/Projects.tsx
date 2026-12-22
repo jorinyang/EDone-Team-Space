@@ -6,6 +6,7 @@ import {ProjectBadge,projectStates} from "./ProjectBadge"
 import {Download,History} from "lucide-react"
 import {useLoad} from "./lib"
 import "./projects.css"
+import {ScheduleImport} from "./ScheduleImport"
 
 const kinds:Obj={event:'公共日程',milestone:'里程碑',staff:'人员投入',resource:'项目资源'}
 const icons:Obj={event:CalendarDays,milestone:ClipboardCheck,staff:UsersRound,resource:Folder}
@@ -96,6 +97,9 @@ function Detail({id,close,refresh}:{id:string,close:()=>void,refresh:()=>void}){
   const [active,G]=useState("timeline")
   const [item,I]=useState<Obj>()
   const data=useTool('project.get',{id}),p=data.data
+  const [planning,N]=useState(!!param('schedule_doc'))
+  const mayImport=['project.plan','project.get','project.calendar','project.extract'].every(n=>can(me,n))
+  function closePlan(){N(false);changeParams({schedule_doc:''})}
   function saved(){E(false);I(undefined);data.refresh();refresh();toast('项目已保存')}
   const items:Obj[]=(p?.items||[]).filter((x:Obj)=>active==='timeline'?['event','milestone'].includes(x.kind):x.kind===active)
   const count=(types:string[])=>p?.items.filter((x:Obj)=>types.includes(x.kind)).length
@@ -105,6 +109,7 @@ function Detail({id,close,refresh}:{id:string,close:()=>void,refresh:()=>void}){
       <div className="spread wrap"><div className="row"><ProjectBadge status={p.status}/>{p.progress!=null&&<strong>{p.progress}%</strong>}
         <small>记录截至 {p.as_of||textDate(p.updated)}</small></div>
       <div className="actions"><CopyBtn text={publicPath("project",{project:id})} label="复制链接"/>
+      {mayImport&&<Btn icon={CalendarPlus} onClick={()=>N(true)}>导入执行清单</Btn>}
       {!data.loading&&<ComputeAssist feature="project" label="分析进度" source={{id,version:p.revision}}
         text={()=>[p.title,p.description,'进度 '+(p.progress??'未记录')+' · '+p.status,projectDate(p),
           ...p.items.map((i:Obj)=>[i.kind,i.title,i.start,i.end,i.status].filter(Boolean).join(' · '))].join('\n')}/>}
@@ -131,6 +136,7 @@ function Detail({id,close,refresh}:{id:string,close:()=>void,refresh:()=>void}){
         </div>
       </section>})}
       {edit&&<ProjectEditor project={p} close={()=>E(false)} saved={saved}/>}
+      {planning&&mayImport&&<ScheduleImport project={p} source={param('schedule_doc')} close={closePlan} saved={()=>{closePlan();saved()}}/>}
       {item&&<ItemEditor project={p} item={item} close={()=>I(undefined)} saved={saved}/>}
     </div>}
   </Sheet>
@@ -204,6 +210,7 @@ export default function Projects(){
     <div className="heading"><div><h1>项目与日程</h1><p>按最新记录查看团队投入、项目资料与公共安排。</p></div>
       <div className="actions">{can(me,"project.create")&&<Btn tone="primary" icon={Plus} onClick={()=>E(true)}>登记项目</Btn>}</div>
     </div>
+    {param('schedule_doc')&&!current&&<div className="note spread wrap">请选择要核对排期的项目。当前资料不会直接写入日程。<Btn onClick={()=>location.assign('./')}>取消导入</Btn></div>}
     <div className="spread wrap project-toolbar">
       <Tabs compact active={tab} items={[["board","项目看板"],["calendar","公共日历"],["staff","人员投入"]]} choose={x=>{T(x);changeParams({tab:x})}}/>
       {tab!=="calendar"&&<div className="filters row"><SearchBox value={query} onChange={v=>{Q(v);O(0)}} placeholder="查找项目或负责人"/><select value={filter} aria-label="项目状态" onChange={e=>{F(e.target.value);O(0)}}><option value="">全部状态</option>{Object.entries(projectStates).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>}

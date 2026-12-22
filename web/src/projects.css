@@ -40,3 +40,14 @@
 
 
 .calendar-export{margin:14px 18px 16px;gap:8px}
+
+.plan-option,.preview-task{border:1px solid var(--line);border-radius:10px;text-align:left;padding:12px 16px;overflow-wrap:anywhere;background:var(--paper)}
+.plan-option[aria-pressed=true],.plan-option:hover{color:var(--blue);background:var(--tint)}
+.preview-task:has(input:checked){border-color:var(--blue)}
+.plan-check,.plan-footer{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.plan-check input{flex:none;width:18px;height:18px;accent-color:var(--blue)}
+.plan-input{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.plan-input select,.plan-input input{min-width:0}
+.plan-blocked{color:var(--red)}
+.plan-warning{color:var(--warn)}
+@media(max-width:640px){.plan-input{grid-template-columns:minmax(0,1fr)}.plan-footer{gap:6px}.plan-footer .btn{padding:7px 9px;font-size:13px}}

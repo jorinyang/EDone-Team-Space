@@ -246,3 +246,43 @@ CREATE INDEX IF NOT EXISTS compute_call_time ON compute_calls(started DESC);
 CREATE INDEX IF NOT EXISTS compute_call_user ON compute_calls(uid,started DESC);
 CREATE INDEX IF NOT EXISTS compute_call_app ON compute_calls(app,started DESC);
 CREATE INDEX IF NOT EXISTS compute_call_pending ON compute_calls(started) WHERE finished IS NULL;
+
+-- A skill version may originate in either the uploaded or the imported catalog.
+CREATE TABLE IF NOT EXISTS skill_reviews (
+    id TEXT PRIMARY KEY,
+    digest TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK (decision IN ('pending','verified','demo')),
+    evidence TEXT NOT NULL,
+    reviewer TEXT NOT NULL REFERENCES users(id),
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    updated INTEGER NOT NULL
+);
+
+-- Confirmed contributions are separate from the immutable DingTalk snapshot.
+CREATE TABLE IF NOT EXISTS kb_contributions (
+    id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES users(id),sha TEXT NOT NULL,
+    filename TEXT NOT NULL,size INTEGER NOT NULL,agent TEXT NOT NULL,device TEXT NOT NULL,
+    created INTEGER NOT NULL,updated INTEGER NOT NULL,stage TEXT NOT NULL CHECK(stage IN ('pending','team','private','withdrawn')),
+    meta TEXT NOT NULL,chars INTEGER NOT NULL,sections INTEGER NOT NULL,excerpt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS contributions_owner ON kb_contributions(owner,stage,updated);
+CREATE INDEX IF NOT EXISTS contributions_hash ON kb_contributions(sha,stage);
+CREATE TABLE IF NOT EXISTS kb_sections(
+    doc TEXT NOT NULL REFERENCES kb_contributions(id) ON DELETE CASCADE,part INTEGER NOT NULL,
+    label TEXT NOT NULL,content TEXT NOT NULL,first_line INTEGER NOT NULL,last_line INTEGER NOT NULL,
+    PRIMARY KEY (doc,part)
+);
+CREATE TABLE IF NOT EXISTS kb_terms(
+    term TEXT NOT NULL,doc TEXT NOT NULL REFERENCES kb_contributions(id) ON DELETE CASCADE,
+    PRIMARY KEY(term,doc)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS kb_terms_doc ON kb_terms(doc);
+
+-- Imported task references are stable only within one project. Store their hashes.
+CREATE TABLE IF NOT EXISTS project_task_keys (
+  project TEXT NOT NULL REFERENCES projects(id),
+  task_key TEXT NOT NULL,
+  item TEXT NOT NULL REFERENCES project_items(id),
+  PRIMARY KEY (project, task_key)
+);
+CREATE INDEX IF NOT EXISTS project_key_item ON project_task_keys(item);

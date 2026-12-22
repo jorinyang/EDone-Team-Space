@@ -33,7 +33,7 @@ GROUPS={
     "workflow":("工作流","流程 循环 审批 定时 触发 执行 loop"),
 }
 NEEDS={
-    "kb.check":("kb.read",),
+    "kb.check":("kb.read",),"kb.prepare":("kb.read",),"kb.submit":("kb.prepare","kb.read"),
     "topic.list":("session.list",),"topic.get":("topic.list","session.list"),
     "topic.update":("topic.list","session.list"),"topic.create":("topic.get","topic.list","session.list"),
     "topic.place":("topic.get","topic.list","session.list"),"topic.relate":("topic.get","topic.list","session.list"),
@@ -43,10 +43,16 @@ NEEDS={
     "session.versions":("session.get",), "canvas.graph":("session.list",),
     "context.attach":("session.get",), "context.inbox":("session.get",),
     "context.pull":("session.get",), "context.ack":("context.pull","session.get"),
-    "project.history":("project.get",),
+    "project.plan":("project.get","project.calendar"),"project.apply":("project.get","project.calendar","project.plan"),
+    "project.history":("project.get",),"project.extract":("project.get",),
     "case.convert":("case.read",),"case.update":("case.read",),"case.publish":("case.read",)
 }
 NOTES={
+    "project.apply":"只用最后一次预演的 tasks、revision、fingerprint 和用户确认的行号。新增需 project.item.add，改期和取消需 project.item.update，有提示须明确复核。",
+    "project.plan":"预演后给人核对每一项，保留原任务，严禁自动取消未出现的日程。若核对人、日期、冲突有变化必须重做预演。",
+    "project.extract":"按人工所选单份清单提取，读取知识库 XLSX 须有 kb.read、kb.download。年不清楚先问，ICS 仅单次导入，不订阅。",
+    "kb.submit":"先用 kb.prepare 获取建议，按用户确认的元数据提交。仅团队授权才选 team。案例和排期另行核对才能发布。",
+    "kb.prepare":"用户选定单份文件，上传文件名和 Base64。核对建议字段、来源、许可和同内容文件。未确认不会出现在知识库。",
     "case.convert":"只创建本人草稿。资料另需 kb.read，听记另需 minutes.read 权限。请逐项检查摘录和限制。",
     "case.read":"转换案例需要原文权限。回看旧稿须为作者，需恢复时将该版内容提交给 case.update。",
     "case.publish":"请先让用户核查所选版本和团队可见范围。只能在团队内发布，替换版本将撤回先前的对外链接。",
@@ -205,6 +211,12 @@ def example(t):
     prompts=["讲解","演练"]
     poll=dict(question="先讲解还是先演练？",options=prompts)
     examples={
+        "project.apply":dict(project_id="PROJECT_ID",tasks=[dict(title="核对物料",phase="筹备",person="顾问甲",start="2027-03-01")],revision=1,fingerprint="a"*64,selected=[1],confirm=False),
+        "project.plan":dict(project_id="PROJECT_ID",tasks=[dict(title="核对物料",phase="筹备",person="顾问甲",start="2027-03-01")]),
+        "project.extract":dict(project_id="PROJECT_ID",text="阶段,日期,任务,负责人\n筹备,2027-03-01,核对物料,顾问甲"),
+        "kb.withdraw":dict(id="DOCUMENT_ID",confirm=False),
+        "kb.submit":dict(upload_id="UPLOAD_ID",details=dict(title="交付说明",source="项目组",category="方法论",version="初版"),scope="private",confirm=False),
+        "kb.prepare":dict(filename="交付说明.md",data_base64="RURvbmU=",agent="Codex",device="办公笔记本"),
         "kb.search":dict(q="课程设计",mode="fast",limit=5),
         "kb.list":dict(category="课程",limit=10), "kb.read":dict(id="DOCUMENT_ID",limit=4000),
         "kb.check":dict(id="DOCUMENT_ID",min_chars=100,strict=True),

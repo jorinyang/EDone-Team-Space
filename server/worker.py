@@ -53,6 +53,7 @@ def main():
                     index_thread.start()
                 if count%120==0:
                     auth.clear_expired(db)
+                    knowledge.live.expire_pending(db)
                     for user in rows(db,"""SELECT * FROM users WHERE verified<? AND active=1 AND id IN
                             (SELECT owner FROM workflows WHERE enabled=1 OR id IN (SELECT workflow FROM runs WHERE status='queued'))""",
                             (now()-auth.MEMBERSHIP_TTL,)):

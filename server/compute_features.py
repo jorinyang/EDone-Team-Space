@@ -99,6 +99,7 @@ def check_source(c, item, ref):
     if kind == "doc":
         doc = knowledge.doc_info(c, ref.id)
         require(not doc["restricted"], "受限资料不允许发送给模型")
+        require(doc.get("reusable", True), "这份资料未获复用许可，不允许发送给模型")
     elif kind == "minutes":
         version = minutes.visible(c, ref.id)["version"]
     elif kind == "session":
@@ -116,7 +117,7 @@ def check_source(c, item, ref):
     elif kind == "case":
         version = gallery.read(c, ref.id, draft=ref.scope == "auto" and ref.id.startswith("cs_")).get("version")
     elif kind == "skill":
-        abilities.skill_row(c, ref.id)
+        require(not abilities.skill_row(c, ref.id).get("restricted"), "受限资料不允许发送给模型")
     elif kind == "workflow":
         version = loops.flow(c, ref.id)["revision"]
     else:
