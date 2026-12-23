@@ -361,11 +361,14 @@ def site(request:Request,path:str):
     if path.startswith(("assets/","brand/","favicon")):
         file=(FRONTEND/path).resolve()
         require(file.is_relative_to(FRONTEND.resolve()) and file.suffix.lower() in PUBLIC_ASSET and file.is_file(),"资源不存在",404)
-        return FileResponse(file,headers={'Cache-Control':'public, max-age=86400' if path.startswith('assets/') else 'public, max-age=300'})
+        from . import web_assets
+        return web_assets.serve(file,request,path)
     require(auth.host(request) in auth.WEB_HOSTS and not path.startswith(("api/","sso/","files/","__",".")),"没有这个页面",404)
     page=FRONTEND/"index.html"
     require(page.is_file(),"部署中，请稍后访问",503)
     text=page.read_text(encoding='utf8').replace('<title>EDone Team Space</title>','<title>'+TITLE[name]+' · EDone Team Space</title>')
     if name=='work' and path.rstrip('/')=='compute':
         text=text.replace('<title>'+TITLE[name]+' · EDone Team Space</title>','<title>算力中心 · EDone Team Space</title>')
+    from . import web_assets
+    text=text.replace('</head>',web_assets.hints(FRONTEND,name,path,request.query_params)+'</head>')
     return HTMLResponse(text)
