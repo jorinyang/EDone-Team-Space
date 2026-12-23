@@ -45,7 +45,9 @@ function QuickSearch({initial,close}:{initial:string,close:()=>void}){
     ['session.list','context','会话','session',{limit:4}],
     ['case.list','case','案例','case',{limit:4}],
     ['project.list','project','项目','project',{limit:4}],
-    ['skill.list','ability','Skill','skill',{limit:4}]
+    ['skill.list','ability','Skill','skill',{limit:4}],
+    ['connector.list','ability','MCP 服务','connector',{limit:4}],
+    ['oss.list','ability','开源项目','oss',{limit:4}]
   ]
   const results=useLoad(async()=>{
     const ok:Obj[]=[];const fail:string[]=[]
@@ -70,16 +72,16 @@ function QuickSearch({initial,close}:{initial:string,close:()=>void}){
   }
   return <Sheet title="搜索与跳转" onClose={close} wide modal>
     <div className="command" ref={box} onKeyDown={keydown}>
-      <div className="searchbox"><Search size={19}/><input autoFocus type="search" maxLength={180} placeholder="搜索知识、案例、会话、项目或 Skill" value={q} onChange={e=>set(e.target.value)}/>{results.loading&&<LoaderCircle size={16} className="spin"/>}</div>
+      <div className="searchbox"><Search size={19}/><input autoFocus type="search" maxLength={180} placeholder="搜索知识、案例、会话、项目或能力" value={q} onChange={e=>set(e.target.value)}/>{results.loading&&<LoaderCircle size={16} className="spin"/>}</div>
       {!key?<><h4>快速前往</h4>{all.map(name=>{const I=domains[name].icon;return <a className="cmditem" key={name} href={linkTo(name)}><I size={18}/>{domains[name].name}<ChevronRight size={15}/></a>})}</>:
       <>
         {!!results.data?.fail.length&&<p className="warn">部分范围暂不可用 · {results.data?.fail.join('、')}</p>}
         {!results.loading&&!results.data?.ok.length&&<Empty icon={Search} title="没找到相关结果" hint="换一个项目名、关键词或人名试试。"/>}
         {results.data?.ok.map((group:Obj)=>{
           const to=group.to as Site,I=domains[to].icon
-          return <div key={to}><h4>{group.label}</h4>{group.items.map((r:Obj)=>{
+          return <div key={group.field}><h4>{group.label}</h4>{group.items.map((r:Obj)=>{
             const field=to==='kb'&&r.category==='听记'?'minute':group.field
-            return <a className="cmditem" key={r.id} href={linkTo(to,{[field]:r.id,...(field==="doc"&&r.part?{part:r.part,offset:r.offset}: {})})}>
+            return <a className="cmditem" key={r.id} href={linkTo(to,{[field]:r.id,...(field==="connector"?{tab:"mcp"}:field==="oss"?{tab:"oss"}:{}),...(field==="doc"&&r.part?{part:r.part,offset:r.offset}: {})})}>
               <I size={17}/><span className="grow truncate">{r.company?r.company+' · ':''}{r.title||r.name}</span><small className="desktop">{r.category||r.author||''}</small><ArrowUpRight size={15}/></a>
           })}</div>
         })}

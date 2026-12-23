@@ -14,6 +14,16 @@ function reset(){
  clearInterval(timer);timer=0
 }
 function chapter(s){
+ if(s.dest){
+  const label={skills:'Skill 库',services:'MCP 服务',oss:'开源项目',contest:'标准 AI 大赛运营套件',catering:'标准餐饮行业技能包',tokens:'管理个人令牌'}[s.dest]
+  const path={skills:'?tab=skill',services:'?tab=mcp',oss:'?tab=oss',contest:'?tab=mcp&connector=edone-contest',catering:'?tab=mcp&connector=edone-catering',tokens:'?tab=tokens'}[s.dest]
+  const site=s.dest==='tokens'?'mcp':'ability'
+  if(!location.hostname.startsWith('work.')||location.protocol!=='https:')return '<span>'+(site==='mcp'?'MCP 管理后台':'能力共享中心')+' → '+label+'</span>'
+  const url=new URL('/sso/login',location.origin)
+  url.hostname=site+location.hostname.slice(4)
+  url.searchParams.set('next','/'+path)
+  return '<a class="goto" target="_top" href="'+safe(url.href)+'">'+label+' '+icon('more',14)+'</a>'
+ }
  if(s.entry){
   const label={mine:'打开我的算力',keys:'管理个人密钥',team:'团队管理（管理员）',models:'模型与通道（管理员）'}[s.entry]
   if(location.pathname!=='/compute/flows'||location.protocol==='file:')return `<span>工作台 → 算力中心 → ${label}</span>`

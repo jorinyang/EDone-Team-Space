@@ -13,7 +13,9 @@ def build(manual=False):
         assert len(row["steps"])>1 and row["shape"]
         for step in row['steps']:
             assert step['act'] and step['op']
-            if 'entry' in step:
+            if 'dest' in step:
+                assert step['dest'] in {'skills','services','oss','contest','catering','tokens'} and 'ref' not in step
+            elif 'entry' in step:
                 assert step['entry'] in {'mine','keys','team','models'} and 'ref' not in step
             else:
                 assert re.fullmatch(r'\d\d\.\d+',step['ref'])

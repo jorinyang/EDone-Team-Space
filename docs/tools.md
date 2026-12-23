@@ -1,6 +1,8 @@
 # 工具与权限目录
 
-共 103 项业务操作。96 项可以通过 MCP 授权，7 项仅能在网页登录后执行。管理员单独授权或禁用的设置优先于默认角色。还需满足所有权、数据可见性与当前令牌范围。
+独立服务 `/mcp/contest` 和 `/mcp/catering` 仅提供对应的业务工具。使用各自的 OAuth 授权或按套件选取令牌权限，不会自动扩大原有授权。
+
+共 119 项业务操作。112 项可以通过 MCP 授权，7 项仅能在网页登录后执行。管理员单独授权或禁用的设置优先于默认角色。还需满足所有权、数据可见性与当前令牌范围。
 
 默认地址 `/mcp` 通过 `edone.catalog` 查看授权目录，按 `next` 翻页。选择一个工具后调用 `edone.describe`，按返回的 `invoke` 与 `schema_id` 使用 `edone.read` 或 `edone.write`。这四项只负责发现与调用，不额外授予业务权限。兼容地址 `/mcp/full` 用 `tools/list` 直接列出具名工具与完整参数。
 
@@ -80,7 +82,7 @@
 | `topic.relate` | 在同一主题的两张卡片间标注有方向的素材关系。remove 可撤销该关系。仅作团队说明，不会创建个人上下文引用。 | `id`、`revision`、`source`、`target` | 全部 | 写入 | — |
 | `topic.update` | 发起人修改主题与目标，或归档、恢复主题。不会改动来源、个人画布或已核准的引用。 | `id`、`revision`、`name`、`purpose`、`archived` | 全部 | 写入 | — |
 
-## 能力共享（12）
+## 能力共享（14）
 
 | 操作 | 用途 | 必填参数 | 默认角色 | 类型 | 编排 |
 | --- | --- | --- | --- | --- | --- |
@@ -88,6 +90,8 @@
 | `connector.list` | 发现团队登记的 MCP 入口，使用前请核实来源与授权范围。 | 无 | 全部 | 读取 | 可用 |
 | `connector.publish` | 向团队发布一个 HTTPS MCP 入口及使用说明，仅登记服务，不转发令牌、不连接未审核的工具。MCP 需 agent 和 device。 | `title`、`endpoint`、`description`、`instructions`、`confirm_team`、`agent`、`device` | 全部 | 写入 | — |
 | `connector.withdraw` | 撤下自己发布的 MCP 服务条目。 | `id` | 全部 | 写入 | — |
+| `oss.get` | 读取开源项目的中文功能说明、试用场景、使用边界和对应版本 README 链接。 | `id` | 全部 | 读取 | 可用 |
+| `oss.list` | 按名称、用途、仓库或分类搜索开源项目的中文版功能说明。仅提供资料，不安装。 | 无 | 全部 | 读取 | 可用 |
 | `skill.download` | 下载经过逐文件校验的 Skill 压缩包。可使用带令牌的 URL 或要求内联 Base64。 | `id` | 全部 | 读取 | — |
 | `skill.list` | 查看已发布的 Skill，按来源、团队精品或待核实筛选。不会运行包内脚本。 | 无 | 全部 | 读取 | 可用 |
 | `skill.manifest` | 获取 Skill 的原始 frontmatter、文件资源 URI、字节数与 SHA-256。 | `id` | 全部 | 读取 | — |
@@ -96,6 +100,30 @@
 | `skill.review_list` | 管理员按版本核对 Skill 的用途、来源和审核依据。 | 无 | 管理员 | 仅网页读取 | — |
 | `skill.upload` | 提交单个 SKILL.md 或 ZIP/Skill 包。content 是 Markdown 原文或 Base64 包。需确认团队可见；禁止上传凭证，包内脚本不会自动执行。MCP 需 agent 和 device。 | `filename`、`content`、`confirm_team`、`agent`、`device` | 全部 | 写入 | — |
 | `skill.withdraw` | 从共享中心撤下本人发布的能力包。管理员可在网页端下架导入项。 | `id` | 全部 | 写入 | — |
+
+## 标准 AI 大赛运营套件（6）
+
+| 操作 | 用途 | 必填参数 | 默认角色 | 类型 | 编排 |
+| --- | --- | --- | --- | --- | --- |
+| `contest.board` | 按选手、场景、修订号整理陪跑台账。as_of 和 due 用 YYYY-MM-DD，识别重复、阻塞、逾期、缺少证据的完成项。 | `as_of`、`entries` | 全部 | 读取 | 可用 |
+| `contest.catalog` | 搜索 AI 大赛筹备、作品、路演、宣传、赛事、复盘任务，返回可交给 contest.guide 的编号。 | 无 | 全部 | 读取 | 可用 |
+| `contest.guide` | 按任务编号取得大赛任务工作单。可先只传 task，再按返回的 inputs 填写 facts，核对缺件和交付条件。 | `task` | 全部 | 读取 | 可用 |
+| `contest.handoff` | 核对阶段交接。stage 可选 launch 启动、work 作品、roadshow 路演、publicity 宣传、event 赛事、followup 复盘。先空查必需项，再传版本与上游依据。 | `stage` | 全部 | 读取 | 可用 |
+| `contest.runsheet` | 按出场编号和开始时刻排决赛流程，分别列出讲解、演示、答辩、计分和换场的起止时刻。单位为分钟。 | `start`、`works`、`talk`、`demo`、`questions`、`scoring`、`transition` | 全部 | 读取 | 可用 |
+| `contest.score` | 按指定规则版本和百分比权重试算评分。逐票核对维度与量程，剔除回避票，有效票不足暂停排名，同分并列供复核。 | `rule_version`、`weights`、`maximum`、`quorum`、`entries` | 全部 | 读取 | 可用 |
+
+## 标准餐饮行业技能包（8）
+
+| 操作 | 用途 | 必填参数 | 默认角色 | 类型 | 编排 |
+| --- | --- | --- | --- | --- | --- |
+| `catering.campaign` | 按同一批次的团购订单、退款单、核销单、单笔实收与变动成本、推广费用，核对品牌活动核销率与实际贡献。 | `channel`、`orders`、`refunded`、`redeemed`、`net_received`、`unit_cost`、`promotion` | 全部 | 读取 | 可用 |
+| `catering.catalog` | 搜索餐饮门店、店长、菜单、品牌与供应链任务，返回可交给 catering.guide 的编号。 | 无 | 全部 | 读取 | 可用 |
+| `catering.cost` | 核对报价行总额与成本。quantity、price 为数量和单价，其余金额均为整行金额。差异超过 0.5% 提醒复核。 | `sku`、`quantity`、`price`、`total`、`material`、`processing`、`freight`、`taxes_other` | 全部 | 读取 | 可用 |
+| `catering.guide` | 按任务编号取得餐饮经营工作单。可先只传 task，再用 inputs 中的中文字段填写 facts，核对缺项和执行条件。 | `task` | 全部 | 读取 | 可用 |
+| `catering.menu` | 核算堂食、外卖或套餐贡献。各项使用单份实收、食材、包装、尚未扣除的其他变动成本与实际销量，不能重复扣费。 | `dishes` | 全部 | 读取 | 可用 |
+| `catering.order` | 按同一周期、同一单位的可用库存、有效在途、安全库存、预测消耗、每件规格计算建议订货件数。先确认库存，再确认预测，最后人工确认件数。 | `items` | 全部 | 读取 | 可用 |
+| `catering.quote` | 同款同规格同税费口径的报价比较。history 传最近三次成交单价，单位与新报价一致。返回中位数、差异率和复核建议。 | `sku`、`unit`、`price`、`history` | 全部 | 读取 | 可用 |
+| `catering.roster` | 检查同一班次的岗位缺口与重复占用。assigned 填已核验技能与可用时间的员工代号，同一人不能重复计入。 | `shift`、`posts` | 全部 | 读取 | 可用 |
 
 ## 项目与日程（12）
 

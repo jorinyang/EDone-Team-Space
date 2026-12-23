@@ -1,0 +1,249 @@
+[
+  {
+    "id": "rea",
+    "name": "REA",
+    "category": "工程开发",
+    "topic": "软件理解",
+    "summary": "把自己软件的交互录屏或构建产物交给编程助手，梳理某项功能如何运作。",
+    "audience": "适合维护已有系统、需要还原交互规则的开发人员。",
+    "features": [
+      "围绕一个具体功能提问，限定可分析的本地资料。",
+      "把界面上的操作、状态变化和可核对的证据放在一起，区分观察结果与推断。",
+      "从解释中提取可独立实现的需求和验证用例。"
+    ],
+    "example": "用内部演示版的录屏解释拖动画布时的吸附效果，整理开始、松手和撤销三种状态供前端复核。",
+    "note": "只处理自己拥有或明确获准分析的资料，先去除录屏中的真实账号和客户内容。",
+    "repo": "morluto/rea",
+    "url": "https://github.com/morluto/rea",
+    "readme": "https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/README.md",
+    "commit": "77dec7aae9007a5ba5b2d9c946a24c40ba80529f"
+  },
+  {
+    "id": "freefall",
+    "name": "Freefall",
+    "category": "智能体工具",
+    "topic": "语音操控",
+    "summary": "通过说话和屏幕画面指挥桌面助手，让它在当前窗口中执行任务。",
+    "audience": "适合边演示边讲解的培训师，以及需要用语音操作界面的人员。",
+    "features": [
+      "在选定的桌面工作区描述想做的事，结合可见画面补充目标位置。",
+      "把任务规划与快速的界面判断分开，支持选择云端模型或本机模型。",
+      "可通过 MCP 配合其他智能体使用，结果仍需回到实际窗口核对。"
+    ],
+    "example": "打开一份样例周报，口述筛选条件，让助手切换到对应图表，核对过滤项后再做演示。",
+    "note": "README 将 Windows 和 Linux 标为预览。试用前先确认屏幕与麦克风权限、模型接收范围及费用。",
+    "repo": "walidboulanouar/freefall",
+    "url": "https://github.com/walidboulanouar/freefall",
+    "readme": "https://github.com/walidboulanouar/freefall/blob/296e5fd65050366608cd101fd8dc8e2739c09315/README.md",
+    "commit": "296e5fd65050366608cd101fd8dc8e2739c09315"
+  },
+  {
+    "id": "ui-ux-pro-max-skill",
+    "name": "UI UX Pro Max",
+    "category": "设计与可视化",
+    "topic": "设计系统",
+    "summary": "根据产品类型、用户和页面目标，组合布局、色彩、字体与交互建议。",
+    "audience": "适合产品经理、设计师与需要统一多页样式的前端团队。",
+    "features": [
+      "以业务需求为入口，对照风格、色板、排版、图表和体验规则。",
+      "生成一套可审阅的设计系统，说明页面结构、视觉重点和应避免的做法。",
+      "把共用规范与具体页面的例外分开，结合技术栈检查实现细节。"
+    ],
+    "example": "为门店经营看板制定共用色板与趋势图规则，再单独检查暗色模式下异常指标是否易读。",
+    "note": "此处提供项目说明。上游区分基础版与付费能力，具体可用范围以所选版本为准。",
+    "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+    "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+    "readme": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/README.zh-Hant.md",
+    "commit": "dfb47a4fd6861a50da10e1591ea78d74fe583e1b"
+  },
+  {
+    "id": "three-js",
+    "name": "Three.js",
+    "category": "设计与可视化",
+    "topic": "网页 3D",
+    "summary": "用 JavaScript 在浏览器里构建可交互的三维场景。",
+    "audience": "适合制作空间导览、产品演示和设备布局的前端开发者。",
+    "features": [
+      "用场景组织模型、材质、灯光和相机，控制观察角度。",
+      "通过 WebGL 或 WebGPU 渲染画面，在动画循环中更新物体与视角。",
+      "按需要选用扩展渲染器，结合上游示例和手册验证效果。"
+    ],
+    "example": "先用简化几何体搭一个门店动线模型，允许旋转查看，点击取餐区时显示对应说明。",
+    "note": "建议在目标手机上先测图形支持、首屏资源量与交互帧率，并为低性能设备准备平面示意。",
+    "repo": "mrdoob/three.js",
+    "url": "https://github.com/mrdoob/three.js",
+    "readme": "https://github.com/mrdoob/three.js/blob/21a2e131ee587adabae92578eedb819ff181b151/README.md",
+    "commit": "21a2e131ee587adabae92578eedb819ff181b151"
+  },
+  {
+    "id": "archify",
+    "name": "Archify",
+    "category": "工程开发",
+    "topic": "架构图解",
+    "summary": "把代码依赖、变更和技术问题整理成交互式图解，读者可沿节点追溯依据。",
+    "audience": "适合做代码交接、架构评审或向业务人员说明复杂系统的团队。",
+    "features": [
+      "从一个问题、代码仓库或一次变更出发，组织模块关系和讲解顺序。",
+      "将说明与图中的节点联动，按引用回看具体提交中的源文件。",
+      "以 HTML 分享交互页面，也可导出图片或打印为 PDF。"
+    ],
+    "example": "围绕一次登录改动，展示浏览器、授权回调和会话状态的关系，点击节点核对相应代码。",
+    "note": "分享前先检查图解里的源代码片段、路径和内部链接。导出文件可能包含仓库细节。",
+    "repo": "tt-a1i/archify",
+    "url": "https://github.com/tt-a1i/archify",
+    "readme": "https://github.com/tt-a1i/archify/blob/bca5338f3ebe355b2c99fa9d6012dd661fe83450/README_ZH.md",
+    "commit": "bca5338f3ebe355b2c99fa9d6012dd661fe83450"
+  },
+  {
+    "id": "agent-autoloop",
+    "name": "Agent Autoloop",
+    "category": "智能体工具",
+    "topic": "任务循环",
+    "summary": "用规则把事件、命令行智能体、通知和交付步骤连起来，让任务持续跟进。",
+    "audience": "适合维护重复检查、定期复盘、异常跟进任务的运营与工程同事。",
+    "features": [
+      "定义事件和执行条件，指定接收任务的命令行智能体。",
+      "通过插件选择通知渠道和后续流程，遇到需要判断的事项时交给负责人。",
+      "根据执行反馈继续下一轮或停止，保留任务结果供复查。"
+    ],
+    "example": "每次更新比赛排期后核对缺失的评审安排，只汇总差异交给负责人，明确确认后才更新正式日程。",
+    "note": "先用只读任务验证停止条件、重试上限和模型预算，对外发送与生产变更保留人工控制。",
+    "repo": "KKKKhazix/agent-autoloop",
+    "url": "https://github.com/KKKKhazix/agent-autoloop",
+    "readme": "https://github.com/KKKKhazix/agent-autoloop/blob/750526abf22c0b457c0aad20ea3c7fb1e65653ed/README.md",
+    "commit": "750526abf22c0b457c0aad20ea3c7fb1e65653ed"
+  },
+  {
+    "id": "ego-lite",
+    "name": "ego-lite",
+    "category": "智能体工具",
+    "topic": "浏览器协作",
+    "summary": "让人和智能体在各自的浏览空间里操作网页，减少窗口与焦点争用。",
+    "audience": "适合日常使用浏览器的同时还要做资料核对、表单验收的人。",
+    "features": [
+      "把指定的网页任务放进独立空间，保留当前个人浏览窗口。",
+      "通过 ego-browser 让智能体读取页面、输入和核对结果，按需交还给人。",
+      "复用获准的登录状态完成连续操作，结束时保留需要复查的标签。"
+    ],
+    "example": "让智能体分别检查桌面和移动宽度的能力中心，自己继续浏览其他页面，最后核对两种截图。",
+    "note": "空间分开不等于账号权限隔离。登录验证由本人完成，操作涉及真实数据时先限定目标站点和动作。",
+    "repo": "citrolabs/ego-lite",
+    "url": "https://github.com/citrolabs/ego-lite",
+    "readme": "https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/README.zh-CN.md",
+    "commit": "2240a0a7920fd185bbd79394d5c7a804c9892349"
+  },
+  {
+    "id": "project-graph",
+    "name": "Project Graph",
+    "category": "设计与可视化",
+    "topic": "节点画布",
+    "summary": "在无限画布上放置和连接想法，用自由布局呈现网络、流程与依赖。",
+    "audience": "适合做知识整理、项目排期讨论和多人工作坊的主持人。",
+    "features": [
+      "把文字、图片、引用或公式做成节点，先记录零散信息。",
+      "通过分组和多种连线表达归属、依赖及并行路径。",
+      "用自动布局整理密集关系，再切回局部调整细节。"
+    ],
+    "example": "为一场 AI 大赛画出规则、作品、路演和宣传的依赖关系，标出规则调整后需要回看的环节。",
+    "note": "这是独立桌面工具。共享前检查节点中的附件和引用，项目许可范围请查看仓库原文。",
+    "repo": "graphif/project-graph",
+    "url": "https://github.com/graphif/project-graph",
+    "readme": "https://github.com/graphif/project-graph/blob/f42560719c192e3aad6a50033da7743826350e62/README.md",
+    "commit": "f42560719c192e3aad6a50033da7743826350e62"
+  },
+  {
+    "id": "workbuddyguide",
+    "name": "WorkBuddy Guide",
+    "category": "知识与协作",
+    "topic": "实战手册",
+    "summary": "通过真实任务学习 WorkBuddy，从完成第一件工作到组织可复用的协作流程。",
+    "audience": "适合新手自学、内部带教和整理团队操作手册的同事。",
+    "features": [
+      "从安装、界面和首个任务入门，理解技能、连接器与自动化各自的作用。",
+      "按办公、会议、知识管理和内容制作等场景查找可对照的案例。",
+      "继续阅读多智能体分工与团队复用章节，沉淀适合自己的模板。"
+    ],
+    "example": "选一段脱敏纪要作为练习，让新人提取结论、责任人与截止日期，再对照手册补足操作步骤。",
+    "note": "这是社区编写的实战读本，界面和权限会随版本变化。目录收录不会安装 WorkBuddy。",
+    "repo": "AlephAITech/WorkBuddyGuide",
+    "url": "https://github.com/AlephAITech/WorkBuddyGuide",
+    "readme": "https://github.com/AlephAITech/WorkBuddyGuide/blob/b55ef40a1587e148161fcaa2c51afe09594cf2c7/README.md",
+    "commit": "b55ef40a1587e148161fcaa2c51afe09594cf2c7"
+  },
+  {
+    "id": "blurt",
+    "name": "Blurt",
+    "category": "智能体工具",
+    "topic": "多模态输入",
+    "summary": "把口述、截图和录屏组合成可交给现有智能体处理的反馈。",
+    "audience": "适合需要精确描述界面问题、演示路径或设计反馈的人员。",
+    "features": [
+      "用语音听写捕捉想法，可按平台与配置选择本地转写。",
+      "框选屏幕并口述问题，把标注的画面和说明一起交给聊天工具。",
+      "录下操作过程，配合智能体提取复现步骤和关键截图。"
+    ],
+    "example": "录下移动端登录的页面切换，说明预期返回位置，生成可复测的问题单。",
+    "note": "不同功能的平台支持和计费方式有区别。先遮挡验证码、姓名和聊天通知，再把素材交给模型。",
+    "repo": "AGIHunt/blurt",
+    "url": "https://github.com/AGIHunt/blurt",
+    "readme": "https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/README.zh-CN.md",
+    "commit": "0d8daafc47ea70a7e0a4d0227333b56b75e9acd1"
+  },
+  {
+    "id": "openbot",
+    "name": "OpenBot",
+    "category": "智能体工具",
+    "topic": "多助手工作台",
+    "summary": "在本地优先的桌面工作台中管理多种编程智能体、各自的会话和工作资料。",
+    "audience": "适合在多个模型或项目间切换、希望保留独立助手设置的开发者。",
+    "features": [
+      "组合 Codex、Claude Code、Gemini 等不同助手，给各自分配工作范围。",
+      "为助手保留独立会话和指令，配合本地技能与会话附件处理任务。",
+      "可选用 Obsidian 插件或 MCP 对接受信任的外部工具。"
+    ],
+    "example": "在独立的样例项目里让一个助手整理需求、另一个复核用例，最终由负责人比较两份结果。",
+    "note": "上游说明首次授权后助手可能直接改文件、执行命令并联网，且不再逐项确认。只在隔离的测试目录中评估。",
+    "repo": "openbot-hub/openbot",
+    "url": "https://github.com/openbot-hub/openbot",
+    "readme": "https://github.com/openbot-hub/openbot/blob/dca6f681c05bb365483982654b9c8703dee34c62/README.md",
+    "commit": "dca6f681c05bb365483982654b9c8703dee34c62"
+  },
+  {
+    "id": "sub2api",
+    "name": "Sub2API",
+    "category": "工程开发",
+    "topic": "模型网关",
+    "summary": "集中管理获准使用的模型接口，观察请求转发、额度分配和用量记录。",
+    "audience": "适合评估模型网关、成本统计与团队配额方案的技术负责人。",
+    "features": [
+      "理解调用方、网关和上游服务之间的鉴权与请求关系。",
+      "通过配额、并发和负载分配观察资源消耗，区分用量与预算。",
+      "结合管理界面核对调用记录与失败情况。"
+    ],
+    "example": "用合成请求比较两个测试组的用量统计，检查超出预算时能否及时发现并停止。",
+    "note": "上游明确提示服务条款风险并声明未授权商业化运营。评估前先核对项目许可和模型服务商条款。",
+    "repo": "Wei-Shaw/sub2api",
+    "url": "https://github.com/Wei-Shaw/sub2api",
+    "readme": "https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/README_CN.md",
+    "commit": "998890b2d8841464191cea06a297b27d39adb2f6"
+  },
+  {
+    "id": "sag-wiki",
+    "name": "SAG-Wiki",
+    "category": "知识与协作",
+    "topic": "本地知识库",
+    "summary": "索引本地文档、笔记和代码，让人和智能体检索相关片段并回查原文。",
+    "audience": "适合整理交付资料、个人研究、离线阅读和维护团队资料索引的人员。",
+    "features": [
+      "选取指定目录建立索引，文字索引和检索本身不依赖大语言模型。",
+      "用关键词找到相关段落，把可核对的原文作为后续问答的材料。",
+      "按需订阅内容，或将选定的 Markdown 目录发布为网站和 RSS。"
+    ],
+    "example": "从脱敏的门店运营手册中检索补货规则，回到原文确认单位和例外，再整理一份检查表。",
+    "note": "本地检索、模型问答和对外发布的边界不同。启用问答或同步前请核对接收方与公开目录。",
+    "repo": "Zleap-AI/SAG-Wiki",
+    "url": "https://github.com/Zleap-AI/SAG-Wiki",
+    "readme": "https://github.com/Zleap-AI/SAG-Wiki/blob/d127a7cac741b7ed7f25f18cf255bf8f10d64947/README-CN.md",
+    "commit": "d127a7cac741b7ed7f25f18cf255bf8f10d64947"
+  }
+]

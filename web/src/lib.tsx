@@ -19,12 +19,12 @@ export const domains:Record<Site,{name:string,short:string,icon:LucideIcon,desc:
   kb:{name:"知识库",short:"知识库",icon:BookOpen,desc:"原始资料、方法与听记"},
   case:{name:"案例库",short:"案例库",icon:Layers3,desc:"按任务与证据选案例"},
   context:{name:"上下文地图",short:"上下文地图",icon:Network,desc:"关联会话与交接记录"},
-  ability:{name:"能力共享中心",short:"能力共享",icon:Boxes,desc:"共享 Skill 和 MCP 服务"},
+  ability:{name:"能力共享中心",short:"能力共享",icon:Boxes,desc:"技能、MCP 运营套件与开源项目"},
   mcp:{name:"MCP 管理后台",short:"MCP 管理",icon:SlidersHorizontal,desc:"工具、令牌与成员权限"}
 }
 export const roles:Obj={admin:"管理员",editor:"协作负责人",member:"成员"}
 export const groups:Obj={kb:"知识库",case:"案例库",minutes:"钉钉听记",session:"会话",context:"上下文交接",canvas:"画布",topic:"主题画布",material:"文件素材",memory:"个人记忆",
-  project:"项目",course:"课程",compute:"算力中心",skill:"Skill",connector:"连接器",spec:"标准",workflow:"工作流"}
+  project:"项目",course:"课程",compute:"算力中心",skill:"Skill",connector:"连接器",oss:"开源项目",contest:"AI 大赛运营",catering:"餐饮行业",spec:"标准",workflow:"工作流"}
 export const groupOf=(name:string)=>groups[name.split('.')[0]]??"其他"
 export const param=(k:string)=>new URLSearchParams(location.search).get(k)||""
 function encodeQuery(values:Obj){
