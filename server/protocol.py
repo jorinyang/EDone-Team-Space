@@ -2,7 +2,8 @@
 import re
 from .core import *
 from . import abilities as ab
-from . import discovery
+from dataclasses import replace
+from . import discovery, suite_catalog
 from .skillpack import protocol_skill
 
 CACHE=dict(resultType="complete",ttlMs=0,cacheScope="private")
@@ -28,7 +29,7 @@ def capabilities(c):
 def tool_reply(obj,error=False):
     return {"content":[{"type":"text","text":str(obj) if error else dump(obj)}],"isError":error,
             **({"structuredContent":obj} if isinstance(obj,dict) and not error else {}),"resultType":"complete"}
-def handle(c,msg,http_id=None,*,full=False):
+def handle(c,msg,http_id=None,*,full=False,suite=None):
     if not isinstance(msg,dict):return rpc_error(None,-32600,'需要单条 JSON-RPC 请求')
     i=msg.get("id");method=msg.get("method");p=msg.get("params",{})
     if msg.get("jsonrpc")!="2.0" or not isinstance(method,str) or isinstance(i,bool) or not isinstance(i,(type(None),str,int)):
@@ -38,19 +39,27 @@ def handle(c,msg,http_id=None,*,full=False):
         return None
     if not isinstance(p,dict):return rpc_error(i,-32602,"参数不是对象")
     def result(obj):return dict(jsonrpc="2.0",id=i,result=obj)
+    info=INFO
     guide=GUIDE if full else discovery.GUIDE+GUIDE
+    if suite is not None:
+        if suite not in suite_catalog.SUITES:return rpc_error(i,-32601,"未知的套件")
+        # The same restricted context is used for listing, direct calls and resources.
+        c=replace(c,scopes=[n for n in c.allowed() if n.startswith(suite+".")])
+        info=dict(INFO,name="edone-"+suite,title=suite_catalog.SUITES[suite]["title"])
+        full=True
+        guide=suite_catalog.instructions(suite)
     if method=='ping':return result({})
     try:
         if method=="server/discover":
-            return result({**CACHE,"supportedVersions":VERSIONS[:1],"serverInfo":INFO,
+            return result({**CACHE,"supportedVersions":VERSIONS[:1],"serverInfo":info,
                            "capabilities":capabilities(c),"instructions":guide})
         if method=="initialize":
             version=p.get('protocolVersion')
-            return result(dict(protocolVersion=version if version in VERSIONS else VERSIONS[1],serverInfo=INFO,
+            return result(dict(protocolVersion=version if version in VERSIONS else VERSIONS[1],serverInfo=info,
                                capabilities=capabilities(c),instructions=guide))
         if method=="tools/list":
             tools=[TOOLS[n].mcp() for n in sorted(c.allowed())] if full else discovery.routes(c)
-            return result(paged(tools,"tools",p,100))
+            return result(paged(tools,"tools",p,160))  # Older full-list clients do not follow nextCursor.
         if method=="tools/call":
             name=p.get('name')
             require(isinstance(name,str),'未知工具',404)

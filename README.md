@@ -11,6 +11,7 @@
   <a href="#在画布上看见交接">界面实录</a>　·　
   <a href="#系统如何协作">架构</a>　·　
   <a href="#算力中心">算力中心</a>　·　
+  <a href="docs/ability-center.md">能力中心</a>　·　
   <a href="docs/tools.md">工具清单</a>　·　
   <a href="https://github.com/jorinyang/EDone-Team-Space/archive/refs/heads/main.zip">下载当前源码</a>
 </p>
@@ -90,7 +91,7 @@ python -m demo.studio
 <details>
 <summary><strong>展开看能力与 MCP 管理</strong></summary>
 
-| 共享 Skill 与服务 | 授权和工具目录 |
+| 共享 Skill、业务套件和开源项目 | 授权和工具目录 |
 | --- | --- |
 | ![能力中心](docs/media/skills.png) | ![接入配置](docs/media/registry.png) |
 

@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse,FileResponse,HTMLResponse,PlainTextRe
 from starlette.concurrency import run_in_threadpool
 from . import auth,access,protocol,projects,abilities,knowledge,minutes,handoffs,loops,courses,a2a,discovery,topics,materials
 from . import exhibits,oauth,compute,scheduling
+from . import contest,catering,open_source,suite_catalog
 from .core import *
 
 @asynccontextmanager
@@ -255,15 +256,20 @@ def mcp_call(request,body):
         try:msg=json.loads(body)
         except (json.JSONDecodeError,ValueError,UnicodeError,RecursionError):
             return JSONResponse(protocol.rpc_error(None,-32700,'JSON 无效'),status_code=400)
-        response=protocol.handle(c,msg,request.headers.get('idempotency-key'),full=request.url.path=='/mcp/full')
+        response=protocol.handle(c,msg,request.headers.get('idempotency-key'),full=request.url.path=='/mcp/full',
+                                 suite=suite_catalog.PATHS.get(request.url.path))
         return Response(status_code=202) if response is None else JSONResponse(response)
 @app.post("/mcp")
 @app.post("/mcp/full")
+@app.post("/mcp/contest")
+@app.post("/mcp/catering")
 async def mcp(request:Request):
     require('application/json' in request.headers.get('content-type',''),"需要 application/json",415)
     return await run_in_threadpool(mcp_call,request,await request.body())
 @app.api_route('/mcp',methods=['GET','HEAD'])
 @app.api_route('/mcp/full',methods=['GET','HEAD'])
+@app.api_route('/mcp/contest',methods=['GET','HEAD'])
+@app.api_route('/mcp/catering',methods=['GET','HEAD'])
 def mcp_get(request:Request):
     oauth.protected(request)
     with connection() as db:auth.bearer(db,request)

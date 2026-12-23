@@ -13,7 +13,8 @@ function CreateToken({tools,close,issued}:{tools:Obj[],close:()=>void,issued:(r:
   const {me}=useApp()
   const a=useAction()
   const available=tools.filter(t=>can(me,t.name)&&!t.web_only)
-  const [selected,S]=useState<string[]>(available.filter(t=>['kb.stats','kb.search','kb.read','case.list','case.read','skill.list','skill.read','skill.manifest'].includes(t.name)).map(t=>t.name))
+  const initialSuite=['contest','catering'].find(x=>x===param("suite"))
+  const [selected,S]=useState<string[]>(available.filter(t=>initialSuite?t.name.startsWith(initialSuite+"."):['kb.stats','kb.search','kb.read','case.list','case.read','skill.list','skill.read','skill.manifest'].includes(t.name)).map(t=>t.name))
   function preset(prefix:string[]){
     S(available.filter(t=>prefix.some(k=>t.name.startsWith(k))).map(t=>t.name))
   }
@@ -28,6 +29,9 @@ function CreateToken({tools,close,issued}:{tools:Obj[],close:()=>void,issued:(r:
       </div>
       <div className="actions">
         <small>按用途预选</small>
+        <Btn className="sm" onClick={()=>preset(['contest.'])}>AI 大赛运营</Btn>
+        <Btn className="sm" onClick={()=>preset(['catering.'])}>餐饮行业</Btn>
+        <Btn className="sm" onClick={()=>preset(['oss.'])}>开源项目</Btn>
         <Btn className="sm" onClick={()=>preset(['kb.search','kb.read','kb.list','case.','skill.list','skill.read','skill.manifest'])}>检索与备课</Btn>
         <Btn className="sm" onClick={()=>preset(['session.','context.','canvas.','memory.','minutes.list','minutes.read'])}>会话协作</Btn>
         <Btn className="sm" onClick={()=>preset(['session.list','session.get','context.inbox','context.pull','minutes.list','minutes.read'])}>A2A 只读</Btn>
@@ -55,7 +59,7 @@ function Secret({record,close}:{record:Obj,close:()=>void}){
         <div className="row"><IconBtn title={show?"隐藏密钥":"显示密钥"} icon={show?EyeOff:Eye} onClick={()=>S(!show)}/><CopyBtn text={record.token} label="复制令牌值"/></div>
       </div>
       <small>授权 {record.scopes.length} 项 · 到期日 {textDate(record.expires)}</small>
-      <PersonalConfig token={record.token} endpoint={endpoint}/>
+      <PersonalConfig token={record.token} endpoint={endpoint} suite={["contest","catering"].find(x=>record.scopes.length&&record.scopes.every((k:string)=>k.startsWith(x+".")))}/>
       <label className="check"><input type="checkbox" checked={saved} onChange={e=>K(e.target.checked)}/>我已妥善保存，或已知关闭后需要重新生成。</label>
     </div>
   </Sheet>

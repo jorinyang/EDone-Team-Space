@@ -38,7 +38,7 @@ export default function Home(){
   const shortcuts=[
     {name:'kb',title:"查找资料",text:stats.data?fmt(stats.data.total)+" 份资料与听记":"查找原文和来源"},
     {name:'context',title:"接续会话",text:board.data?.total?board.data.total+" 条公开会话":"管理背景与交接"},
-    {name:'ability',title:"获取能力",text:skills.data?fmt(skills.data.total)+" 份 Skill · MCP 服务":"查找 Skill 和 MCP"}
+    {name:'ability',title:"获取能力",text:skills.data?fmt(skills.data.total)+" 份 Skill · MCP 服务及开源项目":"查找技能、MCP 和开源项目"}
   ] as const
   return <div className="home">
     <section className="home-top">

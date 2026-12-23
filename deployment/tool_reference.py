@@ -13,7 +13,9 @@ GROUPS = {
     "钉钉 AI 听记": {"minutes"},
     "会话与个人记忆": {"session", "memory"},
     "上下文地图": {"context", "canvas", "topic", "material"},
-    "能力共享": {"connector", "skill"},
+    "能力共享": {"connector", "skill", "oss"},
+    "标准 AI 大赛运营套件": {"contest"},
+    "标准餐饮行业技能包": {"catering"},
     "项目与日程": {"project"},
     "协作标准与工作流": {"spec", "workflow"},
     "课程运营": {"course"},
@@ -25,6 +27,7 @@ def render():
     remote = sum(not t.web_only for t in TOOLS.values())
     lines = [
         "# 工具与权限目录", "",
+        "独立服务 `/mcp/contest` 和 `/mcp/catering` 仅提供对应的业务工具。使用各自的 OAuth 授权或按套件选取令牌权限，不会自动扩大原有授权。", "",
         f"共 {len(TOOLS)} 项业务操作。{remote} 项可以通过 MCP 授权，{len(TOOLS)-remote} 项仅能在网页登录后执行。管理员单独授权或禁用的设置优先于默认角色。还需满足所有权、数据可见性与当前令牌范围。", "",
         "默认地址 `/mcp` 通过 `edone.catalog` 查看授权目录，按 `next` 翻页。选择一个工具后调用 `edone.describe`，按返回的 `invoke` 与 `schema_id` 使用 `edone.read` 或 `edone.write`。这四项只负责发现与调用，不额外授予业务权限。兼容地址 `/mcp/full` 用 `tools/list` 直接列出具名工具与完整参数。", "",
         "表中的必填项来自输入结构。互斥、条件必填、有效版本和本人确认等约束由服务端再次核对。[接入说明](../bridge/README.md)包含调用示例。", "",

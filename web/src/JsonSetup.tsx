@@ -3,9 +3,10 @@ import {Check,Copy,Download,ShieldCheck} from "lucide-react"
 import {Btn,CopyBtn,Mono,Tabs,useApp} from "./lib"
 
 function makeJson(url:string,style:string,token?:string){
+  const name=/\/mcp\/(contest|catering)$/.test(url)?"edone-"+url.split("/").pop():"edone"
   const key=token||(style==="vscode"?"${env:EDONE_MCP_TOKEN}":"${EDONE_MCP_TOKEN}")
   const descriptor={type:"http",url,headers:{Authorization:"Bearer "+key}}
-  return JSON.stringify(style==="single"?descriptor:style==="vscode"?{servers:{edone:descriptor}}:{mcpServers:{edone:descriptor}},null,2)
+  return JSON.stringify(style==="single"?descriptor:style==="vscode"?{servers:{[name]:descriptor}}:{mcpServers:{[name]:descriptor}},null,2)
 }
 function Format({style,choose}:{style:string,choose:(s:string)=>void}){
   return <label className="row wrap">
@@ -38,12 +39,12 @@ export function JsonSetup({url}:{url:string}){
   </div>
 }
 
-export function PersonalConfig({token,endpoint}:{token:string,endpoint:string}){
+export function PersonalConfig({token,endpoint,suite}:{token:string,endpoint:string,suite?:string}){
   const [style,F]=useState("standard"),[full,D]=useState(false),[done,S]=useState(false)
   const {toast}=useApp()
   async function copy(){
     try{
-      await navigator.clipboard.writeText(makeJson(full?endpoint+"/full":endpoint,style,token))
+      await navigator.clipboard.writeText(makeJson(suite?endpoint+"/"+suite:full?endpoint+"/full":endpoint,style,token))
       S(true);setTimeout(()=>S(false),2200)
     }catch{toast("未能访问剪贴板，请允许该站点复制后重试","err")}
   }
@@ -52,7 +53,7 @@ export function PersonalConfig({token,endpoint}:{token:string,endpoint:string}){
     <div className="stack tight">
       <p className="warn">配置包含完整密钥，仅粘贴到本人的私有客户端。请勿发送聊天、截图或开启剪贴板共享。关闭弹窗后不能再从服务器取回。</p>
       <Format style={style} choose={s=>{F(s);S(false)}}/>
-      <Tabs compact active={full?"full":"lazy"} choose={s=>{D(s==="full");S(false)}} items={[["lazy","按需加载"],["full","完整列表"]]}/>
+      {suite?<small>独立服务 · {endpoint}/{suite}</small>:<Tabs compact active={full?"full":"lazy"} choose={s=>{D(s==="full");S(false)}} items={[["lazy","按需加载"],["full","完整列表"]]}/> }
       <div className="row wrap"><Btn tone="primary" icon={done?Check:Copy} onClick={copy}>{done?"已复制到剪贴板":"复制含令牌 JSON"}</Btn></div>
       <small className="row"><ShieldCheck size={15}/>本页仅在点击时拼装，配置不写入网页存储。</small>
     </div>

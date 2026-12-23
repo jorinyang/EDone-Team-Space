@@ -1,8 +1,9 @@
 import ComputeAssist from "./ComputeAssist"
 import {Evidence,SkillReview} from "./SkillReview"
 import {useState,useEffect} from 'react'
-import {Archive,ArrowRight,ArrowUpRight,BookOpen,Box,Boxes,Check,CheckCircle2,ChevronRight,CloudDownload,Code2,Copy,Download,ExternalLink,File,FileText,Folder,FunctionSquare,Globe,Info,KeyRound,Layers3,Link2,Plus,Plug,PlugZap,Search,Server,ShieldCheck,Terminal,Trash2,Upload,UserRound,X} from 'lucide-react'
+import {Archive,ArrowRight,ArrowUpRight,BookOpen,Box,Boxes,Check,CheckCircle2,ChevronRight,CloudDownload,Copy,Download,ExternalLink,File,FileText,Folder,FunctionSquare,Globe,Info,KeyRound,Layers3,Link2,Plus,Plug,PlugZap,Search,Server,ShieldCheck,Terminal,Trash2,Upload,UserRound,X} from 'lucide-react'
 import {api,Btn,call,can,changeParams,cls,CopyBtn,Empty,External,Feedback,Field,formVals,IconBtn,linkTo,Markdown,Mono,Obj,param,publicPath,SearchBox,Sheet,Status,Tabs,textDate,useApp,useAction,useDebounce,useTool,Pager,fmt,bytes} from "./lib"
+import {ProjectDetail,ProjectStars,Suite} from "./Suite"
 import "./ability.css"
 async function content(file:File){
   if(file.size>16*1024*1024+65536)throw Error('压缩包过大，请控制在 16 MiB 以内')
@@ -57,6 +58,7 @@ function SkillDetail({id,close,removed}:{id:string,close:()=>void,removed:()=>vo
         </div>
       </div>
       <p className="soft-text">{r.description}</p>
+      {r.bundle&&<div className="guide-example"><b>调用名 · {r.name}</b><p>{r.bundle.example}</p><External href={r.bundle.url}>GitHub · {r.bundle.license} · {r.bundle.commit.slice(0,10)}</External></div>}
       <Evidence r={r}/>
       {r.script&&<p className="warn">包中包含脚本。请先核对来源、依赖和所需权限。预览与下载不会执行脚本。</p>}
       {r.normalized&&<p className="note">能力库副本已规范化名称或 YAML 格式。知识库中仍保留原始文件。</p>}
@@ -71,7 +73,7 @@ function SkillDetail({id,close,removed}:{id:string,close:()=>void,removed:()=>vo
       {tab==='about'&&<>
         <h3>资源文件</h3>
         {r.sources.map((source:string,i:number)=><a key={source+i} href={linkTo('kb',{doc:source})} className="link"><BookOpen size={15}/>打开来源 {i+1}<ArrowRight size={15}/></a>)}
-        {!r.sources.length&&<small>{r.author} · {r.created?textDate(r.created,true):'资料库导入'}</small>}
+        {!r.sources.length&&<small>{r.author} · {r.bundle?'上游仓库 · '+r.bundle.license:r.created?textDate(r.created,true):'内部资料导入'}</small>}
         <small>清单 SHA-256</small><Mono value={r.digest} copy/>
         <small>已选文件 SHA-256</small><Mono value={file.digest} copy/>
         {(r.mine||me.admin)&&can(me,"skill.withdraw")&&<Btn tone="danger" onClick={()=>R(true)}>从共享中心下架</Btn>}
@@ -84,9 +86,10 @@ function ConnectorDetail({id,close,removed}:{id:string,close:()=>void,removed:()
   const {me}=useApp()
   const state=useTool("connector.get",{id}),r=state.data
   const [confirm,C]=useState(false),a=useAction()
-  return <Sheet title={r?.title||"MCP 服务"} subtitle="团队登记的外部服务" onClose={close}>
+  return <Sheet title={r?.title||"MCP 服务"} subtitle={r?.builtin?"内置 MCP · "+r.tools+" 个工具":"MCP 服务"} wide={!!r?.builtin} onClose={close}>
     <Feedback state={state}/>
-    {r&&<div className="stack">
+    {r?.builtin&&<Suite r={r}/>}
+    {r&&!r.builtin&&<div className="stack">
       <small>{r.author} 发布 · {textDate(r.updated,true)}</small><p>{r.description}</p>
       <Mono value={r.endpoint} copy/><h3>接入配置</h3><Mono value={r.config} copy/>
       <p className="warn">本条目由团队成员提交。请核实服务归属并单独授权。不要把EDone个人令牌发送给其他服务。</p>
@@ -97,55 +100,67 @@ function ConnectorDetail({id,close,removed}:{id:string,close:()=>void,removed:()
 }
 
 export default function Ability(){
+  const [tab,T]=useState(param("oss")||param("tab")==="oss"?"oss":param("tab")==="mcp"||param("connector")?"mcp":"skill")
+  function switchTab(t:string){
+    changeParams({tab:t,skill:"",connector:"",oss:"",q:""})
+    T(t)
+  }
+  return <Catalog key={tab} tab={tab} switchTab={switchTab}/>
+}
+
+function Catalog({tab,switchTab}:{tab:string,switchTab:(tab:string)=>void}){
   const {me,toast}=useApp()
-  const [tab,T]=useState(param("tab")==="mcp"||param('connector')?'mcp':'skill')
-  const skill=tab==='skill'
+  const skill=tab==="skill",oss=tab==="oss",mcp=tab==="mcp"
+  const field=skill?"skill":oss?"oss":"connector"
   const [text,Q]=useState(param("q")),q=useDebounce(text)
-  const [review,setReview]=useState(false)
   const canReview=me.admin&&["skill.list","skill.manifest","skill.review_list","skill.review"].every(n=>can(me,n))
-  const [kind,K]=useState("all")
+  const [review,reviewing]=useState(false)
+  const [kind,K]=useState(skill?"all":"")
   const [offset,O]=useState(0),limit=18
-  const [share,H]=useState(false),[selected,S]=useState(param("skill")||param("connector"))
-  const name=skill?"skill.list":"connector.list"
-  const state=useTool(name,{q,limit,offset,...skill?{kind}:{}},can(me,name))
-  function choose(id:string){S(id);changeParams(skill?{skill:id}:{connector:id})}
+  const [share,H]=useState(false),[selected,S]=useState(param(field))
+  const name=field+".list"
+  const state=useTool(name,{q,limit,offset,...skill?{kind}:oss?{category:kind}:{}},can(me,name))
+  function choose(id:string){S(id);changeParams({tab,skill:"",oss:"",connector:"",[field]:id})}
   function removed(){toast('已从共享中心撤下');choose('');state.refresh()}
+  function query(v:string){Q(v);O(0);changeParams({q:v})}
   return <div className="abilities">
-    <div className="heading"><div><h1>能力共享中心</h1><p>查看使用说明和来源，按需下载 Skill 或连接 MCP 服务。</p></div>
-      <div className="actions">
-        {skill&&canReview&&<Btn icon={ShieldCheck} onClick={()=>setReview(true)}>用途复核</Btn>}
-        {can(me,skill?'skill.upload':'connector.publish')&&<Btn icon={skill?Upload:Plus} tone="primary" onClick={()=>H(true)}>{skill?'上传 Skill':'发布 MCP'}</Btn>}
-      </div></div>
-    <Tabs active={tab} items={[["skill","Skill 库"],["mcp","MCP 服务"]]} choose={t=>{T(t);K("all");O(0);Q("");changeParams({tab:t})}}/>
+    <div className="heading"><div><h1>能力共享中心</h1><p>{skill?'下载可复用的技能包，安装前查看文件和脚本。':mcp?'按任务选择服务，查看工作单、试算示例或复制接入配置。':
+      <>按 GitHub Star 数从高到低排列{state.data?.stars_as_of&&`（截至 ${state.data.stars_as_of}）`}，点击项目查看配图和使用场景。</>}</p></div>
+      <div className="actions">{skill&&canReview&&<Btn onClick={()=>reviewing(true)}>用途复核</Btn>}
+      {!oss&&can(me,skill?'skill.upload':'connector.publish')&&<Btn icon={skill?Upload:Plus} tone="primary" onClick={()=>H(true)}>{skill?'上传 Skill':'发布 MCP'}</Btn>}</div></div>
+    <Tabs active={tab} items={[["skill","Skill 库"],["mcp","MCP 服务"],["oss","开源项目"]]} choose={switchTab}/>
     <div className="spread wrap ability-filter">
       <div className="row"><Status tone="blue">{state.data?.total??'…'} 项</Status>
-        {skill&&<select value={kind} aria-label="能力来源或审核状态" onChange={e=>{K(e.target.value);O(0)}}>
-          <option value="all">全部能力</option><option value="imported">资料库导入</option><option value="team">成员上传</option><option value="mine">我的发布</option>
-          <option value="verified">团队精品</option><option value="pending">待核实</option>
+        {skill&&<select value={kind} aria-label="能力来源" onChange={e=>{K(e.target.value);O(0)}}>
+          <option value="all">全部来源</option><option value="imported">精选与导入</option><option value="team">成员上传</option><option value="mine">我的发布</option>{<><option value="verified">团队精品</option><option value="pending">待核实</option></>}
+        </select>}
+        {oss&&<select value={kind} aria-label="项目领域" onChange={e=>{K(e.target.value);O(0)}}>
+          <option value="">全部领域</option>{state.data?.categories?.map((t:string)=><option key={t}>{t}</option>)}
         </select>}</div>
-      <div className="limited-search"><SearchBox value={text} onChange={v=>{Q(v);O(0)}} placeholder="搜索名称、用途或发布人"/></div>
+      <div className="limited-search"><SearchBox value={text} onChange={query} placeholder={oss?"搜索项目、用途或仓库":mcp?"搜索服务或业务任务":"搜索名称、用途或发布人"}/></div>
     </div>
-    {!skill&&<a className="panel builtin" href={linkTo("mcp")}>
-      <span className="skill-ico"><img src="/brand/mark.svg" alt=""/></span>
-      <div className="grow"><div className="row"><strong>EDone Team Space MCP</strong><Status tone="green">内置服务</Status></div>
-        <p>知识检索、会话交接、项目与课程运营。使用独立个人令牌，按工具授权。</p></div>
-      <span className="link">管理接入<ArrowRight size={15}/></span>
-    </a>}
-    <Feedback state={state} empty={!state.data?.total}>
-      <Empty title={skill?"未找到匹配的 Skill":"暂无成员发布的 MCP"} hint={skill?"调整搜索词或来源试试。":"发布服务地址和使用说明后，同事可以从这里获取配置。"}/>
-    </Feedback>
-    <div className="ability-grid">{state.data?.items.map((r:Obj)=>(
-      <button className="panel skill-card" key={r.id} onClick={()=>choose(r.id)}>
-        <div className="spread"><span className={cls('skill-ico',r.script&&'code')}>{!skill?<PlugZap size={21}/>:r.script?<Terminal size={19}/>:<Boxes size={20}/>}</span>
-          <div className="row wrap">{r.verified&&<Status tone="green">团队精品</Status>}{r.restricted&&<Status tone="amber">受限</Status>}{r.script&&<Status tone="amber">含脚本</Status>}<ArrowUpRight size={16}/></div></div>
-        <h3>{r.title}</h3>
-        <p className="clamp">{r.description}</p>
-        <div className="spread"><small className="truncate">{r.author}</small><small>{skill?r.count+' 个文件 · '+bytes(r.size):textDate(r.updated)}</small></div>
+    {!can(me,name)?<Empty title="没有此目录的查看权限"/>:<Feedback state={state} empty={!state.data?.total}>
+      <Empty title={skill?"未找到匹配的 Skill":oss?"未找到匹配的开源项目":"未找到匹配的 MCP 服务"} hint="请调整搜索词或筛选条件。"/>
+    </Feedback>}
+    <div className={cls("ability-grid",mcp&&"suite-grid")}>{state.data?.items.map((r:Obj)=>(
+      <button className="panel skill-card" key={r.id} onClick={()=>choose(r.id)} disabled={!can(me,skill?"skill.manifest":field+".get")}>
+        <div className="spread">{oss?<ProjectStars stars={r.stars}/>:<span className={cls('skill-ico',r.script&&'code',r.suite)}>{mcp?<PlugZap size={21}/>:r.script?<Terminal size={19}/>:<Boxes size={20}/>}</span>}
+          <div className="row">{oss&&<Status tone="blue">{r.category}</Status>}{r.builtin&&<Status tone="green">内置套件</Status>}{r.verified&&<Status tone="green">团队精品</Status>}{r.restricted&&<Status tone="amber">受限</Status>}{r.script&&<Status tone="amber">含脚本</Status>}<ArrowUpRight size={16}/></div></div>
+        <h3>{oss?r.name:r.title}</h3>
+        <p className="clamp">{oss?r.summary:r.description}</p>
+        <div className="spread"><small className="truncate">{oss?r.repo:r.author}</small>
+          <small>{oss?r.topic:skill?r.count+' 个文件 · '+bytes(r.size):r.builtin?r.count+' 项任务 · '+r.tools+' 个工具':textDate(r.updated)}</small></div>
       </button>))}
     </div>
     <Pager offset={offset} limit={limit} total={state.data?.total||0} onPage={v=>{O(v);window.scrollTo(0,0)}}/>
-    {review&&canReview&&<SkillReview close={()=>{setReview(false);O(0);state.refresh()}}/>}
+    {mcp&&!q&&offset===0&&<a className="panel builtin" href={linkTo("mcp")}>
+      <span className="skill-ico"><img src="/brand/mark.svg" alt=""/></span>
+      <div className="grow"><div className="row"><strong>EDone Team Space MCP</strong><Status tone="green">通用入口</Status></div>
+        <p>知识检索、会话交接、项目与课程运营。支持 OAuth 和个人令牌。</p></div>
+      <span className="link">管理接入<ArrowRight size={15}/></span>
+    </a>}
+    {review&&canReview&&<SkillReview close={()=>{reviewing(false);state.refresh()}}/>}
     {share&&<Share skill={skill} close={()=>H(false)} done={r=>{H(false);choose(r.id);state.refresh();toast(r.existing?'该能力已存在，已打开原版本':'已发布到团队')}}/>}
-    {selected&&(skill?<SkillDetail id={selected} close={()=>choose("")} removed={removed}/>:<ConnectorDetail id={selected} close={()=>choose("")} removed={removed}/>)}
+    {selected&&(oss?<ProjectDetail id={selected} close={()=>choose("")}/>:skill?<SkillDetail id={selected} close={()=>choose("")} removed={removed}/>:<ConnectorDetail id={selected} close={()=>choose("")} removed={removed}/>)}
   </div>
 }

@@ -151,7 +151,20 @@ function processScene(){
    a+=C(x,y,50,paint('edge'))+C(x,y,37,paint('chip'))+sym(symb,x-20,y-20,40,paint('mint'))
    note(x,y+79,txt,'mint')
  }
- if(shape==='compute'){
+ if(shape==='choices'){
+   // Fan out by the user's intended task. Each destination stands on its own.
+   const count=steps.length-1,gap=115,first=275-(count-1)*gap/2
+   n(0,65,211,306,128,'mint',true)
+   note(218,177,'从当前需要出发','mint')
+   note(218,386,'选中一个方向查看做法与入口')
+   for(let i=1;i<steps.length;i++){
+     const y=first+(i-1)*gap,c=i%2?'accent':'mint'
+     wire('M371 275C517 275 467 '+y+' 609 '+y,c)
+     n(i,610,y-44,318,88,c)
+     labels+=T(957,y-3,steps[i].tool.split(' · ')[0],17,680,paint(c),'start',310)
+     labels+=T(957,y+23,steps[i].tool.split(' · ').slice(1).join(' / '),14,510,paint('hint'),'start',310)
+   }
+ }else if(shape==='compute'){
    lane(24,24,324,500,'01   调用入口','同一成员跨入口共用个人额度')
    lane(478,24,344,500,'02   EDone Team Space · 算力中心','一笔用量检查三层上限，超限即提示')
    lane(952,24,324,500,'03   模型服务与回执','由团队承担上游费用，成员无需充值')

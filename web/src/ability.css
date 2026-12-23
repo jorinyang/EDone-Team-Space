@@ -25,3 +25,25 @@
 .review-filter,.review-skill{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .review-skill{border-bottom:1px solid var(--line);padding-bottom:12px;overflow-wrap:anywhere}
 @media(max-width:560px){.review-filter,.review-skill{grid-template-columns:minmax(0,1fr)}}
+
+.suite-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));margin-bottom:18px}
+.skill-ico.catering{background:#ddf5ef;color:#177760}
+.skill-card>.spread:last-child{margin-top:auto;gap:10px;flex-wrap:wrap}
+.oss-readme,.guide-example,.suite-method{overflow-wrap:anywhere}
+.oss-readme h2{font-size:clamp(17px,2vw,21px);line-height:1.6}
+.oss-readme p,.guide-example p,.suite-method p{color:var(--dim);line-height:1.75;margin:5px 0}
+.oss-readme .row{flex-wrap:wrap}
+.oss-stars{display:inline-flex;align-items:center;gap:6px;font-weight:620;font-variant-numeric:tabular-nums;color:var(--ink)}
+.oss-stars svg{fill:#ffce59;color:#a4660a}
+.oss-preview>a{display:grid;place-items:center;cursor:zoom-in;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--soft)}
+.oss-preview img{display:block;max-width:100%;max-height:min(52vh,480px);object-fit:contain}
+.oss-preview figcaption{margin-top:7px;font-size:12px;gap:4px 10px}
+.suite-section{display:grid;gap:10px}
+.suite-section p{display:flex;align-items:baseline;gap:10px;line-height:1.7;margin:0}
+.suite-section svg{color:var(--blue);transform:translateY(2px);flex-shrink:0}
+.guide-example{border-radius:12px;border:1px solid var(--line);padding:16px 18px;background:var(--soft)}
+.suite-filter{display:grid;grid-template-columns:minmax(114px,auto) minmax(0,1fr);gap:10px}
+.suite-filter select,.suite-filter input,.abilities .stack>select,select[aria-label="选择任务"]{max-width:100%;min-width:0;text-overflow:ellipsis}
+.suite-method{padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.suite-input{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap}
+@media(max-width:540px){.suite-filter{grid-template-columns:minmax(0,1fr)}.abilities .limited-search{width:100%}}

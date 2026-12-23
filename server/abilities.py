@@ -2,26 +2,30 @@
 import base64, io, zipfile, binascii
 from urllib.parse import urlsplit, unquote
 from .core import *
-from . import skillpack as pkg
+from . import skillpack as pkg, curation, suite_catalog
 from .handoffs import confidential,Framework,Device,submission,track_upload,uploaded
 
 def imported(c,identifier=None):
-    if not has_catalog(c.db):return []
+    keep,bundles=curation.load(ROOT/"ability-library-v1")
+    result=[r.copy() for r in bundles if not identifier or r["meta"]["id"]==identifier]
+    if not has_catalog(c.db) or (keep is not None and (not keep or (identifier and identifier not in keep))):
+        return result
     cond,args=(" WHERE s.id=?",(identifier,)) if identifier else ("",())
-    packages=rows(c.db,"SELECT s.* FROM kb.imported_skills s"+cond,args)
-    if not packages:return []
     # Only a web administrator with knowledge access can inspect restricted origins.
     all_sources=c.admin and c.can("kb.read")
     visible={r[0] for r in c.db.execute("SELECT id FROM kb.docs WHERE restricted=0")}
-    results=[]
-    for r in packages:
-        sources=list(dict.fromkeys(parsed(r["sources"])))
-        shared=[key for key in sources if key in visible]
-        if not shared and not all_sources:continue
-        results.append(dict(meta=parsed(r['meta']),owner=None,author="知识库",status="published",
-                            sources=sources if all_sources else shared,restricted=not shared,
-                            normalized=r["normalized"],created=0,imported=True))
-    return results
+    if keep is not None and not identifier:
+        cond=" WHERE s.id IN ("+",".join("?" for _ in keep)+")"
+        args=tuple(keep)
+    for r in rows(c.db,"SELECT s.* FROM kb.imported_skills s"+cond,args):
+        if keep is not None and parsed(r["meta"])["id"] not in keep:continue
+        links=list(dict.fromkeys(parsed(r["sources"])))
+        allowed=[key for key in links if key in visible]
+        if not allowed and not all_sources:continue
+        result.append(dict(meta=parsed(r['meta']),owner=None,author="知识库",status="published",
+                           sources=links if all_sources else allowed,restricted=not allowed,
+                           normalized=r['normalized'],created=0,imported=True))
+    return result
 
 def skill_records(c,id=None,*,include_demo=False):
     remote=rows(c.db,"""SELECT s.*,u.name author FROM skills s JOIN users u ON s.owner=u.id AND u.active=1
@@ -50,15 +54,16 @@ def skill_summary(c,r):
     if decision=="verified":
         verified=parsed(review["evidence"])
         verified.pop("reason",None)
-    return dict(id=m["id"],name=m["name"],title=info.get("x-edone-original-name") or m["name"],
-                description=m["description"],script=m['script'],size=m['size'],count=len(m["files"]),
+    bundle=r.get("bundle",{})
+    return dict(id=m["id"],name=m["name"],title=bundle.get("title") or info.get("x-edone-original-name") or m["name"],
+                bundle=bundle or None,description=bundle.get("intro") or m["description"],script=m['script'],size=m['size'],count=len(m["files"]),
                 digest=m["digest"],author=r["author"],mine=r["owner"]==c.uid,decision=decision,
                 verified=verified,restricted=bool(r.get("restricted")),
                 origin=uploaded(c,'skill',m['id']) if not r['imported'] else None,normalized=r["normalized"],imported=r['imported'],created=r["created"],
                 sources=r["sources"] if c.can("kb.read") else [],uri=pkg.protocol_skill(m)["uri"])
 def skill_zip(row):
     m=row["meta"]
-    path=(EVIDENCE if row["imported"] else STATE)/"skills"/(m["id"]+".zip")
+    path=row.get("archive") or (EVIDENCE if row["imported"] else STATE)/"skills"/(m["id"]+".zip")
     require(path.is_file(),"能力包尚未准备好",503)
     raw=path.read_bytes()
     try:
@@ -155,6 +160,14 @@ def upload(c,filename:Title,content:Annotated[RawText,Field(min_length=1,max_len
     except ValueError as ex:raise Problem(422,str(ex)[:100]) from None
     mid=meta["id"]
     if skill_records(c,mid):return {"id":mid,"existing":True}
+    keep,bundles=curation.load(ROOT/"ability-library-v1")
+    if keep is not None:
+        require(not curation.reserved(bundles,meta),"此名称由精选技能管理",409)
+        if has_catalog(c.db):
+            seen=scalar(c.db,"""SELECT 1 FROM kb.imported_skills
+                  WHERE lower(json_extract(meta,'$.name')) IN (lower(?),lower(?)) LIMIT 1""",
+                  (meta['name'],str(meta['frontmatter'].get("x-edone-original-name") or '')))
+            require(not seen,"此技能由共享库统一管理",409)
     require(not scalar(c.db,"SELECT 1 FROM skill_reviews WHERE id=? AND (decision='demo' OR digest!=?)",(mid,meta["digest"])),
             "此版本不可发布，请联系管理员核对用途",409)
     if has_catalog(c.db):
@@ -186,6 +199,7 @@ def publish_connector(c,title:Title,endpoint:Annotated[str,Field(max_length=600)
     require(u.scheme=='https' and u.hostname and not any((u.username,u.password,u.query,u.fragment)) and not re.search('[\\s\\\\]',endpoint),
             '仅接受不含密钥、查询参数和用户信息的 HTTPS 地址',422)
     require(bool(description),"请描述能力用途",422)
+    require(endpoint.lower().rstrip('/') not in suite_catalog.ENDPOINTS,"此地址已收录为内置套件",409)
     require(not scalar(c.db,"SELECT id FROM connectors WHERE endpoint=? AND status='published'",(endpoint,)),"该服务已经发布",409)
     id=key('mc_')
     insert(c.db,'connectors',dict(id=id,owner=c.uid,title=title,description=description,endpoint=endpoint,instructions=instructions,
@@ -195,10 +209,15 @@ def publish_connector(c,title:Title,endpoint:Annotated[str,Field(max_length=600)
 def connectors(c,q:Query="",limit:Limit=60,offset:Offset=0):
     where=""" FROM connectors s JOIN users u ON s.owner=u.id AND u.active=1 WHERE s.status='published'
            AND instr(lower(s.title||s.description||u.name),lower(?))>0"""
-    hits=rows(c.db,"SELECT s.id,s.title,s.description,s.updated,u.name author,s.owner=? mine"+where+" ORDER BY s.updated DESC LIMIT ? OFFSET ?",(c.uid,q,limit,offset))
-    return dict(items=hits,total=scalar(c.db,'SELECT count(*)'+where,(q,)))
+    builtins=suite_catalog.directory(q)
+    first=builtins[offset:offset+limit]
+    hits=rows(c.db,"SELECT s.id,s.title,s.description,s.updated,u.name author,s.owner=? mine"+where+
+              " ORDER BY s.updated DESC,s.id LIMIT ? OFFSET ?",(c.uid,q,limit-len(first),max(0,offset-len(builtins))))
+    return dict(items=first+hits,total=len(builtins)+scalar(c.db,'SELECT count(*)'+where,(q,)))
 @tool("connector.get","取得共享服务入口和接入说明，使用方须另行取得该服务的个人凭证。")
 def connector(c,id:Identifier):
+    for key in suite_catalog.SUITES:
+        if id=="edone-"+key:return suite_catalog.endpoint(key,detail=True)
     row=found(one(c.db,"""SELECT s.id,s.title,s.description,s.endpoint,s.instructions,s.updated,u.name author,s.owner=? mine
         FROM connectors s JOIN users u ON s.owner=u.id AND u.active=1 WHERE s.id=? AND s.status='published'""",(c.uid,id)))
     return dict(row,origin=uploaded(c,"connector",id),config={"mcpServers":{row["id"]:{"url":row["endpoint"]}}})

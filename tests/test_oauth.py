@@ -320,3 +320,28 @@ def test_bridge_loopback_and_parallel_refresh(users,tmp_path,monkeypatch):
         assert rpc(hclient,values[0]).status_code==401
     with pytest.raises(native.LoginError):native.Vault("../else")
     with pytest.raises(bridge.BridgeError):bridge.main(["sync","--oauth","--a2a","--target","s_"+"a"*20])
+
+
+@pytest.mark.parametrize("suite", ["contest", "catering"])
+def test_suite_discovery_consent_and_isolated_audience(users, suite):
+    _, c, _ = users
+    path = "/mcp/" + suite
+    resource = M + path
+    b = client()
+    response = b.post(resource, json=RPC)
+    assert response.status_code == 401
+    metadata = M + oauth.PROTECTED + path
+    assert metadata in response.headers["www-authenticate"]
+    assert b.get(metadata).json()["resource"] == resource
+    h = login(b, c)
+    registered = register(b, "none")
+    _, p = query(registered, resource=resource)
+    request, info = intent(b, p)
+    assert info["tools"] and all(t["name"].startswith(suite + ".") for t in info["tools"])
+    bad = b.post(M+"/api/oauth/consent", headers=h, json=dict(request=request, tools=["session.list"], approve=True))
+    assert bad.status_code == 422
+    _, _, _, token = grant(b, c, resource=resource, tools=[suite+".catalog"])
+    secret = token["access_token"]
+    assert [t["name"] for t in rpc(b, secret, resource).json()["result"]["tools"]] == [suite + ".catalog"]
+    assert rpc(b, secret).status_code == 401
+    assert rpc(b, secret, M+"/mcp/"+("contest" if suite=="catering" else "catering")).status_code == 401

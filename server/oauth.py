@@ -9,13 +9,13 @@ from urllib.parse import urlsplit, parse_qsl, urlencode, unquote_plus
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
-from . import auth
+from . import auth, suite_catalog
 from .core import *
 
 router=APIRouter()
 MCP="https://"+auth.HOSTS["mcp"]
 ISSUER=auth.AUTH
-ENDPOINTS=("/mcp","/mcp/full")
+ENDPOINTS=("/mcp","/mcp/full",*suite_catalog.PATHS)
 RESOURCES=frozenset("https://"+auth.HOSTS[h]+path for h in ("mcp","api") for path in ENDPOINTS)
 SCOPES=("mcp","mcp.read","mcp.write","offline_access")
 METHODS=("none","client_secret_post","client_secret_basic")
@@ -54,12 +54,15 @@ def meta(data):
 @router.api_route(PROTECTED,methods=["GET","HEAD"])
 @router.api_route(PROTECTED+"/mcp",methods=["GET","HEAD"])
 @router.api_route(PROTECTED+"/mcp/full",methods=["GET","HEAD"])
+@router.api_route(PROTECTED+"/mcp/contest",methods=["GET","HEAD"])
+@router.api_route(PROTECTED+"/mcp/catering",methods=["GET","HEAD"])
 def resource_metadata(request:Request):
     protected(request)
     path=request.url.path[len(PROTECTED):] or "/mcp"
+    name=suite_catalog.SUITES.get(suite_catalog.PATHS.get(path),{}).get("title","EDone Team Space MCP")
     return meta(dict(resource="https://"+auth.host(request)+path,
         authorization_servers=[ISSUER],scopes_supported=list(SCOPES[:3]),
-        bearer_methods_supported=["header"],resource_name="EDone Team Space MCP",
+        bearer_methods_supported=["header"],resource_name=name,
         resource_documentation=MCP+"/?tab=tokens"))
 
 @router.api_route("/.well-known/oauth-authorization-server",methods=["GET","HEAD"])
@@ -125,7 +128,7 @@ def valid_scope(scope,allowed=SCOPES):
 def audience(value):
     check(isinstance(value,str) and len(value)<=500,"invalid_target")
     # Accept case differences in the scheme/host, never in a path.
-    m=re.fullmatch(r"(?i:https://)([A-Za-z0-9.-]+)(/mcp(?:/full)?)",value)
+    m=re.fullmatch(r"(?i:https://)([A-Za-z0-9.-]+)(/mcp(?:/[a-z]+)?)",value)
     check(m,"invalid_target")
     resource="https://"+m[1].lower()+m[2]
     check(resource in RESOURCES,"invalid_target")
@@ -223,8 +226,11 @@ def start(request:Request):
         auth.cookie(response,cookie_name(flow),verifier,FLOW_TTL)
         return response
 
-def allowed_tools(db,user,scope):
+def allowed_tools(db,user,scope,resource=None):
     names=Context(db,user,"mcp").allowed()
+    if resource:
+        suite=suite_catalog.PATHS.get(urlsplit(resource).path)
+        if suite:names=[n for n in names if n.startswith(suite+".")]
     words=set(scope.split())
     return sorted(n for n in names if "mcp" in words or ("mcp.write" if TOOLS[n].write else "mcp.read") in words)
 def pending(request,c,value):
@@ -247,7 +253,7 @@ def preview(request:Request):
             scope=p["scope"],resource=p["resource"],expires=rec["expires"],
             duration=GRANT_TTL if can_refresh(client,p["scope"]) else ACCESS_TTL,
             tools=[dict(name=n,description=TOOLS[n].description,write=TOOLS[n].write)
-                   for n in allowed_tools(db,c.user,p["scope"])])
+                   for n in allowed_tools(db,c.user,p["scope"],p["resource"])])
 
 class Consent(Model):
     request:Identifier
@@ -270,7 +276,7 @@ def confirm(request:Request,data:Consent):
                 audit(c,"oauth.deny",target=client["id"])
             else:
                 selected=set(data.tools)
-                require(selected and selected<=set(allowed_tools(db,c.user,p["scope"])),"请选择可用的工具，必要时刷新授权页",422)
+                require(selected and selected<=set(allowed_tools(db,c.user,p["scope"],p["resource"])),"请选择可用的工具，必要时刷新授权页",422)
                 code=auth.ticket()
                 record={k:p[k] for k in ("client","redirect","resource","scope","challenge")}
                 insert(db,"oauth_codes",dict(record,hash=digest(code),uid=c.uid,tools=dump(sorted(selected)),expires=now()+CODE_TTL))
@@ -342,7 +348,7 @@ def issue(db,client,g,user):
     until=t+lifetime if fresh else g["valid_until"]
     expiry=min(t+ACCESS_TTL,until)
     check(expiry>t,"invalid_grant")
-    selected=sorted(set(parsed(g["tools"])) & set(allowed_tools(db,user,g["scope"])))
+    selected=sorted(set(parsed(g["tools"])) & set(allowed_tools(db,user,g["scope"],g["resource"])))
     check(selected,"invalid_grant")
     value="ed_oa_"+auth.ticket()
     fields=dict(digest=digest(value),prefix=value[:12],scopes=dump(selected),expires=expiry)
