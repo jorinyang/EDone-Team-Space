@@ -41,6 +41,9 @@ def test_opensource_catalog_and_details(users):
     assert call(c, "oss.list", category="不存在")["total"] == 0
     public = Path(__file__).resolve().parents[1] / "web/public"
     notices = (public / "assets/oss/NOTICE.txt").read_text(encoding="utf-8")
+    demos = {"three-js": "https://threejs.org/examples/webgl_materials_car.html",
+             "ui-ux-pro-max-skill": "https://uupm.cc/#styles"}
+    featured = {"rea", "ego-lite", "blurt", "sub2api", *demos}
     for item in items:
         entry = call(c, "oss.get", id=item["id"])
         assert entry["stars"] == item["stars"] and entry["stars_as_of"] == listed["stars_as_of"]
@@ -48,18 +51,32 @@ def test_opensource_catalog_and_details(users):
         pinned = entry["url"] + "/blob/" + entry["commit"] + "/"
         assert entry["readme"].startswith(pinned) and entry["readme"].split("/")[-1].startswith("README")
         assert re.fullmatch("[a-f0-9]{40}", entry["commit"])
-        image = entry["image"]
-        assert image["source"].startswith(pinned) and re.search("[一-龥]", image["alt"])
-        assert image["source"] in notices
-        assert image["src"] == f"/assets/oss/{item['id']}.webp"
-        preview = public / image["src"].lstrip("/")
-        data = preview.read_bytes()
-        assert data[:4] == b"RIFF" and data[8:12] == b"WEBP"
-        assert len(data) == int.from_bytes(data[4:8], "little") + 8
+        key = item["id"]
+        assert ("readme_image" in entry) == (key in featured)
+        readme = entry.get("readme_image", entry["image"])
+        assert readme["source"].startswith(pinned)
+        assert readme["src"] == f"/assets/oss/{key}.webp"
+        check_preview(public, notices, readme)
+        if key in featured:
+            image = entry["image"]
+            assert image["src"] == f"/assets/oss/{key}-feature.webp"
+            assert image["source"] != readme["source"]
+            if key in demos:
+                assert image["source"] == demos[key]
+            else:
+                assert image["source"].startswith(pinned)
+            check_preview(public, notices, image)
         assert len(entry["features"]) >= 3
         for value in [entry["audience"], entry["summary"], *entry["features"], entry["example"], entry["note"]]:
             assert re.search("[一-龥]", value)
     checked(lambda: call(c, "oss.get", id="missing"), 404)
+
+
+def check_preview(public, notices, image):
+    assert image["source"] in notices and re.search("[一-龥]", image["alt"])
+    data = (public / image["src"].lstrip("/")).read_bytes()
+    assert data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    assert len(data) == int.from_bytes(data[4:8], "little") + 8
 
 
 def test_oss_stars_refresh_keeps_previous_snapshot_on_failure(tmp_path, monkeypatch):

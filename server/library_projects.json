@@ -18,6 +18,11 @@
     "readme": "https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/README.md",
     "commit": "77dec7aae9007a5ba5b2d9c946a24c40ba80529f",
     "image": {
+      "src": "/assets/oss/rea-feature.webp",
+      "alt": "REA 追踪 Notion 的复制操作，从页面一路定位到系统剪贴板",
+      "source": "https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/docs/assets/readme/notion.jpg"
+    },
+    "readme_image": {
       "src": "/assets/oss/rea.webp",
       "alt": "REA 在对话中展示程序入口与分析依据",
       "source": "https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/docs/assets/readme/hero.jpg"
@@ -66,6 +71,11 @@
     "readme": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/README.zh-Hant.md",
     "commit": "dfb47a4fd6861a50da10e1591ea78d74fe583e1b",
     "image": {
+      "src": "/assets/oss/ui-ux-pro-max-skill-feature.webp",
+      "alt": "UI UX Pro Max 展示六种网站设计及各自的风格与配色",
+      "source": "https://uupm.cc/#styles"
+    },
+    "readme_image": {
       "src": "/assets/oss/ui-ux-pro-max-skill.webp",
       "alt": "UI UX Pro Max 设计工具与界面风格示例",
       "source": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/screenshots/website.png"
@@ -90,6 +100,11 @@
     "readme": "https://github.com/mrdoob/three.js/blob/21a2e131ee587adabae92578eedb819ff181b151/README.md",
     "commit": "21a2e131ee587adabae92578eedb819ff181b151",
     "image": {
+      "src": "/assets/oss/three-js-feature.webp",
+      "alt": "Three.js 汽车材质演示，可分别调整车漆、轮毂和玻璃的颜色",
+      "source": "https://threejs.org/examples/webgl_materials_car.html"
+    },
+    "readme_image": {
       "src": "/assets/oss/three-js.webp",
       "alt": "Three.js README 的 npm 徽章与旋转立方体示例运行截图",
       "source": "https://github.com/mrdoob/three.js/blob/21a2e131ee587adabae92578eedb819ff181b151/README.md#usage"
@@ -162,6 +177,11 @@
     "readme": "https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/README.zh-CN.md",
     "commit": "2240a0a7920fd185bbd79394d5c7a804c9892349",
     "image": {
+      "src": "/assets/oss/ego-lite-feature.webp",
+      "alt": "ego-lite 将用户和多个智能体的浏览任务分配到独立工作区",
+      "source": "https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/docs/assets/ego-lite-architecture.png"
+    },
+    "readme_image": {
       "src": "/assets/oss/ego-lite.webp",
       "alt": "ego-lite 浏览器自动化项目封面",
       "source": "https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/docs/assets/banner.png"
@@ -234,6 +254,11 @@
     "readme": "https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/README.zh-CN.md",
     "commit": "0d8daafc47ea70a7e0a4d0227333b56b75e9acd1",
     "image": {
+      "src": "/assets/oss/blurt-feature.webp",
+      "alt": "Blurt 框选结账页并圈出异常总价，同时将口述问题转成文字",
+      "source": "https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/site/assets/loops/snap-zh.mp4"
+    },
+    "readme_image": {
       "src": "/assets/oss/blurt.webp",
       "alt": "Blurt 多模态输入演示视频封面",
       "source": "https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/assets/film-poster.jpg"
@@ -282,6 +307,11 @@
     "readme": "https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/README_CN.md",
     "commit": "998890b2d8841464191cea06a297b27d39adb2f6",
     "image": {
+      "src": "/assets/oss/sub2api-feature.webp",
+      "alt": "Sub2API 按模型配置输入、输出和缓存单价，以及不同推理等级的计费倍率",
+      "source": "https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/docs/screenshots/reasoning-effort-pricing.png"
+    },
+    "readme_image": {
       "src": "/assets/oss/sub2api.webp",
       "alt": "Sub2API 模型网关标志",
       "source": "https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/assets/logo.svg"

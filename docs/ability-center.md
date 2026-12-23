@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Skill 库 | 查看来源、包内文件、调用名和脚本提示，再下载 | 在启用精选目录的环境里找女娲，核对调用名 `huashu-nuwa` |
 | MCP 服务 | 按任务查看工作单，试算业务数据，复制专用服务配置 | 在餐饮行业选择订货，修改可用库存，检查整包订货数量 |
-| 开源项目 | 默认按 GitHub Star 数降序浏览 13 个项目，按领域筛选，查看配图和使用场景 | 搜索 three.js，点开立方体大图，或通过「图片来源」查看 README 示例 |
+| 开源项目 | 默认按 GitHub Star 数降序浏览 13 个项目，按领域筛选，查看配图和使用场景 | 搜索 Three.js，点「图片来源」试用汽车材质演示，或点「查看 README 配图」对照立方体示例 |
 
 [打开离线流程图](flows.html) 后选择「能力中心」，按需求选择技能、服务或开源项目。另见[案例库的四类内容导航示例](case-sitemap.md)。
 
@@ -16,7 +16,9 @@
 
 维护目录时，使用已登录的 GitHub CLI 在仓库根目录运行 `python deployment/refresh_oss_stars.py`。脚本核对所有仓库后再写入统计值和北京时间日期。若 GitHub 查询失败，保留原统计。检查差异并随版本发布，运行中的服务无需连接 GitHub。
 
-新增项目时，在 [项目清单](../server/library_projects.json) 中填写 `image.src`、中文图注 `image.alt` 和固定提交的来源链接 `image.source`，将静态 WebP 放进 [配图目录](../web/public/assets/oss/)，同步更新[来源与署名](../web/public/assets/oss/NOTICE.txt)和 Star 统计。优先选择 README 中的封面、界面或架构图。Three.js 的 README 只有徽章和代码，配图保留了 npm 徽章并展示示例运行截图。
+首图优先展示项目界面、操作过程或实际产出。若 README 里的图只展示标志或封面，可从项目仓库、官方演示或示例中选取首图，将原配图保留在「查看 README 配图」中。切换时图注、大图和来源链接会一起更新。
+
+新增项目时，在 [项目清单](../server/library_projects.json) 中填写 `image.src`、中文图注 `image.alt` 和来源链接 `image.source`。选用仓库素材时链接到固定提交，运行截图可链接到对应的官方演示。另有 README 配图时用同样的格式填写 `readme_image`。将静态 WebP 放进 [配图目录](../web/public/assets/oss/)，同步更新[来源与署名](../web/public/assets/oss/NOTICE.txt)和 Star 统计。
 
 ## 两个独立的 MCP 服务
 
