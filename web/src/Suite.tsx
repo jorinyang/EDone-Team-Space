@@ -9,14 +9,26 @@ export function ProjectStars({stars}:{stars:number}){
   </span>
 }
 
-function ProjectPreview({image}:{image:{src:string,alt:string,source:string}}){
+type ProjectImage={src:string,alt:string,source:string}
+
+function ProjectPreview({primary,readme}:{primary:ProjectImage,readme?:ProjectImage}){
+  const [showReadme,setShowReadme]=useState(false)
   const [failed,setFailed]=useState(false)
+  const image=showReadme&&readme?readme:primary
   return <figure className="oss-preview">
     {failed?<small>配图加载失败，请通过图片来源查看。</small>:
       <a href={image.src} target="_blank" rel="noopener noreferrer" title="查看大图">
-        <img src={image.src} alt={image.alt} onError={()=>setFailed(true)}/>
+        <img key={image.src} src={image.src} alt={image.alt} onError={()=>setFailed(true)}/>
       </a>}
-    <figcaption className="spread wrap"><small>{image.alt}</small><External href={image.source}>图片来源</External></figcaption>
+    <figcaption className="spread wrap">
+      <small aria-live="polite">{image.alt}</small>
+      <span className="row">
+        {readme&&<button type="button" className="link" onClick={()=>{setFailed(false);setShowReadme(!showReadme)}}>
+          {showReadme?"返回功能图":"查看 README 配图"}
+        </button>}
+        <External href={image.source}>图片来源</External>
+      </span>
+    </figcaption>
   </figure>
 }
 
@@ -28,7 +40,7 @@ export function ProjectDetail({id,close}:{id:string,close:()=>void}){
       <div className="spread wrap"><span className="row"><ProjectStars stars={r.stars}/><Status tone="blue">{r.category}</Status>{r.topic}</span>
         <CopyBtn text={publicPath('ability',{tab:"oss",oss:id})} label="复制项目卡链接"/></div>
       <div><h2>{r.summary}</h2><p>{r.audience}</p></div>
-      {r.image&&<ProjectPreview key={r.image.src} image={r.image}/>}
+      {r.image&&<ProjectPreview key={r.image.src} primary={r.image} readme={r.readme_image}/>}
       <section className="suite-section">
         <h3>主要功能</h3>
         {r.features.map((f:string)=><p key={f}><Check size={16}/>{f}</p>)}

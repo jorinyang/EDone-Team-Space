@@ -3,6 +3,10 @@
 以下图片仅用于介绍相应项目。预览经缩放或格式转换，原作、商标与名称归各自权利人所有。
 每项列出固定提交的原图或示例、上游项目声明的许可。具体素材如有单独声明，以原作者的说明为准。
 
+rea-feature.webp  ·  morluto/rea
+https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/docs/assets/readme/notion.jpg
+README 中的 Notion 复制操作分析示例。
+
 rea.webp  ·  morluto/rea  ·  MIT
 https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/docs/assets/readme/hero.jpg
 https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/LICENSE
@@ -13,10 +17,21 @@ https://github.com/walidboulanouar/freefall/blob/296e5fd65050366608cd101fd8dc8e2
 https://github.com/walidboulanouar/freefall/blob/296e5fd65050366608cd101fd8dc8e2739c09315/LICENSE
 Copyright (c) 2026 Freefall contributors
 
+ui-ux-pro-max-skill-feature.webp  ·  nextlevelbuilder/ui-ux-pro-max-skill
+https://uupm.cc/#styles
+项目官网的六组网站设计示例与色板，截取于 2026-12-24。
+
 ui-ux-pro-max-skill.webp  ·  nextlevelbuilder/ui-ux-pro-max-skill  ·  MIT
 https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/screenshots/website.png
 https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/LICENSE
 Copyright (c) 2024 Next Level Builder
+
+three-js-feature.webp  ·  mrdoob/three.js
+https://threejs.org/examples/webgl_materials_car.html
+项目官网汽车材质演示的运行截图，截取于 2026-12-24，隐藏性能计数器并调整观察距离。
+Ferrari 458 Italia model by vicent091036
+https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6
+https://github.com/mrdoob/three.js/blob/21a2e131ee587adabae92578eedb819ff181b151/examples/webgl_materials_car.html
 
 three-js.webp  ·  mrdoob/three.js  ·  MIT
 https://github.com/mrdoob/three.js/blob/21a2e131ee587adabae92578eedb819ff181b151/README.md#usage
@@ -33,6 +48,10 @@ https://github.com/KKKKhazix/agent-autoloop/blob/750526abf22c0b457c0aad20ea3c7fb
 https://github.com/KKKKhazix/agent-autoloop/blob/750526abf22c0b457c0aad20ea3c7fb1e65653ed/LICENSE
 Copyright (c) 2026 数字生命卡兹克
 
+ego-lite-feature.webp  ·  citrolabs/ego-lite
+https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/docs/assets/ego-lite-architecture.png
+用户与各智能体独立浏览空间的架构图。
+
 ego-lite.webp  ·  citrolabs/ego-lite  ·  MIT
 https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/docs/assets/banner.png
 https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/LICENSE
@@ -48,6 +67,10 @@ https://github.com/AlephAITech/WorkBuddyGuide/blob/b55ef40a1587e148161fcaa2c51af
 https://github.com/AlephAITech/WorkBuddyGuide/blob/b55ef40a1587e148161fcaa2c51afe09594cf2c7/LICENSE
 Copyright (c) 2026 WorkBuddy Guide Contributors
 
+blurt-feature.webp  ·  AGIHunt/blurt
+https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/site/assets/loops/snap-zh.mp4
+项目官网中文截图标注演示的第 8 秒。
+
 blurt.webp  ·  AGIHunt/blurt  ·  MIT
 https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/assets/film-poster.jpg
 https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/LICENSE
@@ -59,6 +82,10 @@ https://github.com/openbot-hub/openbot/blob/dca6f681c05bb365483982654b9c8703dee3
 https://polyformproject.org/licenses/noncommercial/1.0.0/
 Required Notice: Copyright 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością.
 Required Notice: For a commercial license, contact licenses@openbot.run.
+
+sub2api-feature.webp  ·  Wei-Shaw/sub2api
+https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/docs/screenshots/reasoning-effort-pricing.png
+上游文档的渠道定价界面截图。
 
 sub2api.webp  ·  Wei-Shaw/sub2api  ·  LGPL-3.0
 https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/assets/logo.svg
