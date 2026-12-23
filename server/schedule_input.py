@@ -13,7 +13,16 @@ Year=Annotated[int,Field(ge=1900,le=2200)]
 Encoded=Annotated[RawText,Field(max_length=11184812)]
 Text=Annotated[RawText,Field(max_length=250000)]
 Name=Annotated[str,Field(max_length=200)]
-Day=Annotated[str,Field(max_length=50)]
+
+def local_minute(value:str)->str:
+    # Project previews display local timestamps with a space. Canonicalize at
+    # the shared input boundary, before matching, conflict checks and signing.
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}",value):
+        return value.replace(" ","T")
+    return value
+
+Day=Annotated[str,Field(max_length=50),AfterValidator(local_minute)]
+
 class Task(Model):
     title:Name=""
     person:Name=""

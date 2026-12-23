@@ -191,3 +191,26 @@ def test_withdrawn_checklist_invalidates_pending_schedule(planner):
         call(editor,"project.apply",**args,revision=plan["revision"],fingerprint=plan["fingerprint"],
              selected=[1],confirm=True)
     assert not call(editor,"project.get",id=pid)["items"]
+
+def test_corrected_schedule_accepts_exact_displayed_local_minutes(planner):
+    _,_,ed,pid=planner
+    row=dict(title="补充核对",phase="回访",person="甲",ref="visit",
+             start="2027-03-01 09:10",end="2027-03-01 10:11")
+    canonical={**row,"start":"2027-03-01T09:10","end":"2027-03-01T10:11"}
+    def plan(task):return call(ed,'project.plan',project_id=pid,tasks=[task])
+    ready=plan(row)
+    assert ready['items'][0]['selectable']
+    assert ready['fingerprint']==plan(canonical)['fingerprint']
+    assert write(ed,pid,[row])['total']==1
+    saved,=call(ed,'project.get',id=pid)['items']
+    assert (saved['start'],saved['end'])==(canonical['start'],canonical['end'])
+    assert plan(row)['items'][0]['action']=='unchanged'
+    assert plan(canonical)['items'][0]['action']=='unchanged'
+
+@pytest.mark.parametrize('bad',["2027-02-29 09:10","2027-03-01 24:01","2027-03-01 09:00Z",
+                                "2027-03-01 09:10:00","2027-03-01 09:10+08:00","2027-03-01 12:00"])
+def test_corrected_times_still_require_real_ordered_local_minutes(planner,bad):
+    _,_,ed,pid=planner
+    row=dict(title="核对",phase="回访",person="甲",start=bad,end="2027-03-01 10:30")
+    item=call(ed,'project.plan',project_id=pid,tasks=[row])['items'][0]
+    assert not item['selectable'] and item['errors']
