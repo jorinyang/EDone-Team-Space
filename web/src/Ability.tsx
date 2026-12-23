@@ -1,9 +1,9 @@
 import ComputeAssist from "./ComputeAssist"
 import {Evidence,SkillReview} from "./SkillReview"
 import {useState,useEffect} from 'react'
-import {Archive,ArrowRight,ArrowUpRight,BookOpen,Box,Boxes,Check,CheckCircle2,ChevronRight,CloudDownload,Code2,Copy,Download,ExternalLink,File,FileText,Folder,FunctionSquare,Globe,Info,KeyRound,Layers3,Link2,Plus,Plug,PlugZap,Search,Server,ShieldCheck,Terminal,Trash2,Upload,UserRound,X} from 'lucide-react'
+import {Archive,ArrowRight,ArrowUpRight,BookOpen,Box,Boxes,Check,CheckCircle2,ChevronRight,CloudDownload,Copy,Download,ExternalLink,File,FileText,Folder,FunctionSquare,Globe,Info,KeyRound,Layers3,Link2,Plus,Plug,PlugZap,Search,Server,ShieldCheck,Terminal,Trash2,Upload,UserRound,X} from 'lucide-react'
 import {api,Btn,call,can,changeParams,cls,CopyBtn,Empty,External,Feedback,Field,formVals,IconBtn,linkTo,Markdown,Mono,Obj,param,publicPath,SearchBox,Sheet,Status,Tabs,textDate,useApp,useAction,useDebounce,useTool,Pager,fmt,bytes} from "./lib"
-import {ProjectDetail,Suite} from "./Suite"
+import {ProjectDetail,ProjectStars,Suite} from "./Suite"
 import "./ability.css"
 async function content(file:File){
   if(file.size>16*1024*1024+65536)throw Error('压缩包过大，请控制在 16 MiB 以内')
@@ -124,7 +124,8 @@ function Catalog({tab,switchTab}:{tab:string,switchTab:(tab:string)=>void}){
   function removed(){toast('已从共享中心撤下');choose('');state.refresh()}
   function query(v:string){Q(v);O(0);changeParams({q:v})}
   return <div className="abilities">
-    <div className="heading"><div><h1>能力共享中心</h1><p>{skill?'下载可复用的技能包，安装前查看文件和脚本。':mcp?'按任务选择服务，查看工作单、试算示例或复制接入配置。':'用中文了解项目能做什么，查看适用场景和原版 README。'}</p></div>
+    <div className="heading"><div><h1>能力共享中心</h1><p>{skill?'下载可复用的技能包，安装前查看文件和脚本。':mcp?'按任务选择服务，查看工作单、试算示例或复制接入配置。':
+      <>按 GitHub Star 数从高到低排列{state.data?.stars_as_of&&`（截至 ${state.data.stars_as_of}）`}，点击项目查看配图和使用场景。</>}</p></div>
       <div className="actions">{skill&&canReview&&<Btn onClick={()=>reviewing(true)}>用途复核</Btn>}
       {!oss&&can(me,skill?'skill.upload':'connector.publish')&&<Btn icon={skill?Upload:Plus} tone="primary" onClick={()=>H(true)}>{skill?'上传 Skill':'发布 MCP'}</Btn>}</div></div>
     <Tabs active={tab} items={[["skill","Skill 库"],["mcp","MCP 服务"],["oss","开源项目"]]} choose={switchTab}/>
@@ -143,7 +144,7 @@ function Catalog({tab,switchTab}:{tab:string,switchTab:(tab:string)=>void}){
     </Feedback>}
     <div className={cls("ability-grid",mcp&&"suite-grid")}>{state.data?.items.map((r:Obj)=>(
       <button className="panel skill-card" key={r.id} onClick={()=>choose(r.id)} disabled={!can(me,skill?"skill.manifest":field+".get")}>
-        <div className="spread"><span className={cls('skill-ico',r.script&&'code',r.suite)}>{oss?<Code2 size={20}/>:mcp?<PlugZap size={21}/>:r.script?<Terminal size={19}/>:<Boxes size={20}/>}</span>
+        <div className="spread">{oss?<ProjectStars stars={r.stars}/>:<span className={cls('skill-ico',r.script&&'code',r.suite)}>{mcp?<PlugZap size={21}/>:r.script?<Terminal size={19}/>:<Boxes size={20}/>}</span>}
           <div className="row">{oss&&<Status tone="blue">{r.category}</Status>}{r.builtin&&<Status tone="green">内置套件</Status>}{r.verified&&<Status tone="green">团队精品</Status>}{r.restricted&&<Status tone="amber">受限</Status>}{r.script&&<Status tone="amber">含脚本</Status>}<ArrowUpRight size={16}/></div></div>
         <h3>{oss?r.name:r.title}</h3>
         <p className="clamp">{oss?r.summary:r.description}</p>

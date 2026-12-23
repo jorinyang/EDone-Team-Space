@@ -90,8 +90,8 @@
 | `connector.list` | 发现团队登记的 MCP 入口，使用前请核实来源与授权范围。 | 无 | 全部 | 读取 | 可用 |
 | `connector.publish` | 向团队发布一个 HTTPS MCP 入口及使用说明，仅登记服务，不转发令牌、不连接未审核的工具。MCP 需 agent 和 device。 | `title`、`endpoint`、`description`、`instructions`、`confirm_team`、`agent`、`device` | 全部 | 写入 | — |
 | `connector.withdraw` | 撤下自己发布的 MCP 服务条目。 | `id` | 全部 | 写入 | — |
-| `oss.get` | 读取开源项目的中文功能说明、试用场景、使用边界和对应版本 README 链接。 | `id` | 全部 | 读取 | 可用 |
-| `oss.list` | 按名称、用途、仓库或分类搜索开源项目的中文版功能说明。仅提供资料，不安装。 | 无 | 全部 | 读取 | 可用 |
+| `oss.get` | 读取开源项目的 GitHub Star 数、中文功能说明、试用场景、使用边界、README 配图及原文链接。 | `id` | 全部 | 读取 | 可用 |
+| `oss.list` | 按名称、用途、仓库或分类搜索开源项目，按 GitHub Star 数从高到低返回，附统计日期。 | 无 | 全部 | 读取 | 可用 |
 | `skill.download` | 下载经过逐文件校验的 Skill 压缩包。可使用带令牌的 URL 或要求内联 Base64。 | `id` | 全部 | 读取 | — |
 | `skill.list` | 查看已发布的 Skill，按来源、团队精品或待核实筛选。不会运行包内脚本。 | 无 | 全部 | 读取 | 可用 |
 | `skill.manifest` | 获取 Skill 的原始 frontmatter、文件资源 URI、字节数与 SHA-256。 | `id` | 全部 | 读取 | — |

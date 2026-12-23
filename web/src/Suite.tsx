@@ -1,15 +1,34 @@
 import {useState} from "react"
-import {ArrowRight, Check, Play} from "lucide-react"
-import {Btn,call,can,CopyBtn,Empty,External,Feedback,linkTo,Mono,Obj,publicPath,SearchBox,Sheet,Status,Tabs,useAction,useApp,useDebounce,useTool} from "./lib"
+import {ArrowRight, Check, Play, Star} from "lucide-react"
+import {Btn,call,can,CopyBtn,Empty,External,Feedback,fmt,linkTo,Mono,Obj,publicPath,SearchBox,Sheet,Status,Tabs,useAction,useApp,useDebounce,useTool} from "./lib"
+
+export function ProjectStars({stars}:{stars:number}){
+  if(!Number.isInteger(stars))return null
+  return <span className="oss-stars" role="img" aria-label={`GitHub Star 数 ${fmt(stars)}`}>
+    <Star size={16} aria-hidden="true"/>{fmt(stars)}
+  </span>
+}
+
+function ProjectPreview({image}:{image:{src:string,alt:string,source:string}}){
+  const [failed,setFailed]=useState(false)
+  return <figure className="oss-preview">
+    {failed?<small>配图加载失败，请通过图片来源查看。</small>:
+      <a href={image.src} target="_blank" rel="noopener noreferrer" title="查看大图">
+        <img src={image.src} alt={image.alt} onError={()=>setFailed(true)}/>
+      </a>}
+    <figcaption className="spread wrap"><small>{image.alt}</small><External href={image.source}>图片来源</External></figcaption>
+  </figure>
+}
 
 export function ProjectDetail({id,close}:{id:string,close:()=>void}){
   const source=useTool("oss.get",{id}),r=source.data
   return <Sheet wide title={r?.name||"开源项目"} subtitle="开源项目 · 中文功能说明" onClose={close}>
     <Feedback state={source}/>
     {r&&<article className="stack oss-readme">
-      <div className="spread wrap"><span className="row"><Status tone="blue">{r.category}</Status>{r.topic}</span>
+      <div className="spread wrap"><span className="row"><ProjectStars stars={r.stars}/><Status tone="blue">{r.category}</Status>{r.topic}</span>
         <CopyBtn text={publicPath('ability',{tab:"oss",oss:id})} label="复制项目卡链接"/></div>
-      <h2>{r.summary}</h2><p>{r.audience}</p>
+      <div><h2>{r.summary}</h2><p>{r.audience}</p></div>
+      {r.image&&<ProjectPreview key={r.image.src} image={r.image}/>}
       <section className="suite-section">
         <h3>主要功能</h3>
         {r.features.map((f:string)=><p key={f}><Check size={16}/>{f}</p>)}
@@ -18,7 +37,7 @@ export function ProjectDetail({id,close}:{id:string,close:()=>void}){
       <div><h3>使用前留意</h3><p>{r.note}</p></div>
       <div className="spread wrap"><strong>{r.repo}</strong>
         <div className="row wrap"><External href={r.readme}>查看原版 README</External><External href={r.url}>GitHub 仓库</External></div></div>
-      <small>依据提交 {r.commit.slice(0,10)} 的 README 整理。试用场景为团队建议，安装和许可请查看原项目。</small>
+      <small>{r.stars_as_of&&`GitHub Star 数统计于 ${r.stars_as_of}。`}依据提交 {r.commit.slice(0,10)} 的 README 整理。试用场景为团队建议，安装和许可请查看原项目。{r.image&&<a className="link" href="/assets/oss/NOTICE.txt" target="_blank" rel="noopener noreferrer">配图署名</a>}</small>
     </article>}
   </Sheet>
 }

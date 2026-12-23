@@ -16,7 +16,12 @@
     "repo": "morluto/rea",
     "url": "https://github.com/morluto/rea",
     "readme": "https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/README.md",
-    "commit": "77dec7aae9007a5ba5b2d9c946a24c40ba80529f"
+    "commit": "77dec7aae9007a5ba5b2d9c946a24c40ba80529f",
+    "image": {
+      "src": "/assets/oss/rea.webp",
+      "alt": "REA 在对话中展示程序入口与分析依据",
+      "source": "https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/docs/assets/readme/hero.jpg"
+    }
   },
   {
     "id": "freefall",
@@ -35,7 +40,12 @@
     "repo": "walidboulanouar/freefall",
     "url": "https://github.com/walidboulanouar/freefall",
     "readme": "https://github.com/walidboulanouar/freefall/blob/296e5fd65050366608cd101fd8dc8e2739c09315/README.md",
-    "commit": "296e5fd65050366608cd101fd8dc8e2739c09315"
+    "commit": "296e5fd65050366608cd101fd8dc8e2739c09315",
+    "image": {
+      "src": "/assets/oss/freefall.webp",
+      "alt": "Freefall 根据语音指令在通讯录中查找联系人",
+      "source": "https://github.com/walidboulanouar/freefall/blob/296e5fd65050366608cd101fd8dc8e2739c09315/assets/freefall-readme-hero-light.png"
+    }
   },
   {
     "id": "ui-ux-pro-max-skill",
@@ -54,7 +64,12 @@
     "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
     "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
     "readme": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/README.zh-Hant.md",
-    "commit": "dfb47a4fd6861a50da10e1591ea78d74fe583e1b"
+    "commit": "dfb47a4fd6861a50da10e1591ea78d74fe583e1b",
+    "image": {
+      "src": "/assets/oss/ui-ux-pro-max-skill.webp",
+      "alt": "UI UX Pro Max 设计工具与界面风格示例",
+      "source": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/screenshots/website.png"
+    }
   },
   {
     "id": "three-js",
@@ -73,7 +88,12 @@
     "repo": "mrdoob/three.js",
     "url": "https://github.com/mrdoob/three.js",
     "readme": "https://github.com/mrdoob/three.js/blob/21a2e131ee587adabae92578eedb819ff181b151/README.md",
-    "commit": "21a2e131ee587adabae92578eedb819ff181b151"
+    "commit": "21a2e131ee587adabae92578eedb819ff181b151",
+    "image": {
+      "src": "/assets/oss/three-js.webp",
+      "alt": "Three.js README 的 npm 徽章与旋转立方体示例运行截图",
+      "source": "https://github.com/mrdoob/three.js/blob/21a2e131ee587adabae92578eedb819ff181b151/README.md#usage"
+    }
   },
   {
     "id": "archify",
@@ -92,7 +112,12 @@
     "repo": "tt-a1i/archify",
     "url": "https://github.com/tt-a1i/archify",
     "readme": "https://github.com/tt-a1i/archify/blob/bca5338f3ebe355b2c99fa9d6012dd661fe83450/README_ZH.md",
-    "commit": "bca5338f3ebe355b2c99fa9d6012dd661fe83450"
+    "commit": "bca5338f3ebe355b2c99fa9d6012dd661fe83450",
+    "image": {
+      "src": "/assets/oss/archify.webp",
+      "alt": "Archify 生成的交互式系统架构图",
+      "source": "https://github.com/tt-a1i/archify/blob/bca5338f3ebe355b2c99fa9d6012dd661fe83450/docs/assets/archify-readme-hero.png"
+    }
   },
   {
     "id": "agent-autoloop",
@@ -111,7 +136,12 @@
     "repo": "KKKKhazix/agent-autoloop",
     "url": "https://github.com/KKKKhazix/agent-autoloop",
     "readme": "https://github.com/KKKKhazix/agent-autoloop/blob/750526abf22c0b457c0aad20ea3c7fb1e65653ed/README.md",
-    "commit": "750526abf22c0b457c0aad20ea3c7fb1e65653ed"
+    "commit": "750526abf22c0b457c0aad20ea3c7fb1e65653ed",
+    "image": {
+      "src": "/assets/oss/agent-autoloop.webp",
+      "alt": "Agent Autoloop 的调度内核、事件来源、智能体与通知插件",
+      "source": "https://github.com/KKKKhazix/agent-autoloop/blob/750526abf22c0b457c0aad20ea3c7fb1e65653ed/docs/architecture.svg"
+    }
   },
   {
     "id": "ego-lite",
@@ -130,7 +160,12 @@
     "repo": "citrolabs/ego-lite",
     "url": "https://github.com/citrolabs/ego-lite",
     "readme": "https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/README.zh-CN.md",
-    "commit": "2240a0a7920fd185bbd79394d5c7a804c9892349"
+    "commit": "2240a0a7920fd185bbd79394d5c7a804c9892349",
+    "image": {
+      "src": "/assets/oss/ego-lite.webp",
+      "alt": "ego-lite 浏览器自动化项目封面",
+      "source": "https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/docs/assets/banner.png"
+    }
   },
   {
     "id": "project-graph",
@@ -148,8 +183,13 @@
     "note": "这是独立桌面工具。共享前检查节点中的附件和引用，项目许可范围请查看仓库原文。",
     "repo": "graphif/project-graph",
     "url": "https://github.com/graphif/project-graph",
-    "readme": "https://github.com/graphif/project-graph/blob/f42560719c192e3aad6a50033da7743826350e62/README.md",
-    "commit": "f42560719c192e3aad6a50033da7743826350e62"
+    "readme": "https://github.com/graphif/project-graph/blob/f42560719c192e3aad6a50033da7743826350e62/app/README.md",
+    "commit": "f42560719c192e3aad6a50033da7743826350e62",
+    "image": {
+      "src": "/assets/oss/project-graph.webp",
+      "alt": "Project Graph 节点画布与分组关系演示截图",
+      "source": "https://github.com/graphif/project-graph/blob/f42560719c192e3aad6a50033da7743826350e62/docs/assets/readme/canvas.gif"
+    }
   },
   {
     "id": "workbuddyguide",
@@ -168,7 +208,12 @@
     "repo": "AlephAITech/WorkBuddyGuide",
     "url": "https://github.com/AlephAITech/WorkBuddyGuide",
     "readme": "https://github.com/AlephAITech/WorkBuddyGuide/blob/b55ef40a1587e148161fcaa2c51afe09594cf2c7/README.md",
-    "commit": "b55ef40a1587e148161fcaa2c51afe09594cf2c7"
+    "commit": "b55ef40a1587e148161fcaa2c51afe09594cf2c7",
+    "image": {
+      "src": "/assets/oss/workbuddyguide.webp",
+      "alt": "WorkBuddy 蓝皮书首页与学习入口",
+      "source": "https://github.com/AlephAITech/WorkBuddyGuide/blob/b55ef40a1587e148161fcaa2c51afe09594cf2c7/assets/workbuddy-guide-banner.png"
+    }
   },
   {
     "id": "blurt",
@@ -187,7 +232,12 @@
     "repo": "AGIHunt/blurt",
     "url": "https://github.com/AGIHunt/blurt",
     "readme": "https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/README.zh-CN.md",
-    "commit": "0d8daafc47ea70a7e0a4d0227333b56b75e9acd1"
+    "commit": "0d8daafc47ea70a7e0a4d0227333b56b75e9acd1",
+    "image": {
+      "src": "/assets/oss/blurt.webp",
+      "alt": "Blurt 多模态输入演示视频封面",
+      "source": "https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/assets/film-poster.jpg"
+    }
   },
   {
     "id": "openbot",
@@ -206,7 +256,12 @@
     "repo": "openbot-hub/openbot",
     "url": "https://github.com/openbot-hub/openbot",
     "readme": "https://github.com/openbot-hub/openbot/blob/dca6f681c05bb365483982654b9c8703dee34c62/README.md",
-    "commit": "dca6f681c05bb365483982654b9c8703dee34c62"
+    "commit": "dca6f681c05bb365483982654b9c8703dee34c62",
+    "image": {
+      "src": "/assets/oss/openbot.webp",
+      "alt": "OpenBot 中多个智能体在共享频道讨论发布计划",
+      "source": "https://github.com/openbot-hub/openbot/blob/dca6f681c05bb365483982654b9c8703dee34c62/apps/auth-api/public/openbot-demo.png"
+    }
   },
   {
     "id": "sub2api",
@@ -225,7 +280,12 @@
     "repo": "Wei-Shaw/sub2api",
     "url": "https://github.com/Wei-Shaw/sub2api",
     "readme": "https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/README_CN.md",
-    "commit": "998890b2d8841464191cea06a297b27d39adb2f6"
+    "commit": "998890b2d8841464191cea06a297b27d39adb2f6",
+    "image": {
+      "src": "/assets/oss/sub2api.webp",
+      "alt": "Sub2API 模型网关标志",
+      "source": "https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/assets/logo.svg"
+    }
   },
   {
     "id": "sag-wiki",
@@ -244,6 +304,11 @@
     "repo": "Zleap-AI/SAG-Wiki",
     "url": "https://github.com/Zleap-AI/SAG-Wiki",
     "readme": "https://github.com/Zleap-AI/SAG-Wiki/blob/d127a7cac741b7ed7f25f18cf255bf8f10d64947/README-CN.md",
-    "commit": "d127a7cac741b7ed7f25f18cf255bf8f10d64947"
+    "commit": "d127a7cac741b7ed7f25f18cf255bf8f10d64947",
+    "image": {
+      "src": "/assets/oss/sag-wiki.webp",
+      "alt": "SAG-Wiki 搜索结果及高亮显示的文档原文",
+      "source": "https://github.com/Zleap-AI/SAG-Wiki/blob/d127a7cac741b7ed7f25f18cf255bf8f10d64947/docs/assets/readme/product-search-cn.png"
+    }
   }
 ]

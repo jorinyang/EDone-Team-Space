@@ -1,0 +1,119 @@
+开源项目详情配图 · 来源与署名
+
+以下图片仅用于介绍相应项目。预览经缩放或格式转换，原作、商标与名称归各自权利人所有。
+每项列出固定提交的原图或示例、上游项目声明的许可。具体素材如有单独声明，以原作者的说明为准。
+
+rea.webp  ·  morluto/rea  ·  MIT
+https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/docs/assets/readme/hero.jpg
+https://github.com/morluto/rea/blob/77dec7aae9007a5ba5b2d9c946a24c40ba80529f/LICENSE
+Copyright (c) 2026 morluto
+
+freefall.webp  ·  walidboulanouar/freefall  ·  MIT
+https://github.com/walidboulanouar/freefall/blob/296e5fd65050366608cd101fd8dc8e2739c09315/assets/freefall-readme-hero-light.png
+https://github.com/walidboulanouar/freefall/blob/296e5fd65050366608cd101fd8dc8e2739c09315/LICENSE
+Copyright (c) 2026 Freefall contributors
+
+ui-ux-pro-max-skill.webp  ·  nextlevelbuilder/ui-ux-pro-max-skill  ·  MIT
+https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/screenshots/website.png
+https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/dfb47a4fd6861a50da10e1591ea78d74fe583e1b/LICENSE
+Copyright (c) 2024 Next Level Builder
+
+three-js.webp  ·  mrdoob/three.js  ·  MIT
+https://github.com/mrdoob/three.js/blob/21a2e131ee587adabae92578eedb819ff181b151/README.md#usage
+https://github.com/mrdoob/three.js/blob/21a2e131ee587adabae92578eedb819ff181b151/LICENSE
+Copyright © 2010-2026 three.js authors
+README 的 npm 徽章 https://img.shields.io/npm/v/three 与 Usage 示例的运行截图（three 0.188.0）。
+
+archify.webp  ·  tt-a1i/archify  ·  Apache-2.0
+https://github.com/tt-a1i/archify/blob/bca5338f3ebe355b2c99fa9d6012dd661fe83450/docs/assets/archify-readme-hero.png
+https://github.com/tt-a1i/archify/blob/bca5338f3ebe355b2c99fa9d6012dd661fe83450/LICENSE
+
+agent-autoloop.webp  ·  KKKKhazix/agent-autoloop  ·  MIT
+https://github.com/KKKKhazix/agent-autoloop/blob/750526abf22c0b457c0aad20ea3c7fb1e65653ed/docs/architecture.svg
+https://github.com/KKKKhazix/agent-autoloop/blob/750526abf22c0b457c0aad20ea3c7fb1e65653ed/LICENSE
+Copyright (c) 2026 数字生命卡兹克
+
+ego-lite.webp  ·  citrolabs/ego-lite  ·  MIT
+https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/docs/assets/banner.png
+https://github.com/citrolabs/ego-lite/blob/2240a0a7920fd185bbd79394d5c7a804c9892349/LICENSE
+Copyright (c) 2026 CitroLabs
+
+project-graph.webp  ·  graphif/project-graph  ·  GPL-3.0 (app)
+https://github.com/graphif/project-graph/blob/f42560719c192e3aad6a50033da7743826350e62/docs/assets/readme/canvas.gif
+https://github.com/graphif/project-graph/blob/f42560719c192e3aad6a50033da7743826350e62/app/LICENSE
+README 画布演示的第 23 帧。原始视频 https://assets.graphif.dev/videos/scale.webm
+
+workbuddyguide.webp  ·  AlephAITech/WorkBuddyGuide  ·  MIT
+https://github.com/AlephAITech/WorkBuddyGuide/blob/b55ef40a1587e148161fcaa2c51afe09594cf2c7/assets/workbuddy-guide-banner.png
+https://github.com/AlephAITech/WorkBuddyGuide/blob/b55ef40a1587e148161fcaa2c51afe09594cf2c7/LICENSE
+Copyright (c) 2026 WorkBuddy Guide Contributors
+
+blurt.webp  ·  AGIHunt/blurt  ·  MIT
+https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/assets/film-poster.jpg
+https://github.com/AGIHunt/blurt/blob/0d8daafc47ea70a7e0a4d0227333b56b75e9acd1/LICENSE
+Copyright (c) 2026 blurt contributors
+
+openbot.webp  ·  openbot-hub/openbot  ·  PolyForm Noncommercial 1.0.0
+https://github.com/openbot-hub/openbot/blob/dca6f681c05bb365483982654b9c8703dee34c62/apps/auth-api/public/openbot-demo.png
+https://github.com/openbot-hub/openbot/blob/dca6f681c05bb365483982654b9c8703dee34c62/LICENSE
+https://polyformproject.org/licenses/noncommercial/1.0.0/
+Required Notice: Copyright 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością.
+Required Notice: For a commercial license, contact licenses@openbot.run.
+
+sub2api.webp  ·  Wei-Shaw/sub2api  ·  LGPL-3.0
+https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/assets/logo.svg
+https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/LICENSE
+
+sag-wiki.webp  ·  Zleap-AI/SAG-Wiki  ·  MIT
+https://github.com/Zleap-AI/SAG-Wiki/blob/d127a7cac741b7ed7f25f18cf255bf8f10d64947/docs/assets/readme/product-search-cn.png
+https://github.com/Zleap-AI/SAG-Wiki/blob/d127a7cac741b7ed7f25f18cf255bf8f10d64947/LICENSE
+Copyright (c) 2026 sag contributors
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Archify NOTICE
+
+Archify
+Copyright (c) 2026 tt-a1i (Archify)
+Copyright (c) 2025 Cocoon AI
+
+Archify is distributed under the Apache License, Version 2.0 (LICENSE),
+except where a file, package manifest, or third-party notice specifies otherwise.
+The separately versioned DeepSeek Harness adapter remains MIT; its bundled
+Skill retains the license of the immutable source selected in release.json.
+
+Code and contributions received under the MIT License through pre-transition
+commit 82c7e0f089a02a4d514714adf37dc2061682da5f remain available under their
+original terms. Previously published releases keep their existing licenses. The complete historical MIT
+copyright and permission notice is preserved in LICENSE-MIT. This transition
+does not revoke existing MIT grants or assert a new patent grant on behalf
+of historical contributors.
+
+Archify originated from Cocoon-AI/architecture-diagram-generator:
+https://github.com/Cocoon-AI/architecture-diagram-generator
+
+Third-party components retain their own licenses; see THIRD_PARTY_NOTICES.md
+and the license files beside those components. Names and logos do not imply
+official endorsement, and the software license grants no general trademark
+permission.
+
+These software licenses cover Archify's embedded runtime and templates, not
+ownership of a user's authored content, business data, or source repository.

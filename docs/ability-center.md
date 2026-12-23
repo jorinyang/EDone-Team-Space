@@ -6,9 +6,17 @@
 | --- | --- | --- |
 | Skill 库 | 查看来源、包内文件、调用名和脚本提示，再下载 | 在启用精选目录的环境里找女娲，核对调用名 `huashu-nuwa` |
 | MCP 服务 | 按任务查看工作单，试算业务数据，复制专用服务配置 | 在餐饮行业选择订货，修改可用库存，检查整包订货数量 |
-| 开源项目 | 在 13 个项目中按领域筛选，查看功能、试用场景和注意事项 | 搜索 three.js，从详情返回对应提交的原版 README |
+| 开源项目 | 默认按 GitHub Star 数降序浏览 13 个项目，按领域筛选，查看配图和使用场景 | 搜索 three.js，点开立方体大图，或通过「图片来源」查看 README 示例 |
 
 [打开离线流程图](flows.html) 后选择「能力中心」，按需求选择技能、服务或开源项目。另见[案例库的四类内容导航示例](case-sitemap.md)。
+
+## 开源项目的排序与配图
+
+网页和 `oss.list` 使用同一份 [GitHub Star 统计](../server/library_stars.json)。搜索、按领域筛选和翻页时都保持降序，Star 数相同的项目按仓库全名排序。页面标明统计日期。详情页可点击配图查看大图，也可回到固定版本的 README。
+
+维护目录时，使用已登录的 GitHub CLI 在仓库根目录运行 `python deployment/refresh_oss_stars.py`。脚本核对所有仓库后再写入统计值和北京时间日期。若 GitHub 查询失败，保留原统计。检查差异并随版本发布，运行中的服务无需连接 GitHub。
+
+新增项目时，在 [项目清单](../server/library_projects.json) 中填写 `image.src`、中文图注 `image.alt` 和固定提交的来源链接 `image.source`，将静态 WebP 放进 [配图目录](../web/public/assets/oss/)，同步更新[来源与署名](../web/public/assets/oss/NOTICE.txt)和 Star 统计。优先选择 README 中的封面、界面或架构图。Three.js 的 README 只有徽章和代码，配图保留了 npm 徽章并展示示例运行截图。
 
 ## 两个独立的 MCP 服务
 

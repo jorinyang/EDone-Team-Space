@@ -2,6 +2,8 @@
 import base64
 import json
 import re
+from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -23,19 +25,63 @@ def test_opensource_catalog_and_details(users):
     c = users[1]
     listed = call(c, "oss.list")
     assert len(listed["categories"]) == 4
-    ids = [r["id"] for r in listed["items"]]
+    items = listed["items"]
+    ids = [r["id"] for r in items]
     assert len(set(ids)) == listed["total"] == 13
+    assert date.fromisoformat(listed["stars_as_of"])
+    assert all(type(r["stars"]) is int and r["stars"] >= 0 for r in items)
+    assert items == sorted(items, key=lambda r: (-r["stars"], r["repo"].casefold()))
+    assert call(c, "oss.list", limit=3, offset=2)["items"] == items[2:5]
+    for category in listed["categories"]:
+        matches = [r for r in items if r["category"] == category]
+        assert call(c, "oss.list", category=category)["items"] == matches
+    matches = call(c, "oss.list", q="a")["items"]
+    assert len(matches) > 1 and matches == [r for r in items if r in matches]
     assert call(c, "oss.list", q="Three.js")["items"][0]["id"] == "three-js"
     assert call(c, "oss.list", category="不存在")["total"] == 0
-    for key in ids:
-        entry = call(c, "oss.get", id=key)
+    public = Path(__file__).resolve().parents[1] / "web/public"
+    notices = (public / "assets/oss/NOTICE.txt").read_text(encoding="utf-8")
+    for item in items:
+        entry = call(c, "oss.get", id=item["id"])
+        assert entry["stars"] == item["stars"] and entry["stars_as_of"] == listed["stars_as_of"]
         assert entry["url"] == "https://github.com/" + entry["repo"]
-        assert entry["readme"].startswith(entry["url"] + "/blob/" + entry["commit"] + "/README")
+        pinned = entry["url"] + "/blob/" + entry["commit"] + "/"
+        assert entry["readme"].startswith(pinned) and entry["readme"].split("/")[-1].startswith("README")
         assert re.fullmatch("[a-f0-9]{40}", entry["commit"])
+        image = entry["image"]
+        assert image["source"].startswith(pinned) and re.search("[一-龥]", image["alt"])
+        assert image["source"] in notices
+        assert image["src"] == f"/assets/oss/{item['id']}.webp"
+        preview = public / image["src"].lstrip("/")
+        data = preview.read_bytes()
+        assert data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+        assert len(data) == int.from_bytes(data[4:8], "little") + 8
         assert len(entry["features"]) >= 3
         for value in [entry["audience"], entry["summary"], *entry["features"], entry["example"], entry["note"]]:
             assert re.search("[一-龥]", value)
     checked(lambda: call(c, "oss.get", id="missing"), 404)
+
+
+def test_oss_stars_refresh_keeps_previous_snapshot_on_failure(tmp_path, monkeypatch):
+    from deployment import refresh_oss_stars as sync
+
+    monkeypatch.setattr(sync, "SERVER", tmp_path)
+    (tmp_path / "library_projects.json").write_text('[{"repo":"a/b"},{"repo":"c/d"}]')
+    snapshot = tmp_path / "library_stars.json"
+    snapshot.write_text("previous")
+    replies = iter([("a/b", 0), ("c/d", -1), ("a/b", 5), ("c/d", 0)])
+
+    def metadata(command, timeout):
+        repo, stars = next(replies)
+        assert command[-1] == "repos/" + repo
+        return json.dumps(dict(full_name=repo, stargazers_count=stars)).encode()
+
+    monkeypatch.setattr(sync.subprocess, "check_output", metadata)
+    with pytest.raises(ValueError):
+        sync.refresh()
+    assert snapshot.read_text() == "previous"
+    sync.refresh()
+    assert json.loads(snapshot.read_text())["stars"] == {"a/b": 5, "c/d": 0}
 
 
 def test_directory_search_and_paging(users):

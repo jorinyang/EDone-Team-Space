@@ -33,6 +33,11 @@
 .oss-readme h2{font-size:clamp(17px,2vw,21px);line-height:1.6}
 .oss-readme p,.guide-example p,.suite-method p{color:var(--dim);line-height:1.75;margin:5px 0}
 .oss-readme .row{flex-wrap:wrap}
+.oss-stars{display:inline-flex;align-items:center;gap:6px;font-weight:620;font-variant-numeric:tabular-nums;color:var(--ink)}
+.oss-stars svg{fill:#ffce59;color:#a4660a}
+.oss-preview>a{display:grid;place-items:center;cursor:zoom-in;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--soft)}
+.oss-preview img{display:block;max-width:100%;max-height:min(52vh,480px);object-fit:contain}
+.oss-preview figcaption{margin-top:7px;font-size:12px;gap:4px 10px}
 .suite-section{display:grid;gap:10px}
 .suite-section p{display:flex;align-items:baseline;gap:10px;line-height:1.7;margin:0}
 .suite-section svg{color:var(--blue);transform:translateY(2px);flex-shrink:0}
