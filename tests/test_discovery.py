@@ -30,6 +30,15 @@ def ok(client,route,args=None,**flags):
     assert not v.get("isError"),v
     return v['structuredContent']
 
+@pytest.mark.parametrize("member", [0, 1])
+def test_rpc_throttle_is_enforced_in_each_isolated_run(users, member):
+    # TestClient uses the same remote address even for different test databases.
+    client, _ = api(users[member])
+    for _ in range(899):
+        auth.rate.use("rpc:testclient", 900)
+    assert rpc(client, "initialize").status_code == 200
+    assert rpc(client, "initialize").status_code == 429
+
 def test_lazy_startup_bytes_pagination_and_full_compatibility(users):
     admin,alice,bob=users
     m,_=api(admin)
