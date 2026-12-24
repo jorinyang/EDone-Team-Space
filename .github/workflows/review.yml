@@ -1,0 +1,52 @@
+name: Verify Codex review
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+  issue_comment:
+    types: [created, edited, deleted]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Open pull request number
+        required: true
+        type: number
+      confirmed_sha:
+        description: 安全结果未公开时，维护者已核对报告且无问题的完整提交 SHA
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: public-review-${{ github.event.pull_request.number || github.event.issue.number || inputs.number }}
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    if: >-
+      github.repository == 'jorinyang/EDone-Team-Space' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'pull_request_target' || github.event.action != 'edited' || github.event.changes.base) &&
+      (github.event_name != 'issue_comment' ||
+       (github.event.issue.pull_request && github.event.comment.user.id == 199175422))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Never check out the contributor's head or run its scripts with write access.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: .github/review
+          sparse-checkout-cone-mode: false
+      - name: Report the decision for the live PR head
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number || inputs.number }}
+          CONFIRMED_SHA: ${{ inputs.confirmed_sha }}
+        run: python3 -I .github/review/check.py "$NUMBER"
