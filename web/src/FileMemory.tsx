@@ -100,7 +100,7 @@ function Share({book,selection,close,done}:{book:Index,selection:number[],close:
           <label>有效期（小时）<input required type="number" min="1" max="720" value={hours} onChange={e=>life(e.target.value)}/></label>
         </div>
         <label>交接说明<textarea rows={3} maxLength={720} value={brief} onChange={e=>edit(e.target.value)} placeholder="仅写本轮任务范围，说明也受本次授权约束"/></label>
-        {!book.role?<label className="fm-check"><input type="checkbox" checked={forward} onChange={e=>allow(e.target.checked)}/>允许接收人再转交一次，范围和期限不得扩大</label>:
+        {!book.role?<label className="fm-check"><input type="checkbox" checked={forward} onChange={e=>allow(e.target.checked)}/>允许接收人再转交一层，下游不能继续转交，范围和期限不得扩大</label>:
           <p>最晚于 {fmt(book.expires!)} 到期。下一位接收人不能继续转交。</p>}
         <Btn tone="primary" type="submit" loading={busy} disabled={!recipient.trim()}>预览交接内容</Btn>
       </form>:<>
@@ -290,7 +290,7 @@ function Listing({tab,open,create}:{tab:PageMode,open:(id:string)=>void,create:(
       <div className="fm-summary"><div><b>{counts.removed||0} / {total}</b><p>副本已从受管工作区移除</p></div>
         <div><b>{(counts.queued||0)+(counts.received||0)}</b><p>待送达或待确认</p></div>
         <div><b>{(counts.unconfirmed||0)+(counts.blocked||0)}</b><p>受阻或不可核实</p></div></div>
-      <p className="fm-muted">停权立即生效。离线接收端下次连接时补收指令，已复制到工作区以外的内容和第三方模型历史需另行核实。</p>
+      <p className="fm-muted">以上统计包含所选方向的历史记录。停权立即生效。离线接收端下次连接时补收指令，已复制到工作区以外的内容和第三方模型历史需另行核实。</p>
     </>}
     {incoming&&<div className="fm-hint"><Inbox size={18}/>把接收编号提供给交接人。收到的资料需在受管端打开，按用途和有效期读取。</div>}
     <Feedback state={list}/>

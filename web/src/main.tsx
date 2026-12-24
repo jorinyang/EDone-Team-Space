@@ -99,6 +99,7 @@ function QuickSearch({initial,close}:{initial:string,close:()=>void}){
 }
 function flowPage(){
   if(site==='compute')return '/compute/flows#compute'
+  if(isFileMemory||isCollaboration)return '/compute/flows#'+(isFileMemory?'memory':'collab')
   const first:Partial<Record<Site,string>>={work:'meeting',kb:'evidence',case:'publish',ability:'skill',project:'project',context:'version',mcp:'oauth',courses:'class'}
   return "https://work.team.example.test/guide/flows.html#"+(isLoop?'loop':site==='kb'&&param('tab')==='minutes'?'minutes':first[site]||'meeting')
 }
@@ -106,11 +107,11 @@ function Support({close}:{close:()=>void}){
   const {me}=useApp()
   return <Sheet title="使用指南" onClose={close} subtitle="EDone Team Space">
     <div className="stack guide">
-      {me.guide&&<section className="note stack">
-        <strong>跟着视频操作</strong>
-        <p>按任务找步骤。点选步骤，可以从对应画面继续看。</p>
+      {(me.guide||isFileMemory||isCollaboration)&&<section className="note stack">
+        <strong>按任务查找操作步骤</strong>
+        <p>点选图中步骤，查看操作说明和权限要求。</p>
         <div className="actions">
-          <a className="link" target="_blank" rel="noopener" href="https://work.team.example.test/guide/">打开视频手册 <ArrowUpRight size={15}/></a>
+          {me.guide&&<a className="link" target="_blank" rel="noopener" href="https://work.team.example.test/guide/">打开视频手册 <ArrowUpRight size={15}/></a>}
           <a className="link" target="_blank" rel="noopener" href={flowPage()}>探索协作流程 <ArrowUpRight size={15}/></a>
         </div>
       </section>}
@@ -154,7 +155,7 @@ function Sidebar({account,help,hide}:{account:()=>void,help:()=>void,hide:()=>vo
           return <a key={name} href={linkTo(name)} aria-current={sel?'page':undefined} className={cls('rail-link',sel&&'active')}><I size={18}/>{domains[name].short}{name==='courses'&&<ArrowUpRight className="trailing" size={14}/>}</a>})}
       </nav>)}
       {can(me,'spec.list')&&<a className={cls('rail-link',isLoop&&'active')} href={linkTo('mcp',{tab:'loops'})}><Workflow size={18}/>标准与工作流</a>}
-      {(me.guide||site==='compute')&&<a className="rail-link" href={flowPage()} target="_blank" rel="noopener"><Network size={18}/>协作流程图<ArrowUpRight className="trailing" size={14}/></a>}
+      {(me.guide||site==='compute'||isFileMemory||isCollaboration)&&<a className="rail-link" href={flowPage()} target="_blank" rel="noopener"><Network size={18}/>协作流程图<ArrowUpRight className="trailing" size={14}/></a>}
     </div>
     <div className="rail-footer">
       <button className="rail-link" onClick={help}><CircleHelp size={18}/>使用指南</button>
