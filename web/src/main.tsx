@@ -12,6 +12,9 @@ const Library=lazy(()=>import('./Library'))
 const Gallery=lazy(()=>import('./Gallery'))
 const Projects=lazy(()=>import('./Projects'))
 const Collaboration=lazy(()=>import('./Collaboration'))
+import Receiver from './Receiver'
+const FileMemory=lazy(()=>import('./FileMemory'))
+const isFileMemory=site==="work"&&param("tab")==="memory"
 const isCollaboration=site==='work'&&param('tab')==='collab'
 const ContextMap=lazy(()=>import('./Map'))
 const Ability=lazy(()=>import('./Ability'))
@@ -25,7 +28,8 @@ const navGroups: [string,Site[]][]=[
 const isLoop=site==="mcp"&&param("tab")==="loops"
 function MainPage(){
   const {me}=useApp()
-  if(isCollaboration)return can(me,"collab.list")?<Collaboration/>:<Empty title="没有协作权限" hint="请核对账号的协作权限。"/>
+  if(isFileMemory)return <Receiver key={me.id}><FileMemory/></Receiver>
+  if(isCollaboration)return can(me,"collab.list")?<Receiver key={me.id}><Collaboration/></Receiver>:<Empty title="没有协作权限" hint="请核对账号的协作权限。"/>
   if(isLoop)return <Loops/>
   switch(site){
     case 'work':return <Home/>
@@ -143,7 +147,10 @@ function Sidebar({account,help,hide}:{account:()=>void,help:()=>void,hide:()=>vo
         {heading==="业务协作"&&can(me,"collab.list")&&<a href={linkTo("work",{tab:"collab"})} onClick={hide}
           aria-current={isCollaboration?"page":undefined} className={cls("rail-link",isCollaboration&&"active")}>
           <Network size={18}/>智能体协作</a>}
-        {items.filter(name=>name!=='compute'||showCompute(me)).map(name=>{const I=domains[name].icon,sel=name===site&&!isLoop&&!isCollaboration
+        {heading==="业务协作"&&can(me,"memory.books")&&<a href={linkTo("work",{tab:"memory"})} onClick={hide}
+          aria-current={isFileMemory?"page":undefined} className={cls("rail-link",isFileMemory&&"active")}>
+          <BookOpen size={18}/>文件记忆</a>}
+        {items.filter(name=>name!=='compute'||showCompute(me)).map(name=>{const I=domains[name].icon,sel=name===site&&!isLoop&&!isCollaboration&&!isFileMemory
           return <a key={name} href={linkTo(name)} aria-current={sel?'page':undefined} className={cls('rail-link',sel&&'active')}><I size={18}/>{domains[name].short}{name==='courses'&&<ArrowUpRight className="trailing" size={14}/>}</a>})}
       </nav>)}
       {can(me,'spec.list')&&<a className={cls('rail-link',isLoop&&'active')} href={linkTo('mcp',{tab:'loops'})}><Workflow size={18}/>标准与工作流</a>}
@@ -189,7 +196,7 @@ function Authenticated({me,logout}:{me:Me,logout:()=>void}){
         <header className="topbar">
           <div className="crumb">
             <IconBtn title="展开导航" icon={Menu} className="mobile" onClick={()=>menu(true)}/>
-            <a href={linkTo("work")} className="desktop">EDone团队</a><ChevronRight size={14} className="desktop"/><b>{isCollaboration?'智能体协作':isLoop?'标准与工作流':domains[site].short}</b>
+            <a href={linkTo("work")} className="desktop">EDone团队</a><ChevronRight size={14} className="desktop"/><b>{isFileMemory?'文件记忆':isCollaboration?'智能体协作':isLoop?'标准与工作流':domains[site].short}</b>
           </div>
           <div className="tools">
             <button aria-label="搜索与跳转" onClick={()=>Q('')} className={site==="work"?"icon-btn mobile":"top-search"}><Search size={17}/>{site!=='work'&&<><span className="desktop">全局搜索</span><kbd className="desktop">Ctrl K</kbd></>}</button>

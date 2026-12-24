@@ -16,7 +16,7 @@ from server import access, auth
 from bridge import edone_bridge as b, edone_collab as cli, edone_native as native, edone_visible as src
 
 WINDOW = dict(window_tokens=16000, used_tokens=2000, reserve_tokens=1800)
-SCOPE = ["collab.get","collab.capabilities","collab.list","collab.packet","collab.claim",
+SCOPE = ["context.pending","context.receipt","collab.get","collab.capabilities","collab.list","collab.packet","collab.claim",
          "collab.submit","collab.signal","session.get","project.get","kb.read","session.register"]
 
 

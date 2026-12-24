@@ -827,3 +827,43 @@ def test_team_transition_during_two_deliveries(case,first,change):
             assert "版本三改为周报" in x.offer()[0]["text"]
             assert x.view()["expenses"]["attempts"]==0
     assert x.progress()==0
+
+
+@pytest.mark.parametrize("started", [True,False])
+def test_stop_execution_keeps_read_grant_and_peer(case,started):
+    x=case
+    x.issue()
+    if started:
+        x.claim()
+    params=dict(**x.key,slot="proposal",attempt=int(started),confirmed=True)
+    for who in [x.writer,x.reviewer,x.builder,x.other]:
+        with denied():co(who,"stop_run",**params)
+    with denied(409):co(x.owner,"stop_run",**dict(params,attempt=2))
+    assert co(x.owner,"stop_run",**params)["stopped"]
+    assert x.view(x.writer)["slots"][0]["stopped"]
+    if started:
+        with denied():x.submit()
+    read,args=x.offer()
+    assert read["text"] and read["read_only"]
+    with denied(409):co(x.writer,"claim",**args)
+    x.submit("demo")
+    assert x.view()["slots"][1]["content"]
+    x.issue()
+    assert not x.view()["slots"][0]["stopped"]
+    x.claim()
+
+
+def test_recall_execution_approval_does_not_revoke_results(case):
+    x=case
+    op=x.approve()
+    params=dict(**x.key,action=op["action"],confirmed=True)
+    with denied():co(x.reviewer,"cancel_action",**params)
+    with denied(409):co(x.owner,"cancel_action",**dict(params,action="wrong"))
+    co(x.owner,"cancel_action",**params)
+    with denied(409):co(x.owner,"execute",**op)
+    assert x.view()["action"]["state"]=="cancelled" and x.progress()==0
+    assert all("content" in r for r in x.view(x.reviewer)["slots"])
+    again=x.approve()
+    co(x.owner,"execute",**again)
+    with denied(409):co(x.owner,"cancel_action",**x.key,action=again["action"],confirmed=True)
+    assert x.progress()==x.goal["progress"]

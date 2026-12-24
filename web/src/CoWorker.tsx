@@ -4,7 +4,7 @@ import {Btn,bytes,call,can,errText,fmt,type Obj,Sheet,textDate,useApp} from "./l
 import {co,download,hex,hostName,readTask,short,states,ticket,type Entry,type Receipt,type Task} from "./co"
 import {Evidence} from "./CoPlan"
 
-type Bundle={read_only?:boolean,text:string,receipt:Receipt,proof:string}
+type Bundle={copy?:{id:string},read_only?:boolean,text:string,receipt:Receipt,proof:string}
 type Asset={id:string,version:number,sha:string,filename:string,size:number}
 const formats:Record<string,string>={markdown:"Markdown",text:"纯文本",html:"HTML 源文件",code:"代码",csv:"CSV"}
 export const available=(r:Entry)=>["offered","released","cancelled"].includes(r.status)
@@ -35,7 +35,7 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
   const request=useRef<{proof:string,handle:string,key:string}|null>(null)
   const local=ticket(r.actor,t.id,r.slot)
   const [cursor,advance]=useState({seq:r.seq,lease:r.lease})
-  const manual=r.host==="manual", ready=available(r), reading=t.effective==="blocked"||!!packet?.bundle.read_only
+  const manual=r.host==="manual", ready=available(r), reading=!!r.stopped||t.effective==="blocked"||!!packet?.bundle.read_only
   const window=manual?{window_tokens:351024,used_tokens:0,reserve_tokens:512}:
     {window_tokens:Number(capacity),used_tokens:Number(spent),reserve_tokens:Number(reserve)}
   const work={task:t.id,revision:t.revision,slot:r.slot,host:r.host,device,window}
@@ -64,13 +64,13 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
     // the server can confirm which tab won the race for the current run.
     if(request.current?.proof!==proof)request.current={proof,handle:crypto.randomUUID(),key:crypto.randomUUID()}
     const {handle,key}=request.current
-    sessionStorage.setItem(local,handle)
+    sessionStorage.setItem(local,handle+"."+(packet.bundle.copy?.id||""))
     await co("claim",{work,proof,projection:receipt.projection,pins:receipt.pins,confirmed:true,handle,
       target:target.trim()||undefined},key)
     toast("已领取，请在本标签页继续提交成果");done()
   }
   function lease(){
-    const handle=sessionStorage.getItem(local)
+    const handle=sessionStorage.getItem(local)?.split(".")[0]
     if(!handle||!r.run||cursor.seq==null)throw Error("请在领取的原窗口继续")
     return {id:r.run,revision:t.revision,attempt:r.attempt,seq:cursor.seq+1,handle}
   }
@@ -121,7 +121,7 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
     <form className="co co-form" onSubmit={e=>{e.preventDefault();void act(send)}}>
       <div className="co-row"><h3>{t.title} · 第 {t.revision} 版</h3><small>依据 {short(t.basis)}</small></div>
       <pre>{t.purpose}</pre>
-      {reading&&<p className="co-notice">另一项已解除授权。本项仍可核对资料，不能领取、续期、启动或交付。</p>}
+      {reading&&<p className="co-notice">{r.stopped?"负责人已停止本项执行。":"另一项已解除授权。"}本项仍可核对资料，不能领取、续期、启动或交付。</p>}
       {ready?<fieldset disabled={busy} className="co-form" onChange={reset}>
         <label>本机名称<input required value={device} maxLength={100} placeholder="为本次执行设备取名" onChange={e=>identify(e.target.value)}/></label>
         {!reading&&!can(me,"session.register")&&<label>已有私人目标会话编号<input required maxLength={100} value={target} onChange={e=>setTarget(e.target.value)} placeholder="与本次设备和执行方式匹配的会话"/></label>}

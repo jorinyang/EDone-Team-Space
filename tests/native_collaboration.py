@@ -117,8 +117,8 @@ class Fixture(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def provider(*answers):
-    with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as server:
+def provider(*answers,handler=None):
+    with ThreadingHTTPServer(("127.0.0.1",0),handler or Fixture) as server:
         server.answers = list(answers)
         server.results = []
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -136,7 +136,7 @@ class Client(bridge.Client):
         from fastapi.testclient import TestClient
         from server import app, auth, access
         super().__init__()
-        token = access.issue(person,"offline",["collab.get","collab.capabilities","collab.packet","collab.claim",
+        token = access.issue(person,"offline",["context.pending","context.receipt","collab.get","collab.capabilities","collab.packet","collab.claim",
                         "collab.signal","collab.submit","project.get","session.get","session.register",
                         "kb.read","material.download"],1)
         self.http = TestClient(app.app,base_url="https://"+auth.HOSTS["mcp"])

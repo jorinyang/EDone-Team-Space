@@ -5,7 +5,7 @@ import re
 from typing import Annotated, Literal
 from pydantic import Field
 
-from . import handoffs, projects
+from . import control, handoffs, projects
 from .core import (Identifier, Label, Limit, Model, Note, Offset, Problem, Query, RawText,
                    Revision, Title, digest, dump, found, insert, key, now, one, parsed,
                    require, rows, scalar, tool, update)
@@ -180,7 +180,7 @@ def confirm(c, goal:Goal, proof:Hash, confirmed:bool):
     return dict(id=tid, revision=version, state="active", basis=proof)
 
 
-@tool("collab.revoke", "撤回整轮披露或剥离一个执行角色，停止该引用的后续交接。不会清除先前收到的副本。", True, web_only=True)
+@tool("collab.revoke", "撤回整轮披露或剥离一个执行角色，停止后续交接并向已取件的接收端发送移除指令。请核对逐端回执。", True, web_only=True)
 def revoke(c, id:Identifier, revision:Revision, reason:Title, slot:Slot|None=None):
     t, p, slots = task_for(c, id, revision=revision)
     clean(reason)
@@ -301,7 +301,8 @@ def summary(c, t, p, slots, *, status_only=False, handles=None):
         job = getattr(goal,role)
         own = c.uid==item["actor"]
         row = dict(slot=role, host=job.host, deliverable=job.deliverable, mine=own,
-                   attempt=item["attempt"], actor=item["actor"], status="offered", detached=bool(item["detached"]))
+                   attempt=item["attempt"], actor=item["actor"], status="offered", detached=bool(item["detached"]),
+                   stopped=delivery.stopped(c,tid,v,role))
         result["slots"].append(row)
         if run:
             row.update(status=run["status"], updated=run["updated"], lease=run["lease"],
@@ -362,12 +363,23 @@ def summary(c, t, p, slots, *, status_only=False, handles=None):
 
 
 @tool("collab.get", "核对本人任务修订、角色、已取回、已提交、待验收及实际执行结果。MCP 不返回正文和验收凭据。")
-def get(c, id:Identifier, handles:dict[Slot, Nonce]|None=None):
+@control.tracked
+def get(c, id:Identifier, handles:dict[Slot, Nonce]|None=None, receiver:control.Receiver|None=None):
     need(c, READ)
-    return summary(c,*task_for(c,id), handles=handles)
+    t,p,slots = task_for(c,id)
+    view = summary(c,t,p,slots, handles=handles)
+    if c.channel=="web":
+        if c.uid==p["reviewer"] and "selected" in view:
+            control.task_copy(c,receiver,t,p,"review")
+        for row in view["slots"]:
+            if "content" in row:
+                control.task_copy(c,receiver,t,p,"result",slot=row["slot"],
+                                  outputs=[(row["slot"],row["output"])])
+    return view
 
 
 @tool("collab.review_pack", "独立复核人经委派方许可，在待复核阶段导出最小文字核对包。仅供人工评审辅助，不含复核凭证和附件正文。", web_only=True)
+@control.tracked
 def review_pack(c, id:Identifier, revision:Revision, seal:Hash, confirmed:bool):
     writable()
     c.need("collab.review")
@@ -392,6 +404,7 @@ def review_pack(c, id:Identifier, revision:Revision, seal:Hash, confirmed:bool):
         events=view["selected"], corrections=view["evidence"]["corrections"],
         knowledge=[dict(seq=i,part=d["part"],sha=d["sha"],text=d["text"]) for i,d in enumerate(view["knowledge"],1)],
         deliveries=deliveries))
+    control.task_copy(c,None,t,p,"export",outputs=[(r["slot"],r["output"]) for r in view["slots"]])
     return dict(body=body,sha=digest(body))
 
 
@@ -416,7 +429,7 @@ def capabilities(c, project:Identifier, task:Identifier|None=None):
                 status = summary(c, *task_for(c,tid), status_only=True)
             except Problem:
                 continue
-            if status["effective"] == "active" and any(r["mine"] and not r.get("issue")
+            if status["effective"] == "active" and any(r["mine"] and not r.get("issue") and not r.get("stopped")
                     and r["status"] not in ("submitted","uncertain") and not r.get("expired") for r in status["slots"]):
                 assigned = True
                 break
@@ -431,14 +444,14 @@ def capabilities(c, project:Identifier, task:Identifier|None=None):
         if name in ("collab.configure",) and not project_control(c,project):
             continue
         if name in ("collab.confirm","collab.preview","collab.acceptance","collab.decide",
-                    "collab.execute","collab.release") and not lead:
+                    "collab.execute","collab.release","collab.stop_run","collab.cancel_action") and not lead:
             continue
         if definition.write and not enabled and name not in ("collab.capture","collab.intake","collab.configure",
-                                                            "collab.withdraw","collab.revoke"):
+                                                            "collab.withdraw","collab.revoke","collab.stop_run","collab.cancel_action"):
             continue
         permitted.append(dict(name=name,write=definition.write,schema_id=schema_id(definition)))
     return dict(project=project,enabled=enabled,lead=lead,subject=c.uid,channel=c.channel,tools=permitted,
-                ready=enabled and assigned and all(c.can(n) for n in READ+RUN),register=c.can("session.register"),knowledge=c.can("kb.read"),files=c.can("material.download"),
+                managed=control.enabled(c), ready=enabled and assigned and all(c.can(n) for n in READ+RUN),register=c.can("session.register"),knowledge=c.can("kb.read"),files=c.can("material.download"),
                 hosts=[dict(name=n,new=True,resume=n=="DSH") for n in ("DSH","Claude Code","Codex")],
                 notice="仍须核对当前委派、材料、租约及本机实际能力。")
 

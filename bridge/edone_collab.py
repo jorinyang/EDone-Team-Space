@@ -107,8 +107,10 @@ class Desk:
         ensure(slot in SLOTS, "请选择 proposal 或 demo。")
         info = self.call("get", id=task)
         caps = self.call("capabilities", project=info["project"],task=task)
+        ensure(caps.get("managed"), "此接力端需要 context.pending 和 context.receipt。请先更新本机授权。")
         job = next((v for v in info["slots"] if v["slot"] == slot), None)
         ensure(info["effective"]=="active" and caps["ready"] and job and job["mine"] and not job.get("issue") and
+               not job.get("stopped") and
                job["actor"] == caps["subject"] and job["status"] in ("released","cancelled","offered"),
                "当前账号没有可领取的这项委派，或设备权限不完整。")
         ensure(target or caps.get("register"), "需要选择已有目标会话或开通登记权限。")
@@ -123,16 +125,27 @@ class Desk:
             budget = windowing.Budget.read(window)
         work = dict(task=task, revision=info["revision"], slot=slot, host=host,
                     device=device, window=vars(budget))
-        packet = self.call("packet", work=work)
-        check_packet(packet, work, caps["subject"], info["basis"])
         ticket = secrets.token_hex(12)
         directory = folder(ticket, new=True)
-        bridge.atomic(directory/"packet.json", packet["text"])
-        state = dict(ticket=ticket, phase="preview", work=work, actor=job["actor"], project=info["project"],
+        sink = bridge.receiver_id(directory)
+        packet = self.call("packet", work=work, receiver=sink)
+        check_packet(packet, work, caps["subject"], info["basis"])
+        ensure(packet.get("copy",{}).get("managed") and not packet.get("read_only"), "接收端无法确认撤回通道，未保存交接内容。")
+        state = dict(ticket=ticket, phase="preview", copy=packet.get("copy"), work=work,
+                     actor=job["actor"], project=info["project"],
                      receipt=packet["receipt"], proof=packet["proof"], target=target,
                      expires=packet["expires"], handle=secrets.token_urlsafe(32), basis=info["basis"])
         bridge.atomic(directory/"state.json", compact(state))
+        self.load(ticket)
+        try:
+            self.check_control()
+            bridge.atomic(directory/"packet.json", packet["text"])
+            self.check_control()
+        except (OSError,bridge.BridgeError) as exc:
+            (directory/"packet.json").unlink(missing_ok=True)
+            raise bridge.BridgeError(f"预览中止，未交付正文。可用 removals {ticket} 重新核对本机状态。") from exc
         return dict(ticket=ticket, stage="preview", file=str(directory/"packet.json"),
+                    managed=bool(sink),
                     project=info["project"], actor=job["actor"], host=host, expires=packet["expires"],
                     review_export=info.get("review_export", False), scope=json.loads(packet["text"])["scope"],
                     **{k:packet["receipt"][k] for k in ("projection","bytes","included","omitted","basis","attempt")})
@@ -146,17 +159,67 @@ class Desk:
         return self
 
     def save(self, **fields):
+        ensure(not (self.home/"REMOVAL.md").exists() or fields.get("phase")=="removed",
+               "REMOVE_CONTEXT · 旧会话已冻结，不得继续写入。")
         self.state.update(fields)
         bridge.atomic(self.home/"state.json", compact(self.state))
 
+    def receiver(self):
+        if not (self.state.get("copy") or {}).get("managed"):
+            return None
+        ensure((self.home/".receiver").is_file(),"接收端标识缺失，停止使用旧包。")
+        return bridge.receiver_id(self.home)
+
+    def clear_copy(self, command):
+        # This ticket contains a single grant. Never follow paths from the provider or the request.
+        removed = 0
+        for path in self.home.iterdir():
+            if not re.fullmatch(r"packet\.json|meter\.json|(?:draft|held)-[0-9]+\.txt", path.name):
+                continue
+            ensure(not path.is_symlink() and path.is_file() and path.resolve().parent==self.home.resolve(),
+                   "受管文件路径异常，已冻结。")
+            path.unlink()
+            removed += 1
+        for field in ("native","engine","draft","content_sha","turn_confirmation","handle"):
+            self.state.pop(field,None)
+        self.save(phase="removed", command=command["id"],reason=command.get("reason"))
+        # Never reopen the ticket's isolated native profile, including provider-managed history.
+        return removed, "external_history"
+
+    def check_control(self, *, polling=False, report=False):
+        marker = self.home/"REMOVAL.md"
+        receiver = self.receiver()
+        if receiver:
+            commands = bridge.removal_batch(self.client,receiver)
+            for cmd in commands:
+                w = self.state["work"]
+                ensure(cmd["kind"]=="packet" and cmd["id"]==self.state["copy"]["id"] and
+                       (cmd["ref"],cmd["slot"],cmd["version"])==(w["task"],w["slot"],w["revision"]),
+                       "接收端指令与本次委派不符，停止执行。")
+                bridge.atomic(marker, cmd["instruction"]+"\n")
+            if commands and not polling:
+                bridge.apply_removals(self.client,receiver,commands,self.clear_copy)
+        frozen = marker.exists() or self.state.get("phase")=="removed"
+        if report:
+            return dict(ticket=self.state["ticket"], managed=bool(receiver), removed=frozen,
+                        instruction=bridge.literal_file(marker) if marker.exists() else None)
+        ensure(not frozen, "REMOVE_CONTEXT · 委派已失效。停止执行并移除原文及派生内容，禁止恢复旧会话。")
+
     def original(self):
+        ensure(not (self.home/"REMOVAL.md").exists(),"REMOVE_CONTEXT · 此交接包已失效。")
         raw = bridge.literal_file(self.home/"packet.json")
         ensure(sha(raw) == self.state["receipt"]["projection"], "本地交接文件已变化，请联系负责人。")
         return raw
 
     def reconcile(self, *, writing=False, stopping=False):
+        removal = self.check_control(report=not writing)
         s = self.state
         w = s["work"]
+        if removal and removal["removed"]:
+            # Reconciliation still reports a released attempt without loading its old payload or handle.
+            state = s.get("reason") if s.get("reason") in ("released","cancelled") else "removed"
+            return dict(**removal,local="removed",task=w["task"],revision=w["revision"],bound=False,
+                        attempt=s["receipt"]["attempt"],status=state,notice=removal["instruction"])
         info = self.call("get", id=w["task"], handles={w["slot"]:s["handle"]})
         live = next((v for v in info["slots"] if v["slot"] == w["slot"]), None)
         ensure(info["revision"] == w["revision"] and info["basis"] == s["basis"] and
@@ -176,6 +239,11 @@ class Desk:
             elif (s["phase"]=="unverified" and live["status"] in LIVE and not live.get("expired")
                   and info["enabled"] and info["effective"]=="active"):
                 path = self.home/("draft-"+str(s["turn"])+".txt")
+                held = self.home/("held-"+str(s["turn"])+".txt")
+                if held.exists():
+                    ensure(sha(bridge.literal_file(held,native.MAX_REPLY))==s["content_sha"],
+                           "隔离草稿与本机记录不符。")
+                    held.replace(path)
                 ensure(sha(bridge.literal_file(path,native.MAX_REPLY))==s["content_sha"],
                        "断线后的本机待核对副本已变化，请核对原始文件。")
                 state["phase"]="draft"
@@ -200,17 +268,21 @@ class Desk:
                     confirmation=self.state.get("turn_confirmation"))
 
     def claim(self, approved):
+        self.check_control()
         s = self.state
         ensure(s["phase"] in ("preview","claiming"), "这一份预检已经使用。")
         raw = self.original()
         ensure(approved == sha(raw), "请核对材料后传入原始的完整 projection。")
         status = self.reconcile()
+        ensure(not status.get("removed"),"REMOVE_CONTEXT · 旧委派已冻结。")
         if status["bound"]:
             return status
         ensure(status["status"] in ("released","cancelled","offered") and
                status["attempt"]+1 == s["receipt"]["attempt"], "本轮已由其他设备领取。")
         self.save(phase="claiming")
+        receiver = self.receiver()
         run = self.call("claim", work=s["work"], proof=s["proof"], projection=approved,
+                        **({"receiver":receiver} if receiver else {}),
                         pins=s["receipt"]["pins"], handle=s["handle"], confirmed=True, target=s["target"])
         self.save(phase="claimed", run=run)
         return self.reconcile()
@@ -221,12 +293,16 @@ class Desk:
         if self.state["phase"] == "starting":
             ensure(status in ("uncertain","cancelled"), "请先核实中断的模型请求。")
         self.call("signal", lease=self.lease(), status=status)
+        if status=="cancelled" and self.receiver():
+            return dict(self.check_control(report=True),status=status)
         return self.reconcile(writing=status in LIVE)
 
     def reread(self):
         self.reconcile(writing=True)
         s = self.state
-        packet = self.call("packet", work=s["work"], lease=self.lease())
+        receiver = self.receiver()
+        packet = self.call("packet", work=s["work"], lease=self.lease(),
+                           **({"receiver":receiver} if receiver else {}))
         data = check_packet(packet, s["work"], s["actor"], s["basis"], replay=True)
         ensure(packet["text"] == self.original(), "服务端材料已变化。")
         return data
@@ -241,6 +317,7 @@ class Desk:
         return dict(meter=str(path), available_bytes=budget.limit, native_sha=sha(s["native"]))
 
     def continuation(self, followup, meter):
+        self.check_control()
         s = self.state
         ensure(s["phase"]=="draft" and s["work"]["host"]=="DSH" and s.get("native"),
                "请先完成第一次 DSH 调用，其他框架目前只支持新建会话。")
@@ -260,6 +337,7 @@ class Desk:
 
     def draft(self, approved, *, allow_model, binary=None, node=None, followup=None, engine=None, meter=None):
         s = self.state
+        ensure(self.receiver(), "旧交接缺少移除通道，请重新授权并使用新工作区。")
         ensure(allow_model, "请核对交接范围、服务方和费用并明确允许模型处理。")
         ensure(s["phase"] == ("draft" if followup else "claimed"), "不能重复启动或重发结果未明的请求。")
         host = s["work"]["host"]
@@ -285,13 +363,20 @@ class Desk:
         current = self.reconcile(writing=True)
         ensure(current["status"]=="running" and current["local"]=="starting",
                "执行已经停止，不能启动模型。")
+        if isinstance(runner,native.Native) and self.receiver():
+            runner.guard = lambda: self.check_control(polling=True)
         try:
-            answer = runner.launch(prompt, resume=resume)
+            try:
+                answer = runner.launch(prompt, resume=resume)
+            except BaseException:
+                # A stopped process can no longer write to this ticket.
+                self.check_control()
+                raise
             ensure(not resume or resume == answer["native"], "本机未能恢复同一个 DSH 会话。")
-            # A valid reply survives even if the subsequent network check fails.
+            # An uncertain response is isolated until a fresh lease check promotes it.
             number = start["turn"]
             filename = "draft-"+str(number)+".txt"
-            bridge.atomic(self.home/filename, answer["text"])
+            bridge.atomic(self.home/("held-"+str(number)+".txt"), answer["text"])
             used = answer.get("reported")
             if used is not None and number>1:
                 used = used+s["used"] if s.get("used") is not None else None
@@ -350,6 +435,7 @@ def options():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--profile", help="按本机 OAuth 授权名称连接，否则使用本人的 EDONE_MCP_TOKEN")
     sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("removals", help="只处理这个本机接收端的撤回指令，可在任务失效后使用").add_argument("ticket")
     prepare = sub.add_parser("prepare", help="仅在本机生成可审阅的可见文字稿")
     prepare.add_argument("source", type=Path)
     prepare.add_argument("--out", type=Path, required=True)
@@ -425,6 +511,9 @@ def execute(args, client=None):
         return desk.plan(args.task, args.slot, args.device, target=args.target, meter=args.meter, window=window)
     with exclusive(folder(args.ticket)):
         desk.load(args.ticket)
+        if op=="removals":
+            return desk.check_control(report=True)
+        desk.check_control()
         if op=="status":
             return desk.reconcile()
         if op=="claim":

@@ -15,10 +15,29 @@ from . import contest,catering,open_source,suite_catalog
 from . import collab, collab_delivery
 from .core import *
 
+async def seal_journals(stop):
+    while not stop.is_set():
+        try:
+            await run_in_threadpool(handoffs.journal.due_files)
+        except Exception:
+            logging.getLogger(__name__).warning("Private journal maintenance unavailable. Will retry.")
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=30)
+        except asyncio.TimeoutError:
+            pass
+
+
 @asynccontextmanager
 async def lifespan(app):
     init()
-    yield
+    stop = asyncio.Event()
+    writer = asyncio.create_task(seal_journals(stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        await writer
+
 app=FastAPI(title="EDone Team Space",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan,redirect_slashes=False)
 app.add_exception_handler(oauth.OAuthProblem,oauth.oauth_error)
 app.include_router(oauth.router)

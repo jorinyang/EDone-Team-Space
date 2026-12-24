@@ -53,8 +53,9 @@ export default function Consent({me}:{me:Me}){
         <div className="stack tight">
           <div className="spread wrap"><b>选择允许的操作</b><Status tone={writes?"amber":"green"}>读取 {selected.length-writes} 项 · 写入 {writes} 项</Status></div>
           <div className="actions">
-            {[["查找资料",["kb.stats","kb.search","kb.read","case.list","case.read"]],["接收交接",["session.list","session.get","context.inbox","context.pull","minutes.list","minutes.read"]]].map(([label,names])=>{
-              const preset=tools.filter(t=>!t.write&&names.includes(t.name)).map(t=>t.name)
+            {[["文件交接与回执",["memory.incoming","memory.status","memory.index","memory.section","context.pending","context.receipt"]],["查找资料",["kb.stats","kb.search","kb.read","case.list","case.read"]],["接收交接",["session.list","session.get","context.inbox","context.pull","minutes.list","minutes.read"]]].map(([label,names])=>{
+              const preset=tools.filter(t=>(!t.write||t.name==="context.receipt")&&names.includes(t.name)).map(t=>t.name)
+              if(names.includes("context.receipt")&&preset.length!==names.length)return null
               return preset.length>0?<Btn key={String(label)} className="sm" onClick={()=>S(preset)}>{label}</Btn>:null
             })}
           </div>

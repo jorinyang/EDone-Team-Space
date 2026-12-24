@@ -7,6 +7,7 @@ from pathlib import Path
 import queue
 import re
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -84,7 +85,34 @@ def parse_cli(host, stdout):
     return dict(result(sessions[0], answers[0], finished[0].get("usage")), shortened_skills=bool(notices))
 
 
+def terminate_local(process):
+    """Only stop this launch and its children (e.g. the Node wrapper and native CLI)."""
+    if process.poll() is not None:
+        return
+    try:
+        if os.name == "nt":
+            program = Path(os.environ.get("SystemRoot", r"C:\Windows"))/"System32"/"taskkill.exe"
+            subprocess.run([str(program), "/PID", str(process.pid), "/T", "/F"], timeout=8,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    if process.poll() is None:
+        process.kill()
+    process.wait()
+
+
 class Native:
+    guard = None
+    guard_interval = 2.0
+
+    def verify_active(self):
+        if self.guard and time.monotonic() >= getattr(self,"_next_guard",0):
+            self.guard()
+            self._next_guard = time.monotonic() + self.guard_interval
+
     def __init__(self, host, directory, *, binary=None, node=None, fixture=None, timeout=COMMAND_TIMEOUT):
         ensure(host in PROFILES, "本机没有这种执行框架的适配器。")
         self.host, self.timeout = host, min(timeout, COMMAND_TIMEOUT)
@@ -175,16 +203,33 @@ class Native:
                          "-c","model_providers.loopback.request_max_retries=0",
                          "-c","model_providers.loopback.stream_max_retries=0"]
             args.append("-")
+        self.verify_active()
         try:
-            proc = subprocess.run([*self.command, *args], input=message.encode(), capture_output=True,
-                                  timeout=self.timeout, cwd=self.work, env=self.environment(True))
+            with subprocess.Popen([*self.command,*args], start_new_session=os.name!="nt",
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL, cwd=self.work, env=self.environment(True)) as proc:
+                end = time.monotonic()+self.timeout
+                data = message.encode()
+                try:
+                    while True:
+                        left = end-time.monotonic()
+                        ensure(left>0,"客户端超时，请核对上次请求。")
+                        try:
+                            output,_ = proc.communicate(data,timeout=min(left,self.guard_interval) if self.guard else left)
+                            break
+                        except subprocess.TimeoutExpired:
+                            data = None
+                            self.verify_active()
+                finally:
+                    terminate_local(proc)
         except (OSError, subprocess.TimeoutExpired):
             raise BridgeError("客户端中断或超时，请核实上一次请求，不可自动重发。") from None
-        ensure(proc.returncode == 0 and len(proc.stdout) <= 8 * 1024**2, "执行端未返回受支持的交付结果。")
-        return parse_cli(self.host, proc.stdout)
+        ensure(proc.returncode == 0 and len(output) <= 8 * 1024**2, "执行端未返回受支持的交付结果。")
+        return parse_cli(self.host, output)
 
     def acp(self, message, resume=None):
         process = subprocess.Popen([*self.command, "--profile", "acp"], cwd=self.work,
+                                   start_new_session=os.name!="nt",
                                    env=self.environment(True), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL)
         entries = queue.Queue()
@@ -207,13 +252,18 @@ class Native:
 
         def request(method, params):
             nonlocal sequence
+            self.verify_active()
             sequence += 1
             data = compact(dict(jsonrpc="2.0", id=sequence, method=method, params=params))
             process.stdin.write((data+"\n").encode())
             process.stdin.flush()
             chunks, count = [], 0
             while time.monotonic() < deadline:
-                line = entries.get(timeout=max(.1, deadline-time.monotonic()))
+                self.verify_active()
+                try:
+                    line = entries.get(timeout=min(self.guard_interval,max(.1, deadline-time.monotonic())))
+                except queue.Empty:
+                    continue
                 ensure(line, "DSH 未返回完整的协议回应。")
                 event = read_json(line)
                 if "method" in event:
@@ -251,6 +301,9 @@ class Native:
             ensure(done.get("stopReason") == "end_turn", "本轮未正常结束。")
             request("session/close", dict(sessionId=sid))
             return result(sid, text)
+        except BridgeError:
+            terminate_local(process)
+            raise
         except (OSError, queue.Empty, KeyError, TypeError):
             raise BridgeError("ACP 会话中断，请先核对结果。") from None
         finally:
@@ -261,7 +314,6 @@ class Native:
             try:
                 process.wait(6)
             except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+                terminate_local(process)
             reader.join(3)
             process.stdout.close()

@@ -14,6 +14,14 @@
 
 `prepare` 只转换明确选择的会话文件。压缩的 DSH 导出另需 Python 的 `zstandard`。使用托管 API 的 `run` 和 DSH 的 `resume` 要求明确授权及摘要确认，可能产生费用。请在允许处理这些资料的设备和服务上使用。原件与草稿留在个人同步目录的 `collaboration` 子目录，应限制为本人可读。断线先用 `status` 查本机完成轮次及服务端登记轮次，不能自动重发。完整步骤与权限表见同版本源码的 `docs/collaboration.md`。
 
+本机接力必须包含 `context.pending`、`context.receipt`。任务失效后仍可执行 `python edone_collab.py removals $ticket`。旧工作区会冻结，桥接清理本次交接包及其托管草稿。外部模型历史、个人另存文件和已经执行的动作需要分别核对。
+
+### 只读文件记忆
+
+在管理页或 OAuth 授权页明确选择「文件交接与回执」。命名授权可在子命令前加 `--profile 配置名`。用 `python edone_memory.py incoming` 列出当前交接。在获准的独立会话中配置 stdio 程序 `python edone_memory.py stdio --ref 交接编号 --agent 本次工作区代号 --window-file 宿主窗口文件绝对路径`。宿主维护的私有 JSON 须有 `target`（交接编号）、`updated`（当前 Unix 秒）、`window_tokens`、`used_tokens`、`reserve_tokens`。不要让模型自行填写计量值。改用另一工作区时须另取代号，不能在两个会话间共享。
+
+本机入口只提供 `edone.memory_check`、`edone.memory_index`、`edone.memory_section`。先核对目标与纠偏，按需读取具体文件段。接收移除指令后停止使用旧会话，隔离在途结果。退出后可用同样的编号和代号运行 `python edone_memory.py check --ref 交接编号 --agent 本次工作区代号` 补处理指令。详情见源码 `docs/file-memory.md`。
+
 ### Windows 个人令牌助手
 
 完整解压到只有当前用户能写入的固定位置。请使用 Python 3.11 或更新版本。同一客户端选择一个入口，避免在多个连接重复写入。

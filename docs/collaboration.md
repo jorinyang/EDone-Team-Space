@@ -37,6 +37,8 @@ python -m demo.collaboration
 
 ## 在项目里使用
 
+如需让其他设备分段查阅原文，请先看[文件记忆和撤回回执](file-memory.md)。授权查资料、交付成果、启动执行分别处理。
+
 | 工作步骤 | 操作与边界 |
 | --- | --- |
 | 开启项目 | 工作台 → 智能体协作 → 项目设置。选择项目和指定负责人。也可从项目详情进入。实际可选人员由本实例的成员和工具权限决定。项目负责人只能为该项目建立委派。 |
@@ -64,7 +66,11 @@ python -m demo.collaboration
 
 使用与服务端同版的 [桥接包](../bridge/README.md)。以下示例在解压后的桥接目录中运行。使用自己的命名 OAuth 授权时将 `--profile 配置名称` 放在子命令前。也可用既有的本人 `EDONE_MCP_TOKEN` 环境变量。不要把令牌、模型密钥或客户原文发到聊天、参数或仓库。部署者应先按常规接入步骤配置本站的 HTTPS 域名。桥接包不接受任务指定的远程地址。
 
-执行者授权至少需要 `project.get`、`session.get`、`collab.get`、`collab.capabilities`、`collab.packet`、`collab.claim`、`collab.signal`、`collab.submit`。列出任务另需 `collab.list`。新建接收端需要 `session.register`，已有目标可用 `--target` 指定本人同设备的匹配私有会话。引用知识需要 `kb.read`，涉及附件需要 `material.download`。管理员切换权限、用户停用、授权到期后须核查任务状态。已有令牌不会被自动扩权。
+本机受管接力需要 `context.pending` 和 `context.receipt`，用于取回移除指令与回报实际清理范围。执行者授权还需要 `project.get`、`session.get`、`collab.get`、`collab.capabilities`、`collab.packet`、`collab.claim`、`collab.signal`、`collab.submit`。列出任务另需 `collab.list`。新建接收端需要 `session.register`，已有目标可用 `--target` 指定本人同设备的匹配私有会话。引用知识需要 `kb.read`，涉及附件需要 `material.download`。管理员切换权限、用户停用、授权到期后须核查任务状态。已有令牌不会被自动扩权。
+
+需要停止本轮某项执行时，负责人选择「停止本项执行」。此前的执行包失效，取消正在进行的尝试，其他分工仍可继续。原执行者可以重新只读查看获准依据，恢复执行需建立新修订。需要收回阅读权时选择「解除授权」或「撤回整轮授权」。只需停止已批准的项目变更时选「取消待执行操作」。已落地的变更不能用撤回代替回滚。
+
+本机端可在任务失效后运行 `python edone_collab.py removals $ticket`。撤回会冻结旧执行端并写入 `REMOVAL.md`，按实际清理情况回报。重连时先用原设备、原工作目录和同一成员的有效授权处理。使用 `status` 只能核对状态，不能恢复已释放或撤回的执行。
 
 ### 导入和领取
 

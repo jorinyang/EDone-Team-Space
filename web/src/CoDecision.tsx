@@ -4,10 +4,10 @@ import {Btn,can,errText,type Obj,Sheet,textDate,useApp,useDebounce,useLoad} from
 import {co,download,hex,keyOf,roles,short,states,type Entry,type Task} from "./co"
 import {Changes,Evidence} from "./CoPlan"
 
-export type Op="review"|"decide"|"execute"|"release"|"withdraw"|"revoke"|"detach"
+export type Op="review"|"decide"|"execute"|"release"|"withdraw"|"revoke"|"detach"|"stop_run"|"cancel_action"
 type Props={kind:Op,task:Task,slot?:Entry,close:()=>void,done:()=>void}
 const labels:Record<Op,string>={review:"独立复核",decide:"负责人验收",execute:"执行已批准操作",release:"核实后释放",
-  withdraw:"撤回本人成果",revoke:"撤回整轮授权",detach:"解除单项授权"}
+  stop_run:"停止本项执行",cancel_action:"取消待执行操作",withdraw:"撤回本人成果",revoke:"撤回整轮授权",detach:"解除单项授权"}
 export function Change({preview}:{preview:Obj}){
   const op=preview.action
   return <section className="co-panel co-form">
@@ -61,10 +61,12 @@ export default function CoDecision({kind,task:t,slot:r,close,done}:Props){
   const ready=checked&&(!review||!sign||facts&&out)&&(!review&&!accept||!!approve)&&
     (!accept||preview.data?.preview?.seal===t.seal&&!!t.seal&&!preview.loading&&!preview.error)
   const prompt:Record<Op,string>={
+    stop_run:"仅停止本轮此项执行，保留阅读权限和其他分工。原执行端将隔离在途结果，预留额度继续计入。恢复需建立新修订。",
+    cancel_action:"只取消这次获批的操作。保留成果及其阅读权限，项目进度不变。重新执行需要新修订。",
     release:"已向原设备核实结果与实际消耗，确认原执行已停止。旧尝试失效，预留额度继续计入。",
     withdraw:"撤回后不再允许读取本成果，待执行操作随之取消。已完成的写入不会回滚。",
-    detach:"解除后该项不能继续使用交接材料，待执行操作会取消。本机已有副本无法远程删除。",
-    revoke:"停止本轮全部授权和待执行操作。已经执行的写入及本地副本会保留。",
+    detach:"解除后该项不能继续使用交接材料，待执行操作会取消。受管端将收到移除指令，导出文件需单独处理。",
+    revoke:"停止本轮全部授权和待执行操作。向受管端发出移除指令，已执行的写入不会回滚。",
     review:sign?"同意将两份成果一起交给负责人验收。":"退回本轮，请负责人根据意见发起修订。",
     decide:sign?"批准上述变更，稍后单独确认执行。":"退回本轮，保留原因，不改动项目。",
     execute:"确认立即按上述范围执行，完成后保留操作回执。"
@@ -78,6 +80,8 @@ export default function CoDecision({kind,task:t,slot:r,close,done}:Props){
         case "review":args={passed:sign,note,seal:t.seal,checked_facts:facts,checked_outputs:out};break
         case "decide":args={captured:preview.data.preview.captured,proof:preview.data.proof,approve:sign,note,confirmed:true};break
         case "execute":args={action:t.action!.id,proof:t.decision!.proof,confirmed:true};break
+        case "stop_run":args={slot:r!.slot,attempt:r!.attempt,confirmed:true};break
+        case "cancel_action":args={action:t.action!.id,confirmed:true};break
         case "release":args={slot:r!.slot,attempt:r!.attempt,reconciled:true};break
         case "withdraw":args={slot:r!.slot,output:r!.output};break
         default:args={reason:note,slot:r?.slot}
@@ -120,7 +124,7 @@ export default function CoDecision({kind,task:t,slot:r,close,done}:Props){
           <label className="co-check"><input type="checkbox" checked={out} onChange={e=>checkOut(e.target.checked)}/>已独立验证两项成果及附件，检查一致性与验收标准</label>
         </>}
       </>}
-      {execution&&<><Change preview={t.action!.preview}/><p>批准意见　{t.decision!.note}</p></>}
+      {(execution||kind==="cancel_action")&&<><Change preview={t.action!.preview}/><p>批准意见　{t.decision!.note}</p></>}
       {(review||accept||revoke)&&<label>{revoke?"操作原因":review?"复核意见":"验收意见"}
         <textarea rows={3} value={note} onChange={e=>{write(e.target.value);confirm(false)}} required maxLength={140}/></label>}
       {(!(review||accept)||approve)&&<label className="co-check"><input type="checkbox" checked={checked} onChange={e=>confirm(e.target.checked)}/>{prompt[kind]}</label>}

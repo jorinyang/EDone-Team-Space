@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from . import handoffs, materials, projects
+from . import control, handoffs, materials, projects
 from .core import (Identifier, Label, Model, Note, Problem, RawText, Revision, Title,
                    digest, dump, found, insert, key, now, one, parsed, require, rows, scalar, tool, update)
 from .collab_base import (Hash, Host, INSPECTABLE, LIFETIME, MANAGE, MAX_OUTPUT, Nonce, READ, REVIEW, RUN,
@@ -45,6 +45,8 @@ def peer_reserve(c, t, p, plan, goal, current):
     slot = found(one(c.db, "SELECT * FROM co_slots WHERE task=? AND version=? AND slot=?",
                      (t["id"],p["version"],peer)))
     slot_valid(c, slot, goal, plan)
+    if stopped(c,t["id"],p["version"],peer):
+        return 0
     run = current_run(c, slot)
     if not run or run["status"] in ("released","cancelled"):
         return plan["minimum"][peer]
@@ -53,6 +55,11 @@ def peer_reserve(c, t, p, plan, goal, current):
         output = found(one(c.db, "SELECT * FROM co_outputs WHERE run=?", (run["id"],)))
         verify_output(identity(c,t["owner"]),peer,run,output,goal,p)
     return 0
+
+
+def stopped(c, tid, version, slot):
+    return bool(scalar(c.db, """SELECT 1 FROM co_execution_stops
+                     WHERE task=? AND version=? AND slot=?""",(tid,version,slot)))
 
 
 def remaining_grant(t, slots, role):
@@ -65,6 +72,8 @@ def offer(c, work, *, reread=None, reading=False):
     writable()
     need(c, READ + RUN)
     t, p, slots = task_for(c, work.task, revision=work.revision)
+    halted = stopped(c,work.task,work.revision,work.slot)
+    require(reading or not halted, "负责人已停止本项执行，仅可查阅。", 409)
     retained = reading and remaining_grant(t, slots, work.slot)
     require(t["state"] == "active" or retained, "请先核对当前任务状态", 409)
     slot = slots[work.slot]
@@ -83,12 +92,12 @@ def offer(c, work, *, reread=None, reading=False):
         return t, p, slot, goal, body, saved
     old = current_run(c, slot)
     require(not old or old["status"] in ("released","cancelled"), "已被领取。超时或断开后须先核实原执行端", 409)
-    require(target_available(c, work.host, goal.source, work.device), "请选用已有私人目标所在的设备，或申请登记权限",409)
+    require(halted or target_available(c, work.host, goal.source, work.device), "请选用已有私人目标所在的设备，或申请登记权限",409)
     # Recompute on claim so a racing reservation cannot silently alter the preview.
     spent = expenses(c, t["id"], p["version"])
-    minimum = 0 if retained else peer_reserve(c, t, p, plan, goal, work.slot)
+    minimum = 0 if retained or halted else peer_reserve(c, t, p, plan, goal, work.slot)
     allowance = goal.budget - spent["reserved"] - minimum - work.window.reserve_tokens
-    body, receipt = packet(t, p, slot, goal, items, docs, budget, allowance)
+    body, receipt = packet(t, p, slot, goal, items, docs, budget, budget.limit if halted else allowance)
     # Bind to the current principal, attempt, client and meter, not to wall-clock time.
     receipt.update(user=c.uid, device=work.device, host=work.host, slot=work.slot,
                    attempt=slot["attempt"]+1, task=work.task, revision=work.revision)
@@ -96,10 +105,13 @@ def offer(c, work, *, reread=None, reading=False):
 
 
 @tool("collab.packet", "预检本人当前委派的材料、纳入和省略清单、摘要与窗口占用。另一项已剥离时仅供查阅，不可执行。")
-def receive(c, work:Work, lease:Lease|None=None):
+@control.tracked
+def receive(c, work:Work, lease:Lease|None=None, receiver:control.Receiver|None=None):
     run = bound(c, lease, reading=True)[0] if lease else None
-    t, _, slot, goal, body, receipt = offer(c, work, reread=run, reading=True)
-    return dict(text=body, receipt=receipt, proof=digest(dump(receipt)), read_only=t["state"] != "active",
+    t, p, slot, goal, body, receipt = offer(c, work, reread=run, reading=True)
+    copy = control.task_copy(c, receiver, t, p, "packet", slot=work.slot, device=work.device)
+    return dict(copy=copy, text=body, receipt=receipt, proof=digest(dump(receipt)),
+                read_only=t["state"]!="active" or stopped(c,work.task,work.revision,work.slot),
                 expires=goal.expires, current=slot["attempt"])
 
 
@@ -122,7 +134,7 @@ def make_target(c, work, goal):
 @tool("collab.claim", "核对投影及必保项后，原子领取当前委派。使用客户端生成的独立交接句柄，避免并发重复执行。", True)
 def claim(c, work:Work, proof:Hash, projection:Hash,
           pins:Annotated[list[Hash], Field(min_length=1,max_length=4008)], handle:Nonce,
-          confirmed:bool, target:Identifier|None=None):
+          confirmed:bool, target:Identifier|None=None, receiver:control.Receiver|None=None):
     t, p, slot, goal, _, receipt = offer(c, work)
     require(confirmed and proof == digest(dump(receipt)) and projection == receipt["projection"]
             and pins == receipt["pins"], "回执与实际投影或必保条目不一致，请重新取件", 409)
@@ -150,6 +162,7 @@ def claim(c, work:Work, proof:Hash, projection:Hash,
     c.db.execute("UPDATE co_slots SET attempt=? WHERE task=? AND version=? AND slot=?",
                  (attempt,t["id"],p["version"],work.slot))
     update(c.db, "co_tasks", t["id"], dict(updated=stamp))
+    control.bind(c,receiver,rid,t,p,work,target)
     event(c, t["id"], p["version"], "claimed", work.slot, attempt=attempt, reserved=reserve)
     return dict(id=rid, attempt=attempt, target=target, lease=until, seq=0, reserved=reserve)
 
@@ -247,6 +260,38 @@ def release(c, id:Identifier, revision:Revision, slot:Slot, attempt:Revision, re
     update(c.db,"co_runs",run["id"],dict(status="released", updated=now()))
     event(c,id,revision,"released",slot,attempt=attempt)
     return dict(id=id, slot=slot, status="released")
+
+
+@tool("collab.stop_run", "负责人只停止本项执行，取消在途尝试并禁止本轮重新领取。保留可查阅的依据及其他项。", True, web_only=True)
+def stop_run(c, id:Identifier, revision:Revision, slot:Slot, attempt:Annotated[int,Field(ge=0)], confirmed:bool):
+    t, p, slots = task_for(c, id, owner=True, revision=revision)
+    item = slots[slot]
+    require(confirmed and t["state"]=="active" and not p["closed"] and not item["detached"]
+            and item["attempt"]==attempt, "任务或执行次数已变化，请重新核对。",409)
+    if stopped(c,id,revision,slot):
+        return dict(id=id,slot=slot,stopped=True)
+    run = current_run(c,item)
+    require(not run or run["status"]!="submitted","本项已交付，请另行核对成果权限。",409)
+    stamp = now()
+    insert(c.db,"co_execution_stops",dict(task=id,version=revision,slot=slot,actor=c.uid,stopped=stamp))
+    if run and run["status"] in ACTIVE:
+        update(c.db,"co_runs",run["id"],dict(status="cancelled",updated=stamp))
+    update(c.db,"co_tasks",id,dict(updated=stamp))
+    event(c,id,revision,"execution_stopped",slot,attempt=attempt)
+    return dict(id=id,slot=slot,stopped=True)
+
+
+@tool("collab.cancel_action", "负责人取消已批准但尚未执行的项目操作，保留验收记录和原有阅读权限。", True, web_only=True)
+def cancel_action(c,id:Identifier,revision:Revision,action:Identifier,confirmed:bool):
+    t, p, _ = task_for(c,id,owner=True,revision=revision)
+    require(confirmed and t["state"]=="approved" and not p["closed"],"批准已失效或操作已完成。",409)
+    stamp = now()
+    result = c.db.execute("""UPDATE co_actions SET state='cancelled',completed=? WHERE task=?
+                             AND version=? AND id=? AND state='pending'""",(stamp,id,revision,action))
+    require(result.rowcount==1,"没有匹配的待执行操作。",409)
+    update(c.db,"co_tasks",id,dict(state="returned",updated=stamp))
+    event(c,id,revision,"action_cancelled",action=action)
+    return dict(id=id,state="returned",action=action)
 
 
 class Asset(Model):
@@ -377,6 +422,7 @@ def withdraw(c, id:Identifier, revision:Revision, slot:Slot, output:Identifier):
 
 
 @tool("collab.file", "按本轮、当前角色和成品授权分块读取已核实的附件。", web_only=True)
+@control.tracked
 def file_part(c, id:Identifier, revision:Revision, slot:Slot, file:Identifier,
               offset:Annotated[int, Field(ge=0, le=33554432)]=0):
     t,p,slots = task_for(c,id,revision=revision)
@@ -395,6 +441,7 @@ def file_part(c, id:Identifier, revision:Revision, slot:Slot, file:Identifier,
         handle.seek(offset)
         data = handle.read(256*1024)
     pos = offset+len(data)
+    control.task_copy(c, None, t, p, "download", slot=slot, outputs=[(slot,out["id"])])
     return dict(id=file, filename=asset["filename"], size=asset["size"], sha=asset["sha"],
                 base64=base64.b64encode(data).decode("ascii"), next=pos if pos<asset["size"] else None)
 

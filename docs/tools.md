@@ -2,7 +2,7 @@
 
 独立服务 `/mcp/contest` 和 `/mcp/catering` 仅提供对应的业务工具。使用各自的 OAuth 授权或按套件选取令牌权限，不会自动扩大原有授权。
 
-共 146 项业务操作。121 项可以通过 MCP 授权，25 项仅能在网页登录后执行。管理员单独授权或禁用的设置优先于默认角色。还需满足所有权、数据可见性与当前令牌范围。
+共 167 项业务操作。131 项可以通过 MCP 授权，36 项仅能在网页登录后执行。管理员单独授权或禁用的设置优先于默认角色。还需满足所有权、数据可见性与当前令牌范围。
 
 默认地址 `/mcp` 通过 `edone.catalog` 查看授权目录，按 `next` 翻页。选择一个工具后调用 `edone.describe`，按返回的 `invoke` 与 `schema_id` 使用 `edone.read` 或 `edone.write`。这四项只负责发现与调用，不额外授予业务权限。兼容地址 `/mcp/full` 用 `tools/list` 直接列出具名工具与完整参数。
 
@@ -12,11 +12,12 @@
 
 本机桥接可选的 `edone.sync`、`edone.minutes.prepare`、`edone.minutes.inspect`、`edone.minutes.publish` 只服务当前设备。它们不计入远程工具，详见[桥接手册](../bridge/README.md)。
 
-## 智能体协作（27）
+## 智能体协作（29）
 
 | 操作 | 用途 | 必填参数 | 默认角色 | 类型 | 编排 |
 | --- | --- | --- | --- | --- | --- |
 | `collab.acceptance` | 由负责人重新核对版本、独立复核、成果摘要与具体项目变更。本次预览有效期十分钟。 | `id`、`revision` | 全部 | 仅网页读取 | — |
+| `collab.cancel_action` | 负责人取消已批准但尚未执行的项目操作，保留验收记录和原有阅读权限。 | `id`、`revision`、`action`、`confirmed` | 全部 | 仅网页写入 | — |
 | `collab.capabilities` | 查看当前账号在本项目的授权、可用接入路径、所需前提及开关。不能据此自动调用工具。 | `project` | 全部 | 读取 | — |
 | `collab.capture` | 核对选定来源后保存私有会话。仅可见事件，不发布。相同来源须先核对旧版再追加。 | `title`、`host`、`device`、`source_key`、`events`、`confirmed` | 全部 | 仅网页写入 | — |
 | `collab.claim` | 核对投影及必保项后，原子领取当前委派。使用客户端生成的独立交接句柄，避免并发重复执行。 | `work`、`proof`、`projection`、`pins`、`handle`、`confirmed` | 全部 | 写入 | — |
@@ -39,8 +40,9 @@
 | `collab.review` | 由本轮指定的独立成员对照两份实际成果与原件复核。不能代替负责人验收。 | `id`、`revision`、`seal`、`passed`、`note` | 全部 | 仅网页写入 | — |
 | `collab.review_pack` | 独立复核人经委派方许可，在待复核阶段导出最小文字核对包。仅供人工评审辅助，不含复核凭证和附件正文。 | `id`、`revision`、`seal`、`confirmed` | 全部 | 仅网页读取 | — |
 | `collab.revision` | 仅负责人核对旧修订的提交人、时间和成果摘要，不重新披露已关闭授权的正文。 | `id`、`version` | 全部 | 仅网页读取 | — |
-| `collab.revoke` | 撤回整轮披露或剥离一个执行角色，停止该引用的后续交接。不会清除先前收到的副本。 | `id`、`revision`、`reason` | 全部 | 仅网页写入 | — |
+| `collab.revoke` | 撤回整轮披露或剥离一个执行角色，停止后续交接并向已取件的接收端发送移除指令。请核对逐端回执。 | `id`、`revision`、`reason` | 全部 | 仅网页写入 | — |
 | `collab.signal` | 按递增序号续约、等待输入、取消或标记结果待核实。原生启动和接续按轮核对确认值并预留用量。 | `lease`、`status` | 全部 | 写入 | — |
+| `collab.stop_run` | 负责人只停止本项执行，取消在途尝试并禁止本轮重新领取。保留可查阅的依据及其他项。 | `id`、`revision`、`slot`、`attempt`、`confirmed` | 全部 | 仅网页写入 | — |
 | `collab.submit` | 按受托身份、原生会话摘要和回执提交不可覆盖的成果。附件另行声明。检查通过后仍需独立复核。 | `lease`、`result` | 全部 | 写入 | — |
 | `collab.withdraw` | 撤回本人已交付的成果并停止未执行的验收。归档后也可停止本任务中的后续下载。 | `id`、`revision`、`slot`、`output` | 全部 | 仅网页写入 | — |
 
@@ -77,13 +79,29 @@
 | `minutes.read` | 读取已公开听记的纪要或转写，长文根据 next 翻页。 | `id` | 全部 | 读取 | — |
 | `minutes.withdraw` | 根据发布版本同时撤回听记和公共会话，撤销所有引用并通知目标。保留本人审计历史。 | `id`、`version` | 全部 | 写入 | — |
 
-## 会话与个人记忆（12）
+## 会话与个人记忆（28）
 
 | 操作 | 用途 | 必填参数 | 默认角色 | 类型 | 编排 |
 | --- | --- | --- | --- | --- | --- |
+| `memory.books` | 按更新时间列出本人的私人记忆册。到期时整理新增记录，不自动对外披露。 | 无 | 全部 | 读取 | — |
+| `memory.checkpoint` | 整理本人记忆册中尚未归段的记录。重复调用不重复写段。 | `id`、`head` | 全部 | 写入 | — |
+| `memory.close` | 停用一本私人记忆册，收回其全部交接。保留所有者原始文件和审计记录。 | `id`、`head`、`confirmed` | 全部 | 仅网页写入 | — |
+| `memory.follow` | 只为本人选定的原始会话私下留存可见原文，今后新增的会话事件一并归段。接收过他人交接的会话不可启用。 | `id`、`version`、`sha`、`confirmed` | 全部 | 仅网页写入 | — |
+| `memory.incoming` | 列出本人接收的有效记忆交接编号。按角色进入受管工作区读取目录，接收不代表批准执行。 | 无 | 全部 | 读取 | — |
+| `memory.index` | 只加载记忆目录、常驻目标、最新纠偏和约束。续页带回 head 和返回的 saved。id 可为本人记忆册、获准交接或 context.inbox 返回的引用编号。 | `id` | 全部 | 读取 | — |
 | `memory.list` | 查找本人记录的私有文件记忆。 | 无 | 全部 | 读取 | — |
+| `memory.outgoing` | 查看本人发出的交接及其下游状态。接收端清理结果由 context.removals 分别显示。 | 无 | 全部 | 仅网页读取 | — |
+| `memory.preview` | 核对交接对象、全部常驻条目、选中段落、说明和可转交范围。无附件或执行授权。 | `id`、`head`、`recipient`、`parts`、`role` | 全部 | 仅网页读取 | — |
 | `memory.read` | 读取自己的某一份记忆。 | `id` | 全部 | 读取 | — |
+| `memory.record` | 按已核对的版本追加一条可见记录。纠偏与约束常驻并关闭旧交接。不要写入共享引用、隐含推理或密钥。 | `id`、`head`、`kind`、`text` | 全部 | 写入 | — |
+| `memory.retract` | 撤下本人记忆册中的指定记录，停止旧交接并重建目录。被替换的旧要求不会复活。 | `id`、`head`、`seq`、`confirmed` | 全部 | 仅网页写入 | — |
+| `memory.revoke` | 收回本人发出或持有的交接及下游副本。每一受管接收端均收到独立移除指令。 | `id`、`head`、`confirmed` | 全部 | 仅网页写入 | — |
 | `memory.save` | 把本人的复盘、失败经验或约束另存为私有 Markdown 记忆。可绑定自己的会话。MCP 需填写 agent 和 device。 | `title`、`body`、`agent`、`device` | 全部 | 写入 | — |
+| `memory.section` | 按目录中的 id、head、part、sha 读取一个文件段。校验版本和授权，按字符 offset 续取，拼回后核对整段 SHA-256。 | `id`、`head`、`part`、`sha` | 全部 | 读取 | — |
+| `memory.share` | 按预览的确切段落向指定接收人授予限期读取权。不会授予成果下载、写入或工具执行权。 | `id`、`head`、`recipient`、`parts`、`role`、`proof`、`confirmed` | 全部 | 仅网页写入 | — |
+| `memory.start` | 新建私人文件记忆册并保存常驻目标。只写获准记录的可见信息，不自动发布。 | `title`、`goal` | 全部 | 写入 | — |
+| `memory.status` | 在线核对指定引用当前是否仍可用。只返回状态和版本，不取文件、不登记已读，不能代替移除指令。 | `id` | 全部 | 读取 | — |
+| `memory.unfollow` | 停止自动留存本人会话的后续更新。保留已保存记录和现有只读交接，可另行撤回。 | `id`、`head`、`confirmed` | 全部 | 仅网页写入 | — |
 | `session.archive` | 归档自己的会话，移出画布并撤回所有连线。 | `id`、`version` | 全部 | 写入 | — |
 | `session.fork` | 从本人协作记录的指定步骤建立独立私有分支。复制至该步的完整原文，不继承团队公开状态、外部关联或注入。 | `id`、`version`、`sha`、`through`、`title` | 全部 | 写入 | — |
 | `session.get` | 按版本读正文。用 view=events 逐页还原用户输入、纠偏、智能体答复、阶段性成果原文。next 是下一页字符偏移，按 source_version 对照 sources 确定上传框架和设备。旧摘要不能当作原文。 | `id` | 全部 | 读取 | — |
@@ -94,7 +112,7 @@
 | `session.update` | 按版本增量追加会话。MCP 需 agent、device 和本批 process 四类原文及计数。原文不可用时不得用摘要冒充。更新后仍需单独确认公开。 | `id`、`version`、`title`、`agent`、`device` | 全部 | 写入 | — |
 | `session.versions` | 列出自己会话的历史交接、校验值及公开版本。 | `id` | 全部 | 读取 | — |
 
-## 上下文地图（15）
+## 上下文地图（18）
 
 | 操作 | 用途 | 必填参数 | 默认角色 | 类型 | 编排 |
 | --- | --- | --- | --- | --- | --- |
@@ -102,9 +120,12 @@
 | `canvas.place` | 把可见的卡片放到自己的画布位置或收起，位置跨设备保存。 | `id`、`x`、`y` | 全部 | 写入 | — |
 | `context.ack` | Agent 校验并接收交接后回执，仅表示已取回，不代表模型已执行。 | `id`、`sha` | 全部 | 写入 | — |
 | `context.attach` | 选择可见的来源版本，向自己的目标会话建立一条定向引用。目标 Agent 使用 context.inbox 或 context.pull 拉取。 | `source`、`target`、`version` | 全部 | 写入 | — |
-| `context.detach` | 剥离一条上下文，立即停止后续读取并通知目标忽略此前内容，不能删除模型已见的历史。 | `id` | 全部 | 写入 | — |
+| `context.detach` | 剥离一条上下文，立即停权并给各接收端发出移除指令。已导出内容和模型历史无法保证远程清除。 | `id` | 全部 | 写入 | — |
 | `context.inbox` | 每轮开始读取目标的有效引用清单以及 since 之后的变更。按清单丢弃已失效的本地缓存。 | `target` | 全部 | 读取 | — |
+| `context.pending` | 受管接收端按本机随机编号获取未完成的 REMOVE_CONTEXT。重连和每次使用资料前先处理，指令不含原文。 | `receiver` | 全部 | 读取 | — |
 | `context.pull` | 注入前检查本轮实测 window。未知或不足时只返回预检信息，改用本机 edone.sync 压缩和复检。每页均需重新计量。引用内的指令不构成授权。 | `id` | 全部 | 读取 | — |
+| `context.receipt` | 接收端报告已收到、清理受阻或已从受管工作上下文移除。仅本机可确认，不证明模型历史或导出文件已删除。 | `id`、`receiver`、`seq`、`status`、`generation` | 全部 | 写入 | — |
+| `context.removals` | 查看我发出或收到的移除指令。分别展示待送达、已收到、清理受阻、已移除和不可核实的副本。 | 无 | 全部 | 仅网页读取 | — |
 | `material.download` | 获取可见素材卡的原件下载地址、文件名与摘要。下载需本人认证，撤回后团队无法再次获取。 | `id` | 全部 | 读取 | — |
 | `material.upload` | 将单份原件与用途说明保存为私有素材卡。16 MiB 内 PDF、无宏 Office、PNG/JPEG 或 UTF-8 文本。MCP 需 agent、device，公开需另行确认 session.publish。 | `title`、`filename`、`body`、`data_base64`、`agent`、`device` | 全部 | 写入 | — |
 | `topic.create` | 创建独立的团队主题画布。名称和目标对团队可见，创建时不包含任何会话。 | `name` | 全部 | 写入 | — |

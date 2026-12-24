@@ -34,12 +34,12 @@ type Show=(mode:Op|"work",r?:Entry)=>void
 function Assignment({task:t,item:r,show,output}:{task:Task,item:Entry,show:Show,output:()=>void}){
   const {me}=useApp()
   const own=r.mine&&!r.detached, owner=t.role==="owner"
-  const live=own&&t.effective==="active"&&t.enabled&&!r.issue
+  const live=own&&!r.stopped&&t.effective==="active"&&t.enabled&&!r.issue
   const handle=r.resumable
   return <article className="co-panel co-form co-slot">
     <div className="co-row">
       <span className="co-tag"><GitBranch size={15}/>{roles[r.slot]} · {hostName(r.host)}</span>
-      <Badge value={r.detached?"revoked":r.expired?"expired":r.status}/>
+      <Badge value={r.detached?"revoked":r.stopped?"paused":r.expired?"expired":r.status}/>
     </div>
     <div><h3>{r.deliverable}</h3><small>{actor(t,r.actor)}{r.mine?"（我）":""}　{r.device||""}</small></div>
     {r.issue?<p className="co-error">{r.issue}</p>:r.receipt?<div className="co-mini">
@@ -58,13 +58,15 @@ function Assignment({task:t,item:r,show,output}:{task:Task,item:Entry,show:Show,
     {live&&active(r)&&(!handle||r.expired||r.status==="uncertain")&&<p className="co-notice">
       {r.expired||r.status==="uncertain"?"请负责人先向原设备核实，释放后再领取。":"请从领取时的网页标签页或本机工具继续。若原端无法恢复，请负责人核实并释放。"}</p>}
     <div className="co-tools">
-      {own&&t.enabled&&!r.issue&&t.state==="blocked"&&t.slots.some(s=>s.detached)&&
+      {r.stopped&&!r.detached&&<small>本轮已停止执行，阅读授权不变。恢复执行请建立新修订。</small>}
+      {own&&t.enabled&&!r.issue&&((r.stopped&&t.state==="active")||(t.state==="blocked"&&t.slots.some(s=>s.detached)))&&
         (available(r)||active(r)&&handle&&!r.expired&&r.status!=="uncertain")&&
         <Btn onClick={()=>show("work",r)}>查阅本人依据</Btn>}
       {live&&available(r)&&can(me,"collab.claim")&&<Btn tone="primary" onClick={()=>show("work",r)}>预检并领取</Btn>}
       {live&&active(r)&&handle&&!r.expired&&r.status!=="uncertain"&&<Btn tone="primary" onClick={()=>show("work",r)}>执行与交付</Btn>}
       {r.content&&<Btn icon={FileCheck2} onClick={output}>查看成果</Btn>}
       {owner&&t.enabled&&active(r)&&t.state==="active"&&can(me,"collab.release")&&<Btn onClick={()=>show("release",r)}>核实后释放</Btn>}
+      {owner&&!r.detached&&!r.stopped&&r.status!=="submitted"&&t.state==="active"&&can(me,"collab.stop_run")&&<Btn onClick={()=>show("stop_run",r)}>停止本项执行</Btn>}
       {own&&r.output&&!r.withdrawn&&can(me,"collab.withdraw")&&<Btn tone="quiet" onClick={()=>show("withdraw",r)}>撤回成果</Btn>}
       {(!r.detached&&(owner||own)&&can(me,"collab.revoke"))&&<Btn icon={Unlink} tone="quiet" onClick={()=>show("detach",r)}>解除授权</Btn>}
     </div>
@@ -176,6 +178,7 @@ export default function CoDetail({task:t,view,navigate,revise,reload,scroll,dial
           {sign&&effect==="review"&&t.role==="reviewer"&&can(me,"collab.review")&&<Btn tone="primary" icon={ClipboardCheck} onClick={()=>show("review")}>开始复核</Btn>}
           {sign&&effect==="waiting"&&owner&&can(me,"collab.decide")&&<Btn tone="primary" icon={ShieldCheck} onClick={()=>show("decide")}>核对并验收</Btn>}
           {sign&&effect==="approved"&&owner&&can(me,"collab.execute")&&<Btn tone="primary" icon={Archive} onClick={()=>show("execute")}>执行已批准操作</Btn>}
+          {owner&&t.state==="approved"&&t.action?.state==="pending"&&can(me,"collab.cancel_action")&&<Btn onClick={()=>show("cancel_action")}>取消待执行操作</Btn>}
           {owner&&t.draft&&enabled&&t.state!=="archived"&&<Btn icon={RefreshCw} onClick={revise}>建立新修订</Btn>}
           {owner&&can(me,"collab.revoke")&&!t.reason&&<Btn tone="quiet" onClick={()=>show("revoke")}>撤回整轮授权</Btn>}
         </div>

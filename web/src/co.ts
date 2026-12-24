@@ -1,4 +1,5 @@
 import {api,call, type Obj} from './lib'
+import {managedRead} from './Receiver'
 
 export type Host="DSH"|"Codex"|"Claude Code"|"manual"
 export type Slot="proposal"|"demo"
@@ -16,7 +17,7 @@ export type Source={id:string,version:number,title:string,sha:string,agent:strin
   published:number|null,events:Statement[],parent?:string,process?:Obj}
 export type Receipt={basis:string,projection:string,included:number[],omitted:number[],pins:string[],bytes:number,
   before:number,meter:Obj,attempt:number,task:string,revision:number,slot:Slot}
-export type Entry={slot:Slot,mine:boolean,actor:string,status:string,host:Host,deliverable:string,detached:boolean,
+export type Entry={slot:Slot,mine:boolean,actor:string,status:string,host:Host,deliverable:string,detached:boolean,stopped?:boolean,
   attempt:number,resumable?:boolean,issue?:string,receipt?:Receipt,target?:string,device?:string,run?:string,native?:string,seq?:number,
   updated?:number,lease?:number,expired?:boolean,used?:number,content?:string,meta?:Obj,sha?:string,output?:string,withdrawn?:boolean}
 export type TaskRow={id:string,project:string,project_title:string,title:string,owner:string,reviewer:string,
@@ -35,6 +36,7 @@ export const states:Record<string,string>={
   uncertain:"待核实",released:"已释放",cancelled:"已取消",submitted:"已交付",pending:"待处理",
   review_returned:"复核退回",withdrawn:"已撤回",rejected:"已拒绝",expired:"已到期",paused:"已暂停"}
 export const actions:Record<string,string>={model_start:"登记模型启动",issued:"发起委派",claimed:"领取并核对依据",submitted:"提交成果",reviewed:"独立复核通过",
+  execution_stopped:"停止本项执行，保留阅读权限",action_cancelled:"取消已批准的操作",
   reviewed_by:"核对人",approved:"负责人批准",returned:"负责人退回",review_returned:"复核退回",archived:"完成验收并归档",revoked:"收回任务授权",
   replaced:"新修订取代本轮",released:"确认旧设备已停止",detached:"剥离单项引用",uncertain:"结果待核实",withdrawn:"提交者撤回成果",
   lesson_proposed:"提交复盘候选",lesson_approved:"复盘通过审核",lesson_rejected:"复盘未通过",lesson_withdrawn:"撤回复盘",
@@ -42,13 +44,15 @@ export const actions:Record<string,string>={model_start:"登记模型启动",iss
 export const kinds:Record<string,string>={user:"用户原话",assistant:"可见答复",correction:"纠偏",milestone:"阶段成果",constraint:"约束",
   decision:"决策",failure:"失败记录",next:"下一步",attempt:"尝试",result:"结果",handoff:"交接说明"}
 export const mandatory=["user","correction","decision","constraint","failure","next"]
-export const co=<T=any,>(method:string,args:Obj={},requestKey?:string)=>api<T>("/tools/collab."+method,args,true,requestKey)
+export const co=<T=any,>(method:string,args:Obj={},requestKey?:string)=>
+  ["get","packet","claim"].includes(method)?managedRead<T>("collab."+method,args,requestKey):
+    api<T>("/tools/collab."+method,args,true,requestKey)
 export const ticket=(actor:string,id:string,slot:Slot)=>["edone","lease",actor,id,slot].join(".")
 export function readTask(id:string,actor:string){
   const handles:Partial<Record<Slot,string>>={}
   try{
     for(const slot of ["proposal","demo"] as Slot[]){
-      const secret=sessionStorage.getItem(ticket(actor,id,slot))
+      const secret=sessionStorage.getItem(ticket(actor,id,slot))?.split(".")[0]
       if(secret&&/^[A-Za-z0-9_-]{20,96}$/.test(secret))handles[slot]=secret
     }
   }catch{/* If storage is disabled the workspace is still readable. */}

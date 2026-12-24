@@ -193,7 +193,8 @@ export function Connect({data,nodes,close,done}:{data:Obj,nodes:SceneNode[],clos
       <p>引用第 {data.edge.version} 版，建立于 {textDate(data.edge.created,true)}。</p>
       {outdated(data.edge)&&can(me,"session.get")&&<RevisionReview edge={data.edge} done={done}/>}
       <Mono value={{target,edge:data.edge.id}} copy/>
-      <p className="warn">剥离后，下一次同步会通知 Agent 忽略这份交接。已进入上下文的历史记录无法抹除。</p>
+      {can(me,"memory.index")&&<a href={linkTo("work",{tab:"memory",ref:data.edge.id})}>打开文件目录，按段读取</a>}
+      <p className="warn">剥离后立即停权，接收端收到移除指令。可在文件记忆中核对逐端回执。已导出的副本和模型历史无法保证删除。</p>
       <div className="actions end"><Btn onClick={close}>返回</Btn>{can(me,'context.detach')&&<Btn tone="danger" icon={Unlink} loading={action.busy} onClick={()=>action.run(
         ()=>call("context.detach",{id:data.edge.id}),()=>{toast("已剥离，目标会话下次同步将收到通知");done()})}>确认剥离</Btn>}</div>
     </div>
@@ -574,8 +575,14 @@ function Detail({r,close,updated,branch,link,hide}:{r:Obj,close:()=>void,updated
   const v=doc.data
   const actual=r.mine&&v&&(!owned.data||owned.data.items[0].version===v.version)
   const teamView=!!r.published&&r.published===v?.version
-  const title=confirm==="publish"?"向团队发布这份交接稿？":confirm==="unpublish"?"撤回公开版本？":"把会话归档？"
+  const title=confirm==="follow"?"为这段会话启用私人文件记忆？":confirm==="publish"?"向团队发布这份交接稿？":confirm==="unpublish"?"撤回公开版本？":"把会话归档？"
   function run(){
+    if(confirm==="follow"){
+      void a.run(()=>call<Obj>("memory.follow",{id:v.id,version:v.version,sha:v.sha,confirmed:true}),data=>{
+        location.assign(linkTo("work",{tab:"memory",view:"books",ref:data.id}))
+      })
+      return
+    }
     const args={id:r.id,...confirm==='publish'?{version:v.version,confirm_team:true}:confirm==='archive'?{version:v.version}:{}}
     a.run(()=>call("session."+confirm,args),()=>{toast(confirm==="publish"?"已发布到公共会话看板":confirm==="unpublish"?"已撤回公开版本":"已归档");C("");updated()})
   }
@@ -593,6 +600,9 @@ function Detail({r,close,updated,branch,link,hide}:{r:Obj,close:()=>void,updated
             text={()=>contextText(v)}/>}
           {can(me,"collab.preview")&&["session","dialog","note","background"].includes(v.kind)&&
             <a className="btn soft" href={linkTo("work",{tab:"collab",source:v.id,version:v.version})}>发起协作</a>}
+          {actual&&v.process&&can(me,"memory.index")&&(v.memory?
+            <a className="btn soft" href={linkTo("work",{tab:"memory",view:"books",ref:v.memory.book})}>打开私人记忆册</a>:
+            can(me,"memory.follow")&&<Btn icon={BookOpen} onClick={()=>C("follow")}>启用文件记忆</Btn>)}
           {teamView&&<AddToTopic card={v}/>}
           {teamView&&<CopyBtn text={publicPath("context",{session:r.id})} label="复制链接"/>}
         </div>
@@ -619,8 +629,9 @@ function Detail({r,close,updated,branch,link,hide}:{r:Obj,close:()=>void,updated
         {actual&&r.kind!=='minutes'&&can(me,'session.archive')&&<Btn tone="quiet" icon={Archive} onClick={()=>C('archive')}>归档</Btn>}
       </div>
       {edit&&<Composer session={{...r,...v}} close={()=>E(false)} saved={()=>{E(false);toast('已保存新版');updated()}}/>}
-      {confirm&&<Sheet title={title} modal onClose={()=>C('')} footer={<><Btn onClick={()=>C('')}>取消</Btn><Btn tone={confirm==='publish'?'primary':'danger'} onClick={run} loading={a.busy}>确认{confirm==='publish'?'发布':confirm==='archive'?'归档':'撤回'}</Btn></>}>
-        <p>{confirm==='publish'?'团队成员将可以阅读并引用第 '+v.version+' 版的全部交接内容'+(v.material?'，包括下载原件「'+v.material.filename+'」':'')+'。请先确认无密钥与敏感信息。更新公开版本会使他人的旧引用失效，相关主题将显示新版本。':'相关引用将被撤销。已进入模型历史或被他人复制的文字无法远程擦除。'}</p>
+      {confirm&&<Sheet title={title} modal onClose={()=>C('')} footer={<><Btn onClick={()=>C('')}>取消</Btn><Btn tone={confirm==='publish'||confirm==='follow'?'primary':'danger'} onClick={run} loading={a.busy}>确认{confirm==='follow'?'启用':confirm==='publish'?'发布':confirm==='archive'?'归档':'撤回'}</Btn></>}>
+        {confirm==="follow"?<><p>将第 {v.version} 版的 {v.process?.total} 条可见记录保存到本人记忆册，并记录后续追加到此会话的可见事件。包括获准更新本会话的其他设备提交的记录。</p>
+          <p>请确认原文均可私下留存，共享需要另行预览授权。仅支持本人原始会话，接入其他资料后自动停止留存。可在记忆册中随时停止。</p></>:<p>{confirm==='publish'?'团队成员将可以阅读并引用第 '+v.version+' 版的全部交接内容'+(v.material?'，包括下载原件「'+v.material.filename+'」':'')+'。请先确认无密钥与敏感信息。更新公开版本会使他人的旧引用失效，相关主题将显示新版本。':'相关引用及记忆册交接将被撤销。归档会同时停用关联记忆册。外部模型历史或已复制的文字无法远程擦除。'}</p>}
       </Sheet>}
     </div>}
   </Sheet>
