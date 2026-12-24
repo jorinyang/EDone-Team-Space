@@ -12,6 +12,8 @@
   <a href="#系统如何协作">架构</a>　·　
   <a href="#算力中心">算力中心</a>　·　
   <a href="docs/ability-center.md">能力中心</a>　·　
+  <a href="docs/collaboration.md">智能体协作</a>　·　
+  <a href="docs/file-memory.md">文件记忆与撤回</a>　·　
   <a href="docs/tools.md">工具清单</a>　·　
   <a href="https://github.com/jorinyang/EDone-Team-Space/archive/refs/heads/main.zip">下载当前源码</a>
 </p>

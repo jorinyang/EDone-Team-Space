@@ -286,3 +286,321 @@ CREATE TABLE IF NOT EXISTS project_task_keys (
   PRIMARY KEY (project, task_key)
 );
 CREATE INDEX IF NOT EXISTS project_key_item ON project_task_keys(item);
+
+-- A collaboration is private to the named participants of one project revision.
+-- A private grant never creates a team-visible session or a general-purpose edge.
+CREATE TABLE IF NOT EXISTS co_spaces (
+ project TEXT PRIMARY KEY REFERENCES projects(id), lead TEXT NOT NULL REFERENCES users(id),
+ enabled INTEGER NOT NULL, generation INTEGER NOT NULL, updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS co_tasks (
+ id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES co_spaces(project), owner TEXT NOT NULL REFERENCES users(id),
+ revision INTEGER NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS co_project_tasks ON co_tasks(project,updated DESC,id);
+CREATE TABLE IF NOT EXISTS co_plans (
+ task TEXT NOT NULL REFERENCES co_tasks(id), version INTEGER NOT NULL, generation INTEGER NOT NULL,
+ source TEXT NOT NULL, source_version INTEGER NOT NULL, reviewer TEXT NOT NULL REFERENCES users(id),
+ title TEXT NOT NULL, expires INTEGER NOT NULL, plan TEXT NOT NULL, basis TEXT NOT NULL,
+ created INTEGER NOT NULL, closed INTEGER, reason TEXT, PRIMARY KEY(task,version),
+ FOREIGN KEY(source,source_version) REFERENCES revisions(session,version)
+);
+CREATE INDEX IF NOT EXISTS co_plans_source ON co_plans(source,task,version);
+CREATE INDEX IF NOT EXISTS co_plans_reviewer ON co_plans(reviewer,task,version);
+CREATE TABLE IF NOT EXISTS co_slots (
+ task TEXT NOT NULL, version INTEGER NOT NULL, slot TEXT NOT NULL, actor TEXT NOT NULL REFERENCES users(id),
+ attempt INTEGER NOT NULL DEFAULT 0, detached INTEGER, PRIMARY KEY(task,version,slot),
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE INDEX IF NOT EXISTS co_assigned ON co_slots(actor,task,version);
+CREATE TABLE IF NOT EXISTS co_runs (
+ id TEXT PRIMARY KEY, task TEXT NOT NULL, version INTEGER NOT NULL, slot TEXT NOT NULL,
+ attempt INTEGER NOT NULL, actor TEXT NOT NULL REFERENCES users(id),
+ target TEXT NOT NULL REFERENCES sessions(id), target_version INTEGER NOT NULL,
+ device TEXT NOT NULL, channel TEXT NOT NULL, credential TEXT, handle TEXT NOT NULL, native TEXT,
+ packet TEXT NOT NULL, receipt TEXT NOT NULL, reserved INTEGER NOT NULL, used INTEGER,
+ status TEXT NOT NULL, seq INTEGER NOT NULL, lease INTEGER NOT NULL, started INTEGER NOT NULL, updated INTEGER NOT NULL,
+ FOREIGN KEY(task,version,slot) REFERENCES co_slots(task,version,slot),
+ UNIQUE(task,version,slot,attempt), UNIQUE(task,version,target), UNIQUE(actor,handle)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS co_one_native_per_plan ON co_runs(task,version,native) WHERE native IS NOT NULL;
+CREATE TABLE IF NOT EXISTS co_turns (
+ run TEXT NOT NULL REFERENCES co_runs(id), turn INTEGER NOT NULL, confirmation TEXT NOT NULL,
+ native TEXT, reserved INTEGER NOT NULL, created INTEGER NOT NULL,
+ PRIMARY KEY(run,turn), UNIQUE(run,confirmation)
+);
+CREATE TABLE IF NOT EXISTS co_outputs (
+ id TEXT PRIMARY KEY, run TEXT NOT NULL UNIQUE REFERENCES co_runs(id), content TEXT NOT NULL,
+ meta TEXT NOT NULL, sha TEXT NOT NULL, created INTEGER NOT NULL, withdrawn INTEGER
+);
+CREATE TABLE IF NOT EXISTS co_reviews (
+ task TEXT NOT NULL, version INTEGER NOT NULL, reviewer TEXT NOT NULL REFERENCES users(id), seal TEXT NOT NULL,
+ approved INTEGER NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(task,version),
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE TABLE IF NOT EXISTS co_decisions (
+ task TEXT NOT NULL, version INTEGER NOT NULL, actor TEXT NOT NULL REFERENCES users(id), proof TEXT NOT NULL,
+ approved INTEGER NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(task,version),
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE TABLE IF NOT EXISTS co_actions (
+ id TEXT PRIMARY KEY, task TEXT NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, preview TEXT NOT NULL,
+ created INTEGER NOT NULL, completed INTEGER, result TEXT, UNIQUE(task,version),
+ FOREIGN KEY(task,version) REFERENCES co_decisions(task,version)
+);
+CREATE TABLE IF NOT EXISTS co_events (
+ seq INTEGER PRIMARY KEY, task TEXT NOT NULL, version INTEGER NOT NULL, actor TEXT REFERENCES users(id),
+ event TEXT NOT NULL, slot TEXT, moment INTEGER NOT NULL, info TEXT NOT NULL,
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE INDEX IF NOT EXISTS co_timeline ON co_events(task,version,seq);
+CREATE TABLE IF NOT EXISTS co_epochs (
+ session TEXT PRIMARY KEY REFERENCES sessions(id), epoch INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS co_session_visibility AFTER UPDATE OF published,withdrawn ON sessions
+ WHEN NEW.published IS NOT OLD.published OR NEW.withdrawn IS NOT OLD.withdrawn
+ BEGIN
+ INSERT INTO co_epochs(session,epoch) VALUES(NEW.id,1)
+ ON CONFLICT(session) DO UPDATE SET epoch=epoch+1;
+ END;
+CREATE TRIGGER IF NOT EXISTS co_member_disabled AFTER UPDATE OF active ON users
+ WHEN OLD.active=1 AND NEW.active=0
+ BEGIN
+ UPDATE co_slots SET detached=unixepoch() WHERE actor=NEW.id AND detached IS NULL;
+ UPDATE co_plans SET closed=unixepoch(),reason='成员已停用' WHERE closed IS NULL AND
+ (reviewer=NEW.id OR task IN (SELECT id FROM co_tasks WHERE owner=NEW.id)
+  OR source IN (SELECT id FROM sessions WHERE owner=NEW.id));
+ END;
+CREATE TABLE IF NOT EXISTS co_intake (
+ actor TEXT REFERENCES users(id), origin TEXT NOT NULL, message TEXT NOT NULL, fingerprint TEXT NOT NULL,
+ session TEXT REFERENCES sessions(id), created INTEGER NOT NULL, PRIMARY KEY(actor,origin,message)
+);
+CREATE TABLE IF NOT EXISTS co_lessons (
+ id TEXT PRIMARY KEY, task TEXT NOT NULL, version INTEGER NOT NULL, author TEXT NOT NULL REFERENCES users(id),
+ body TEXT NOT NULL, exception TEXT NOT NULL, expires INTEGER NOT NULL, state TEXT NOT NULL,
+ checked_by TEXT REFERENCES users(id), created INTEGER NOT NULL, checked INTEGER,
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE INDEX IF NOT EXISTS co_lesson_origins ON co_lessons(task,version);
+
+-- A managed read and its dependencies commit together before bytes leave EDone.
+-- A receiver is a random local installation/tab or ticket nonce, stored as a digest.
+CREATE TABLE IF NOT EXISTS cm_copies (
+ id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), actor TEXT NOT NULL REFERENCES users(id),
+ sink TEXT NOT NULL, managed INTEGER NOT NULL, channel TEXT NOT NULL,
+ kind TEXT NOT NULL, ref TEXT NOT NULL, version INTEGER NOT NULL, slot TEXT NOT NULL,
+ target TEXT NOT NULL, device TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER,
+ stopped INTEGER, reason TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS cm_live_copy ON cm_copies(actor,sink,kind,ref,version,slot,target,device) WHERE stopped IS NULL;
+CREATE INDEX IF NOT EXISTS cm_copy_owner ON cm_copies(owner,ref,version,stopped);
+CREATE INDEX IF NOT EXISTS cm_copy_expiry ON cm_copies(expires) WHERE stopped IS NULL AND expires IS NOT NULL;
+CREATE TABLE IF NOT EXISTS cm_dependencies (
+ copy TEXT NOT NULL REFERENCES cm_copies(id), source TEXT NOT NULL, PRIMARY KEY(copy,source)
+);
+CREATE INDEX IF NOT EXISTS cm_dependents ON cm_dependencies(source,copy);
+CREATE TABLE IF NOT EXISTS cm_removals (
+ seq INTEGER PRIMARY KEY AUTOINCREMENT, copy TEXT NOT NULL UNIQUE REFERENCES cm_copies(id),
+ status TEXT NOT NULL CHECK(status IN ('queued','received','blocked','removed','unconfirmed')),
+ updated INTEGER NOT NULL, received INTEGER, completed INTEGER, generation TEXT, residual TEXT, cleared INTEGER
+);
+CREATE TRIGGER IF NOT EXISTS cm_outbox AFTER UPDATE OF stopped ON cm_copies
+ WHEN NEW.stopped IS NOT NULL AND OLD.stopped IS NULL
+ BEGIN
+ INSERT INTO cm_removals(copy,status,updated) VALUES(NEW.id,
+ CASE WHEN NEW.managed=1 THEN 'queued' ELSE 'unconfirmed' END,NEW.stopped);
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_link_closed AFTER UPDATE OF revoked ON links
+ WHEN NEW.revoked IS NOT NULL AND OLD.revoked IS NULL
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='detached' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='edge:'||NEW.id);
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_visibility AFTER UPDATE OF published,withdrawn ON sessions
+ WHEN NEW.published IS NOT OLD.published OR NEW.withdrawn IS NOT OLD.withdrawn
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='visibility' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='visibility:'||NEW.id
+ OR (NEW.withdrawn=1 AND source='session:'||NEW.id));
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_task_closed AFTER UPDATE OF closed ON co_plans
+ WHEN NEW.closed IS NOT NULL AND OLD.closed IS NULL
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='revoked' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='task:'||NEW.task||':'||NEW.version);
+ UPDATE co_runs SET status='cancelled',updated=unixepoch() WHERE task=NEW.task AND version=NEW.version
+ AND status IN ('running','waiting_input','uncertain');
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_slot_closed AFTER UPDATE OF detached ON co_slots
+ WHEN NEW.detached IS NOT NULL AND OLD.detached IS NULL
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='role' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='slot:'||NEW.task||':'||NEW.version||':'||NEW.slot);
+ UPDATE co_runs SET status='cancelled',updated=unixepoch() WHERE task=NEW.task AND version=NEW.version
+ AND slot=NEW.slot AND status IN ('running','waiting_input','uncertain');
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_output_closed AFTER UPDATE OF withdrawn ON co_outputs
+ WHEN NEW.withdrawn IS NOT NULL AND OLD.withdrawn IS NULL
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='output' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='output:'||NEW.id);
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_project_reconfigured AFTER UPDATE OF generation,enabled ON co_spaces
+ WHEN NEW.generation!=OLD.generation OR NEW.enabled=0
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='project' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='project:'||NEW.project);
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_user_disabled AFTER UPDATE OF active ON users
+ WHEN NEW.active=0 AND OLD.active=1
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='membership' WHERE stopped IS NULL
+ AND (actor=NEW.id OR owner=NEW.id);
+ END;
+
+CREATE TRIGGER IF NOT EXISTS cm_source_updated AFTER UPDATE OF latest ON sessions
+ WHEN NEW.latest<>OLD.latest
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='revision' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='latest:'||NEW.id);
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_knowledge_updated AFTER UPDATE OF stage,sha ON kb_contributions
+ WHEN NEW.stage<>OLD.stage OR NEW.sha<>OLD.sha
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='knowledge' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='doc:'||NEW.id);
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_doc_removed AFTER DELETE ON kb_contributions
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='knowledge' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='doc:'||OLD.id);
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_section_changed AFTER UPDATE OF content ON kb_sections
+ WHEN NEW.content<>OLD.content
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='knowledge' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='doc:'||NEW.doc);
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_section_removed AFTER DELETE ON kb_sections
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='knowledge' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='doc:'||OLD.doc);
+ END;
+CREATE TRIGGER IF NOT EXISTS cm_run_closed AFTER UPDATE OF status ON co_runs
+ WHEN NEW.status IN ('released','cancelled') AND NEW.status!=OLD.status
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason=NEW.status WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='run:'||NEW.id);
+ END;
+
+-- Private journals and immutable source-version indexes share the same file format.
+CREATE TABLE IF NOT EXISTS fm_books (
+ id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL,
+ mode TEXT NOT NULL CHECK(mode IN ('journal','source')), source TEXT, source_version INTEGER,
+ head INTEGER NOT NULL DEFAULT 0, saved INTEGER NOT NULL DEFAULT 0,
+ dirty INTEGER, updated INTEGER NOT NULL, closed INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS fm_by_source ON fm_books(source,source_version) WHERE mode='source';
+CREATE INDEX IF NOT EXISTS fm_by_owner ON fm_books(owner,mode,closed,updated);
+CREATE TABLE IF NOT EXISTS fm_entries (
+ book TEXT NOT NULL REFERENCES fm_books(id), seq INTEGER NOT NULL, kind TEXT NOT NULL, caption TEXT NOT NULL,
+ sha TEXT NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL, part INTEGER,
+ replaces INTEGER, replaced_by INTEGER, retracted INTEGER, PRIMARY KEY(book,seq)
+);
+CREATE INDEX IF NOT EXISTS fm_by_part ON fm_entries(book,part);
+CREATE TABLE IF NOT EXISTS fm_parts (
+ book TEXT NOT NULL REFERENCES fm_books(id), part INTEGER NOT NULL, first_seq INTEGER NOT NULL,
+ last_seq INTEGER NOT NULL, caption TEXT NOT NULL, sha TEXT NOT NULL, size INTEGER NOT NULL,
+ created INTEGER NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(book,part)
+);
+CREATE TABLE IF NOT EXISTS fm_grants (
+ id TEXT PRIMARY KEY, book TEXT NOT NULL REFERENCES fm_books(id), head INTEGER NOT NULL,
+ issuer TEXT NOT NULL REFERENCES users(id), actor TEXT NOT NULL REFERENCES users(id),
+ parent TEXT REFERENCES fm_grants(id), role TEXT NOT NULL, selected TEXT NOT NULL, brief TEXT NOT NULL,
+ can_forward INTEGER NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, revoked INTEGER, reason TEXT
+);
+CREATE INDEX IF NOT EXISTS fm_issued ON fm_grants(issuer,revoked,created);
+CREATE INDEX IF NOT EXISTS fm_received ON fm_grants(actor,revoked,created);
+CREATE INDEX IF NOT EXISTS fm_grant_book ON fm_grants(book,revoked);
+CREATE INDEX IF NOT EXISTS fm_children ON fm_grants(parent);
+CREATE TRIGGER IF NOT EXISTS fm_grant_stopped AFTER UPDATE OF revoked ON fm_grants
+ WHEN NEW.revoked IS NOT NULL AND OLD.revoked IS NULL
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason=NEW.reason WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='grant:'||NEW.id);
+ END;
+CREATE TRIGGER IF NOT EXISTS fm_book_closed AFTER UPDATE OF closed ON fm_books
+ WHEN NEW.closed IS NOT NULL AND OLD.closed IS NULL
+ BEGIN
+ UPDATE fm_grants SET revoked=unixepoch(),reason='journal' WHERE book=NEW.id AND revoked IS NULL;
+ END;
+CREATE TRIGGER IF NOT EXISTS fm_user_disabled AFTER UPDATE OF active ON users
+ WHEN NEW.active=0 AND OLD.active=1
+ BEGIN
+ UPDATE fm_grants SET revoked=unixepoch(),reason='membership' WHERE revoked IS NULL AND id IN (
+  WITH RECURSIVE branch(id) AS (
+   SELECT id FROM fm_grants WHERE actor=NEW.id OR issuer=NEW.id
+   UNION SELECT g.id FROM fm_grants g JOIN branch b ON g.parent=b.id
+  ) SELECT id FROM branch
+ );
+ END;
+
+-- A lead may stop execution without withdrawing the underlying read grant.
+CREATE TABLE IF NOT EXISTS co_execution_stops (
+ task TEXT NOT NULL, version INTEGER NOT NULL, slot TEXT NOT NULL,
+ actor TEXT NOT NULL REFERENCES users(id), stopped INTEGER NOT NULL,
+ PRIMARY KEY(task,version,slot),
+ FOREIGN KEY(task,version,slot) REFERENCES co_slots(task,version,slot)
+);
+
+-- Only explicitly selected, first-party visible transcripts may be journaled.
+CREATE TABLE IF NOT EXISTS fm_follow (
+ book TEXT PRIMARY KEY REFERENCES fm_books(id), session TEXT NOT NULL REFERENCES sessions(id),
+ version INTEGER NOT NULL, events INTEGER NOT NULL, started INTEGER NOT NULL, ended INTEGER, reason TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS fm_one_follow ON fm_follow(session) WHERE ended IS NULL;
+CREATE TABLE IF NOT EXISTS fm_retries (
+ book TEXT PRIMARY KEY REFERENCES fm_books(id), retry_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS fm_pending ON fm_books(dirty) WHERE dirty IS NOT NULL AND closed IS NULL;
+CREATE TRIGGER IF NOT EXISTS fm_end_on_inbound AFTER INSERT ON links
+ BEGIN
+ UPDATE fm_follow SET ended=unixepoch(),reason='inbound' WHERE session=NEW.dst AND ended IS NULL;
+ END;
+CREATE TRIGGER IF NOT EXISTS fm_end_on_run AFTER INSERT ON co_runs
+ BEGIN
+ UPDATE fm_follow SET ended=unixepoch(),reason='inbound' WHERE session=NEW.target AND ended IS NULL;
+ END;
+CREATE TRIGGER IF NOT EXISTS fm_end_on_close AFTER UPDATE OF closed ON fm_books
+ WHEN NEW.closed IS NOT NULL AND OLD.closed IS NULL
+ BEGIN
+ UPDATE fm_follow SET ended=unixepoch(),reason='closed' WHERE book=NEW.id AND ended IS NULL;
+ END;
+CREATE TRIGGER IF NOT EXISTS fm_stop_on_session AFTER UPDATE OF withdrawn,published ON sessions
+ WHEN (NEW.withdrawn=1 AND OLD.withdrawn=0) OR (OLD.published IS NOT NULL AND NEW.published IS NULL)
+ BEGIN
+ UPDATE fm_grants SET revoked=unixepoch(),reason='journal' WHERE revoked IS NULL
+ AND book IN (SELECT book FROM fm_follow WHERE session=NEW.id);
+ UPDATE fm_books SET closed=unixepoch() WHERE NEW.withdrawn=1 AND closed IS NULL
+ AND id IN (SELECT book FROM fm_follow WHERE session=NEW.id);
+ END;
+
+-- A private editor can keep editing. Its old agent readers must drop stale instructions.
+CREATE TRIGGER IF NOT EXISTS fm_private_new_pin AFTER INSERT ON fm_entries
+ WHEN NEW.kind IN ('constraint','correction')
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='correction' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='book:'||NEW.book);
+ END;
+CREATE TRIGGER IF NOT EXISTS fm_private_retract AFTER UPDATE OF retracted ON fm_entries
+ WHEN NEW.retracted IS NOT NULL AND OLD.retracted IS NULL
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='retracted' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='book:'||NEW.book);
+ END;
+CREATE TRIGGER IF NOT EXISTS fm_private_close AFTER UPDATE OF closed ON fm_books
+ WHEN NEW.closed IS NOT NULL AND OLD.closed IS NULL
+ BEGIN
+ UPDATE cm_copies SET stopped=unixepoch(),reason='journal' WHERE stopped IS NULL
+ AND id IN (SELECT copy FROM cm_dependencies WHERE source='book:'||NEW.id);
+ END;

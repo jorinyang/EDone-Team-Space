@@ -71,6 +71,10 @@ def manage(c,uid,data):
         # Once a member loses read access, restoring it must not silently
         # reattach a previous meeting to a running agent.
         after=Context(c.db,dict(u,role=data.role,active=int(data.active)))
+        from .collab import permissions_changed
+        permissions_changed(c,after)
+        from . import journal
+        journal.permissions_changed(c,after)
         if not after.can("compute.use"):
             c.db.execute("UPDATE compute_keys SET revoked=? WHERE uid=? AND revoked IS NULL",(now(),uid))
         # Removing approval rights closes grants already issued by this member.
@@ -83,6 +87,9 @@ def manage(c,uid,data):
             if allowed:continue
             c.db.execute("""UPDATE case_exhibits SET revoked=?,revoked_by=? WHERE publisher=? AND revoked IS NULL
                 AND item IN (SELECT id FROM case_files WHERE """+condition+")",(now(),c.uid,uid))
+        if not all(after.can(n) for n in ("session.get","context.pull","context.inbox")):
+            for edge in rows(c.db,"SELECT id FROM links WHERE actor=? AND revoked IS NULL",(uid,)):
+                revoke(c,edge["id"],"会话或上下文读取权限已收回")
         if not after.can("minutes.read"):
             for edge in rows(c.db,"""SELECT e.id FROM links e JOIN sessions s ON s.id=e.src
                  WHERE e.actor=? AND s.kind='minutes' AND e.revoked IS NULL""",(uid,)):

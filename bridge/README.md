@@ -2,6 +2,26 @@
 
 # EDone Team Space · Agent 接入
 
+### 一个人先把计划交给执行工具
+
+把压缩包解压到个人目录，用浏览器打开 [Personal-Handoff.html](Personal-Handoff.html)。无需登录。按需要选录计划、纠偏与判断，先预览再保存 DSH 任务单。拿到实际成果后登记版本、验证记录和文件摘要，再生成 Codex 核对单。工具不发送内容、不调用模型。仅在获准的环境使用这些明文文件。
+
+用「下载档案」保存所有版本，下次用「打开档案」接续。原件需另行保管。使用「导出 EDone 会话」只转入当前计划阶段的文字，在工作台的「智能体协作 → 录入会话 → 本机导出」逐条复查。个人记录没有团队审批效力。
+
+### 在项目里领取两项协作中的一项
+
+从工作台的「智能体协作」确认本人任务和分工。项目须先启用，网页与本机桥接选择其一领取。运行 `python edone_collab.py --help` 查看命令。先用 `list`、`get` 和 `preview` 核对项目、终端、实测容量、原件和可能的省略项。确认摘要后使用 `claim`，完成后用 `inspect` 和 `submit` 检查并提交。需要命名 OAuth 授权时在子命令前添加 `--profile` 和授权名称。
+
+`prepare` 只转换明确选择的会话文件。压缩的 DSH 导出另需 Python 的 `zstandard`。使用托管 API 的 `run` 和 DSH 的 `resume` 要求明确授权及摘要确认，可能产生费用。请在允许处理这些资料的设备和服务上使用。原件与草稿留在个人同步目录的 `collaboration` 子目录，应限制为本人可读。断线先用 `status` 查本机完成轮次及服务端登记轮次，不能自动重发。完整步骤与权限表见同版本源码的 `docs/collaboration.md`。
+
+本机接力必须包含 `context.pending`、`context.receipt`。任务失效后仍可执行 `python edone_collab.py removals $ticket`。旧工作区会冻结，桥接清理本次交接包及其托管草稿。外部模型历史、个人另存文件和已经执行的动作需要分别核对。
+
+### 只读文件记忆
+
+在管理页或 OAuth 授权页明确选择「文件交接与回执」。命名授权可在子命令前加 `--profile 配置名`。用 `python edone_memory.py incoming` 列出当前交接。在获准的独立会话中配置 stdio 程序 `python edone_memory.py stdio --ref 交接编号 --agent 本次工作区代号 --window-file 宿主窗口文件绝对路径`。宿主维护的私有 JSON 须有 `target`（交接编号）、`updated`（当前 Unix 秒）、`window_tokens`、`used_tokens`、`reserve_tokens`。不要让模型自行填写计量值。改用另一工作区时须另取代号，不能在两个会话间共享。
+
+本机入口只提供 `edone.memory_check`、`edone.memory_index`、`edone.memory_section`。先核对目标与纠偏，按需读取具体文件段。接收移除指令后停止使用旧会话，隔离在途结果。退出后可用同样的编号和代号运行 `python edone_memory.py check --ref 交接编号 --agent 本次工作区代号` 补处理指令。详情见源码 `docs/file-memory.md`。
+
 ### Windows 个人令牌助手
 
 完整解压到只有当前用户能写入的固定位置。请使用 Python 3.11 或更新版本。同一客户端选择一个入口，避免在多个连接重复写入。
