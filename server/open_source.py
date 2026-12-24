@@ -19,7 +19,7 @@ def projects(c, q: Query = "", category: Query = "", limit: Limit = 24, offset: 
         if category and row["category"] != category:
             continue
         text = " ".join([row[k] for k in ("name", "category", "repo", "topic", "summary", "audience", "example")]
-                        + row["features"]).casefold()
+                        + row["features"] + row.get("aliases", [])).casefold()
         if all(t in text for t in terms):
             items.append({k: row[k] for k in ("id", "name", "category", "repo", "topic", "summary", "url", "stars")})
     return dict(items=items[offset:offset + limit], total=len(items), categories=CATEGORIES, stars_as_of=STARS["as_of"])
