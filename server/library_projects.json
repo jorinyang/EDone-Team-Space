@@ -289,6 +289,55 @@
     }
   },
   {
+    "id": "orca",
+    "name": "Orca",
+    "aliases": ["Ocra"],
+    "category": "智能体工具",
+    "topic": "多智能体并行开发",
+    "summary": "把一项开发任务拆给多个智能体，在独立工作区并行处理，再集中审阅改动。",
+    "audience": "适合需要同时推进多条分支、分配开发和测试任务的工程团队。",
+    "features": [
+      "为不同任务创建独立的 Git 工作树，让多个智能体同时修改同一个仓库的不同副本。",
+      "由一个智能体拆分任务、分派给其他智能体，再把各自的进展和结果汇总到主会话。",
+      "逐行查看代码差异，在需要修正的位置写下批注，交回智能体继续修改。"
+    ],
+    "example": "用样例订单复现优惠码计算错误。让一个智能体按示例商店的规则改为先计税、再打折，另一个补齐不同地区的回归测试。合并两份改动后，核对订单总额。",
+    "note": "独立工作树只分开工作文件。多个任务仍可能共用数据库或外部服务，试用时请分别配置测试资源和访问权限。",
+    "repo": "stablyai/orca",
+    "url": "https://github.com/stablyai/orca",
+    "readme": "https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/README.md",
+    "commit": "c5ec58c36a9a914e56abd73b93273a5717efbe80",
+    "image": {
+      "src": "/assets/oss/orca.webp",
+      "alt": "Orca 汇总两个智能体的进展，一个修正税费与折扣的计算顺序，另一个补充了 8 个回归测试",
+      "source": "https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/assets/readme-features/orchestration.poster.jpg"
+    }
+  },
+  {
+    "id": "t3-code",
+    "name": "T3 Code",
+    "category": "智能体工具",
+    "topic": "跨设备编程会话",
+    "summary": "在电脑上启动编程任务，离开工位后用手机查看进度、审批命令。",
+    "audience": "适合同时使用 Claude Code、Codex 等编程助手，或需要从不同设备跟进任务的开发者。",
+    "features": [
+      "按项目管理编程会话，在同一界面切换模型，或把任务从 Claude Code 交给 Codex。",
+      "桌面端、网页和手机连接同一台服务器，查看同一组会话并回应待审批的操作。",
+      "为会话单独创建 Git 工作树，检查文件差异，再提交代码、推送分支并发起合并请求。"
+    ],
+    "example": "在电脑上让助手修复离线编辑丢失的问题。离开工位后，在手机上核对它请求运行的测试命令，只批准这一次。回到电脑后检查测试结果和文件差异。",
+    "note": "编程助手在接入的机器上执行操作。远程批准前请确认会话、工作目录和命令内容，尤其要留意数据库迁移等会修改数据的操作。",
+    "repo": "pingdotgg/t3code",
+    "url": "https://github.com/pingdotgg/t3code",
+    "readme": "https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/README.md",
+    "commit": "7d83e0cad934e53da313b1e4e410695d9706669d",
+    "image": {
+      "src": "/assets/oss/t3-code.webp",
+      "alt": "T3 Code 桌面端展示离线同步改动和 14 个通过的测试，手机端显示另一项任务的数据库迁移审批请求",
+      "source": "https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/.github/readme/hero.webp"
+    }
+  },
+  {
     "id": "sub2api",
     "name": "Sub2API",
     "category": "工程开发",
