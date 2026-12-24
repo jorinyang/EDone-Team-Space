@@ -145,6 +145,15 @@ def submit(c,upload_id:Identifier,details:Details,scope:Literal['private','team'
     h.track_upload(c,'knowledge',upload_id,1,row['agent'],row['device'])
     return dict(id=upload_id,scope=scope,reused=False,detail=DETAIL+upload_id)
 
+def revoke_source_exhibits(c,owner,source_id=None):
+    """Close guest grants derived from the author's documents, even on other members' cases."""
+    c.db.execute("""WITH sources AS (
+          SELECT id FROM kb_contributions WHERE owner=? AND (? IS NULL OR id=?)
+        )
+        UPDATE case_exhibits SET revoked=?,revoked_by=? WHERE revoked IS NULL AND item IN (
+          SELECT id FROM case_files WHERE source_id IN (SELECT id FROM sources)
+        )""",(owner,source_id,source_id,now(),c.uid))
+
 @tool("kb.withdraw","撤回本人上传的一份资料或取消未确认暂存，停止检索和下载。引用该资料的案例会失去来源，请先核对影响。",True)
 def withdraw(c,id:Identifier,confirm:bool):
     require(confirm,'请确认撤回',422)
@@ -152,6 +161,7 @@ def withdraw(c,id:Identifier,confirm:bool):
     if old['stage']=='pending':
         c.db.execute("UPDATE kb_contributions SET created=0 WHERE id=?",(id,))
         return dict(id=id,withdrawn=True)
+    revoke_source_exhibits(c,c.uid,id)
     update(c.db,'kb_contributions',id,dict(stage='withdrawn',updated=now()))
     c.db.execute('DELETE FROM kb_terms WHERE doc=?',(id,))
     return dict(id=id,withdrawn=True)

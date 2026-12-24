@@ -179,3 +179,57 @@ def test_disabling_role_never_resurrects_links(library):
         access.manage(admin,ed.uid,access.SetUser(active=True,role=role,grants={}))
         assert get()==404
     assert call(admin,"case.exhibits")["items"][0]["revoked"]
+
+
+@pytest.mark.parametrize('fragment', [
+    '来源D_TEST_A节选',    # The current source, regardless of casing or adjacent CJK characters.
+    '听记m_' + 'a' * 20 + '原文',
+    '案例CS_' + '0a' * 10,
+    '新文档kd_' + '1b' * 10,
+    '续接s_' + 'f' * 20,
+    '来源doc_' + 'abc123' * 3,
+    '能力skill_' + 'f1' * 10,
+])
+def test_guest_copy_never_includes_internal_ids(library,fragment):
+    editor,_,_=library
+    args=exhibit_request(editor,"c01")
+    for part in (dict(title=fragment),dict(steps=['初稿',fragment]),dict(note=fragment)):
+        fail(422,editor,"case.exhibit",**{**args,"page":dict(guest,**part)})
+    assert not C.scalar(editor.db,"SELECT count(*) FROM case_exhibits")
+
+
+def test_guest_copy_keeps_ordinary_numbers_and_text(library):
+    editor,_,_=library
+    page=dict(guest,steps=["登记 036 号作品","按工作单 ref_s_示例 记录版本"])
+    result=call(editor,"case.exhibit",**exhibit_request(editor,"c01",page=page))
+    assert result["active"]
+
+
+@pytest.mark.parametrize("withdraw",[False,True])
+def test_contributor_revocation_does_not_revive_third_party_exhibit(users,withdraw):
+    from server import access
+    from test_contributions import prepare,submit
+    admin,author,editor=users
+    def make(owner,body):
+        up=prepare(owner,"对照清单.md",body.encode())
+        doc=submit(owner,up,license="允许团队复用")
+        cid=call(editor,"case.convert",source_id=doc["id"])["id"]
+        call(editor,"case.publish",id=cid,version=1,confirm_team=True)
+        return doc["id"],cid,open_copy(admin,cid)
+    did,cid,live=make(author,"个人提供给项目组的材料")
+    _,_,unrelated=make(author if withdraw else admin,"不受影响的其他材料")
+    web=client("case")
+    assert web.get(live["url"]).status_code==200
+    if withdraw:
+        call(author,"kb.withdraw",id=did,confirm=True)
+    else:
+        for active in (False,True):
+            access.manage(admin,author.uid,access.SetUser(active=active,role=author.user["role"],grants={}))
+            assert web.get(live["url"]).status_code==404
+            assert web.get(unrelated["url"]).status_code==200
+    assert web.get(live["url"]).status_code==404
+    assert web.get(unrelated["url"]).status_code==200
+    assert call(admin,"case.exhibits",item=cid)["items"][0]["revoked"]
+    if not withdraw:
+        new=open_copy(admin,cid)
+        assert new["url"]!=live["url"] and web.get(new["url"]).status_code==200
