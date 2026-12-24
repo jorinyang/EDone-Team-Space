@@ -18,7 +18,7 @@ function ProjectPreview({primary,readme}:{primary:ProjectImage,readme?:ProjectIm
   return <figure className="oss-preview">
     {failed?<small>配图加载失败，请通过图片来源查看。</small>:
       <a href={image.src} target="_blank" rel="noopener noreferrer" title="查看大图">
-        <img key={image.src} src={image.src} alt={image.alt} onError={()=>setFailed(true)}/>
+        <img key={image.src} loading="lazy" decoding="async" src={image.src} alt={image.alt} onError={()=>setFailed(true)}/>
       </a>}
     <figcaption className="spread wrap">
       <small aria-live="polite">{image.alt}</small>

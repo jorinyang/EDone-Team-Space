@@ -83,7 +83,7 @@ function DocumentView({id,from,at,close}:{id:string,from:number,at:number,close:
         {verdict.data&&<div className="actions">{Object.entries(verdict.data.checks).map(([label,ok])=><Status key={label} tone={ok?"green":"amber"}>{ok?"通过":"待核对"} · {label}</Status>)}</div>}
         <small>可将编号用于「标准与工作流」的知识复核模板。请另行核对内容准确性与授权范围。</small>
       </aside>}
-      {r.thumbnail&&<a href={r.source} className={r.name.includes("反白")?"doc-img reversed":"doc-img"} target="_blank" rel="noreferrer"><img alt={r.quality==='图像说明'?r.excerpt:r.name+' 预览'} src={r.thumbnail}/></a>}
+      {r.thumbnail&&<a href={r.source} className={r.name.includes("反白")?"doc-img reversed":"doc-img"} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" alt={r.quality==='图像说明'?r.excerpt:r.name+' 预览'} src={r.thumbnail}/></a>}
       {r.quality==='图像说明'&&<p className="note">说明由资料整理时补充，供查找和识别素材。引用时请核对原图。</p>}
       {r.quality==='含识别文本'&&<p className="note">部分内容来自文字识别或音频转写。引用人名、数字和结论前，请核对原件。</p>}
       {r.restricted===1&&!r.details&&<div className="warn">此原件检测到疑似敏感信息。正文未向团队开放，请在受信任的环境复核。</div>}

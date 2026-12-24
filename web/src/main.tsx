@@ -4,44 +4,43 @@ import {createRoot} from 'react-dom/client'
 import {ArrowRight,ArrowUpRight,BookOpen,CalendarDays,Check,ChevronDown,ChevronRight,CircleHelp,Command,Copy,ExternalLink,FileText,KeyRound,Keyboard,LoaderCircle,LogOut,Menu,MessageSquare,Mic,Search,Settings,ShieldCheck,SlidersHorizontal,Sparkles,Workflow,X,Boxes,Layers3,Network,TriangleAlert,SquareArrowOutUpRight} from 'lucide-react'
 import {api,Btn,can,call,showCompute,cls,domains,Empty,Feedback,formVals,IconBtn,linkTo,Me,Obj,param,roleName,setMe,Sheet,shortName,Site,site,Status,Toast,useApp,useDebounce,useLoad,Workspace,errText,changeParams} from './lib'
 import {Brand,Login} from './Visuals'
+import Receiver from './Receiver'
 import './base.css'
 import './home.css'
 
-const Home=lazy(()=>import('./Home'))
-const Library=lazy(()=>import('./Library'))
-const Gallery=lazy(()=>import('./Gallery'))
-const Projects=lazy(()=>import('./Projects'))
-const Collaboration=lazy(()=>import('./Collaboration'))
-import Receiver from './Receiver'
-const FileMemory=lazy(()=>import('./FileMemory'))
-const isFileMemory=site==="work"&&param("tab")==="memory"
-const isCollaboration=site==='work'&&param('tab')==='collab'
-const ContextMap=lazy(()=>import('./Map'))
-const Ability=lazy(()=>import('./Ability'))
 const Consent=lazy(()=>import('./Consent'))
-const Admin=lazy(()=>import('./Admin'))
-const Loops=lazy(()=>import('./Loops'))
-const Compute=lazy(()=>import('./Compute'))
+type Route=React.ComponentType|null|undefined
 const navGroups: [string,Site[]][]=[
   ["",["work"]],["业务协作",["project","courses"]],["团队资产",["kb","case","context","ability"]],["管理",["mcp","compute"]]
 ]
 const isLoop=site==="mcp"&&param("tab")==="loops"
-function MainPage(){
-  const {me}=useApp()
-  if(isFileMemory)return <Receiver key={me.id}><FileMemory/></Receiver>
-  if(isCollaboration)return can(me,"collab.list")?<Receiver key={me.id}><Collaboration/></Receiver>:<Empty title="没有协作权限" hint="请核对账号的协作权限。"/>
-  if(isLoop)return <Loops/>
+const isFileMemory=site==="work"&&param("tab")==="memory"
+const isCollaboration=site==='work'&&param('tab')==='collab'
+// Route code is static. Start only the requested module in parallel with the
+// session check. No page mounts or data calls happen before authorization.
+function loadRoute(){
+  if(isFileMemory)return import('./FileMemory')
+  if(isCollaboration)return import('./Collaboration')
+  if(isLoop)return import('./Loops')
   switch(site){
-    case 'work':return <Home/>
-    case 'compute':return showCompute(me)?<Compute/>:<Empty title="没有算力中心访问权限" hint="请联系团队管理员检查成员权限。"/>
-    case 'context':return <ContextMap/>
-    case 'case':return <Gallery/>
-    case 'kb':return <Library/>
-    case 'project':return <Projects/>
-    case 'ability':return <Ability/>
-    case 'mcp':return <Admin/>
-    case 'courses':return <a href="/home" className="btn primary">进入课程运营</a>
+    case 'work':return import('./Home')
+    case 'compute':return import('./Compute')
+    case 'context':return import('./Map')
+    case 'case':return import('./Gallery')
+    case 'kb':return import('./Library')
+    case 'project':return import('./Projects')
+    case 'ability':return import('./Ability')
+    case 'mcp':if(location.pathname!=='/oauth/consent')return import('./Admin')
   }
+}
+function MainPage({Page}:{Page:Route}){
+  const {me}=useApp()
+  if(isCollaboration&&!can(me,"collab.list"))return <Empty title="没有协作权限" hint="请核对账号的协作权限。"/>
+  if(site==='courses')return <a href="/home" className="btn primary">进入课程运营</a>
+  if(site==='compute'&&!showCompute(me))return <Empty title="没有算力中心访问权限" hint="请联系团队管理员检查成员权限。"/>
+  if(Page===null)throw new Error('页面资源加载失败')
+  if(Page&&(isFileMemory||isCollaboration))return <Receiver key={me.id}><Page/></Receiver>
+  return Page?<Page/>:<div className="loading"><LoaderCircle size={20} className="spin"/>正在打开</div>
 }
 function QuickSearch({initial,close}:{initial:string,close:()=>void}){
   const {me}=useApp()
@@ -172,7 +171,7 @@ function ToastPop({message,kind}:{message:string,kind:string}){
   },[message])
   return <div ref={ref} popover="manual" role="status" className={cls("toasts",kind)}>{message}</div>
 }
-function Authenticated({me,logout}:{me:Me,logout:()=>void}){
+function Authenticated({me,logout,page}:{me:Me,logout:()=>void,page:Route}){
   const [drawer,menu]=useState(false)
   const [help,H]=useState(false);const [account,A]=useState(!!param('account'))
   const [query,Q]=useState<string|null>(null)
@@ -208,7 +207,7 @@ function Authenticated({me,logout}:{me:Me,logout:()=>void}){
           </div>
         </header>
         <main className={site==='context'?'frame':'page'}>
-          <Suspense fallback={<div className="loading"><LoaderCircle size={20} className="spin"/>正在打开</div>}><MainPage/></Suspense>
+          <Suspense fallback={<div className="loading"><LoaderCircle size={20} className="spin"/>正在打开</div>}><MainPage Page={page}/></Suspense>
         </main>
       </div>
     </div>
@@ -219,6 +218,10 @@ function Authenticated({me,logout}:{me:Me,logout:()=>void}){
   </Workspace.Provider>
 }
 function App(){
+  const [page,setPage]=useState<Route>()
+  useEffect(()=>{
+    loadRoute()?.then(module=>setPage(()=>module.default),()=>setPage(null))
+  },[])
   const [me,setUser]=useState<Me|null|undefined>()
   const [err,setErr]=useState("")
   const logout=()=>{setMe(null);setUser(null)}
@@ -228,7 +231,7 @@ function App(){
     return()=>window.removeEventListener('edone-logout',logout)
   },[])
   if(me&&site==="mcp"&&location.pathname==="/oauth/consent")return <Suspense fallback={<div className="loading"><Brand/></div>}><Consent me={me}/></Suspense>
-  return me===undefined?<div className="loading" style={{height:'90vh'}}><Brand/></div>:me?<Authenticated me={me} logout={logout}/>:<Login error={err}/>
+  return me===undefined?<div className="loading" style={{height:'90vh'}}><Brand/></div>:me?<Authenticated me={me} logout={logout} page={page}/>:<Login error={err}/>
 }
 class Boundary extends React.Component<{children:React.ReactNode},{error:boolean}>{
   state={error:false}

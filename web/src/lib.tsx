@@ -1,8 +1,6 @@
 import React,{createContext,createElement,useContext,useEffect,useRef,useState,useCallback} from "react"
-import {ArrowRight,Check,ChevronRight,Copy,ExternalLink,FileText,AlertCircle,LoaderCircle,X,Search,ArrowUpRight,BookOpen,Layers3,Network,Boxes,CalendarDays,Presentation,PanelsTopLeft,SlidersHorizontal,Workflow,Cpu,Keyboard,Inbox,Plus} from "lucide-react"
+import {ArrowRight,Check,ChevronRight,Copy,FileText,AlertCircle,LoaderCircle,X,Search,ArrowUpRight,BookOpen,Layers3,Network,Boxes,CalendarDays,Presentation,PanelsTopLeft,SlidersHorizontal,Workflow,Cpu,Keyboard,Inbox,Plus} from "lucide-react"
 import type {LucideIcon} from "lucide-react"
-import MarkdownView from "react-markdown"
-import remarkGfm from "remark-gfm"
 
 export type Obj=Record<string,any>
 export type Me={guide?:boolean,id:string,name:string,role:string,allowed:string[],csrf:string,expires:number,admin:boolean}
@@ -184,9 +182,18 @@ export function Pager({offset,limit,total,onPage}:{offset:number,limit:number,to
     <Btn disabled={!offset} onClick={()=>onPage(Math.max(0,offset-limit))}>上一页</Btn>
     <Btn disabled={offset+limit>=total} onClick={()=>onPage(offset+limit)}>下一页</Btn></div>
 }
+// A dropped chunk request should not replace an editor or an open document.
+function PlainBody({text}:{text:string}){
+  return <>
+    <small role="status">暂时无法排版，已显示原文。</small>
+    <div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{text}</div>
+  </>
+}
+const MarkdownBody=React.lazy(()=>import('./MarkdownBody').catch(()=>({default:PlainBody})))
 export function Markdown({text}:{text:string}){
-  return <article className="md"><MarkdownView remarkPlugins={[remarkGfm]} skipHtml
-    components={{img:({alt})=><em>{alt||'原文图片'}</em>,a:({href,children})=>href?.startsWith('https://')?<a href={href} rel="noreferrer noopener" target="_blank">{children}<ExternalLink size={12}/></a>:<>{children}</>}}>{text}</MarkdownView></article>
+  return <article className="md"><React.Suspense fallback={<div role="status">正在排版…</div>}>
+    <MarkdownBody text={text}/>
+  </React.Suspense></article>
 }
 export function External({href,children,className=""}:{href:string,children:React.ReactNode,className?:string}){
   if(!href?.startsWith("https://"))return null
