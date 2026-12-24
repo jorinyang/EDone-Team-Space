@@ -49,7 +49,7 @@ def send(page,target,first,folder):
     dlg.get_by_label("接收编号").fill(target)
     dlg.get_by_label("交接说明").fill("先查看常驻纠偏，再复核第四段原件。")
     if first:
-        dlg.get_by_label("允许接收人再转交一次").check()
+        dlg.get_by_label("允许接收人再转交一层").check()
     click(dlg,"预览交接内容")
     check(dlg,"确认披露范围")
     assert "仅本人留存" not in dlg.inner_text()
