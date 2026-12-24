@@ -86,6 +86,15 @@ def deliver(page, content, attachment=b"", drops=None):
     page.locator("dialog").wait_for(state="detached")
 
 
+def reference(page, anchor, site):
+    with page.context.expect_page() as opened:
+        anchor.click()
+    tab = opened.value
+    tab.wait_for_url(f"https://{site}.team.example.test/?**", wait_until="domcontentloaded")
+    assert tab.title() == page.title()
+    return tab
+
+
 def verify_delivery(pages, ids, people, folder, drops):
     from server import core as C
 
@@ -93,20 +102,38 @@ def verify_delivery(pages, ids, people, folder, drops):
     builder, reviewer = pages["demo"], pages["reviewer"]
     loaded(owner)
     shot(owner, "owner", folder)
+    project_page = reference(owner, owner.get_by_role("link", name="查看项目"), "project")
+    assert ids["project"] in project_page.url
+    back = project_page.locator(f'a[href*="{ids["project"]}"]').filter(has_text="智能体协作")
+    back.wait_for()
+    assert ids["project"] in back.get_attribute("href")
+    project_page.close()
     click(owner, "会话")
     owner.get_by_text("E3 取代 E1", exact=True).wait_for()
     shot(owner, "trace", folder)
-    here = owner.url
-    origin = owner.get_by_role("link",name="在上下文地图核对原件").get_attribute("href")
-    assert ids["source"] in origin
-    owner.goto("https://context.team.example.test/?session="+ids["source"])
-    owner.get_by_text("与我相关的协作 1 项",exact=False).click()
-    linked = owner.get_by_role("link", name="订单签收复核与交付演示")
+    original = reference(owner, owner.get_by_role("link", name="在上下文地图核对原件"), "context")
+    assert ids["source"] in original.url
+    original.get_by_text("与我相关的协作 1 项", exact=False).click()
+    linked = original.get_by_role("link", name="订单签收复核与交付演示")
     assert ids["task"] in linked.get_attribute("href")
-    assert ids["source"] in owner.get_by_role("link",name="发起协作").get_attribute("href")
-    shot(owner, "impact", folder)
-    owner.goto(here)
-    loaded(owner)
+    assert ids["source"] in original.get_by_role("link", name="发起协作").get_attribute("href")
+    shot(original, "impact", folder)
+    linked.click()
+    loaded(original)
+    assert ids["task"] in original.url and original.title() == owner.title()
+    original.close()
+    for number, doc in enumerate(ids["goal"]["knowledge"], 1):
+        section = owner.locator(".co-evidence details").filter(has_text=f"K{number}　知识原文")
+        section.locator("summary").click()
+        text = section.locator("pre").inner_text()
+        kb = reference(owner, section.get_by_role("link", name="核对知识库原件"), "kb")
+        assert doc["id"] in kb.url
+        kb.get_by_text(text, exact=True).first.wait_for()
+        with kb.expect_download() as original_file:
+            kb.get_by_role("link", name="下载原件", exact=True).click()
+        assert original_file.value.path().read_bytes() == text.encode("utf-8")
+        kb.close()
+    print("Verified project, source round trip and both original files in the same role.", flush=True)
     click(owner, "上下文")
     node = owner.locator(".co-graph button").first
     node.focus()

@@ -6,6 +6,7 @@ TestClient with independent short-lived logins and a disposable SQLite store.
 from __future__ import annotations
 
 import argparse
+import base64
 import concurrent.futures
 import json
 import os
@@ -50,16 +51,13 @@ def seed(C, people):
     def send(tool, **arguments):
         return C.dispatch(owner, tool, arguments)
 
-    def passage(number, title, text):
-        uid = f"kd_sample{number}"
-        C.insert(owner.db, "kb_contributions", dict(
-            id=uid, owner=owner.uid, sha=C.digest(text), filename=title+".md",
-            size=len(text.encode()), agent="人工", device="样例", created=C.now(), updated=C.now(),
-            stage="team", meta=C.dump(dict(title=title, category="方法论", version="1", source="合成样例")),
-            chars=len(text), sections=1, excerpt=text))
-        C.insert(owner.db, "kb_sections", dict(doc=uid, part=1, content=text,
-                                              label=title, first_line=1, last_line=1))
-        return {"id": uid, "part": 1}
+    def passage(title, text):
+        draft = send("kb.prepare", filename=title+".md",
+                     data_base64=base64.b64encode(text.encode()).decode("ascii"))
+        doc = send("kb.submit", upload_id=draft["upload_id"], scope="team", confirm=True, confirm_team=True,
+                   details=dict(draft["suggested"], title=title, source="合成样例", category="方法论",
+                                version="1", license="允许团队复用"))
+        return {"id": doc["id"], "part": 1}
 
     project = send("project.create", title="星舟 · 交付口径核对", progress=30)
     send("collab.configure", project=project["id"], lead=owner.uid,
@@ -72,8 +70,8 @@ def seed(C, people):
                    dict(kind="constraint", text="MX-02 订购 100 件，签收 60 件。不要虚构剩余凭证。"),
                    dict(kind="failure", text="按发货日标记完成会忽略未签收的数量。"),
                    dict(kind="next", text="分别交付说明和演示，各自列出差额与验证办法。")])
-    refs = [passage(1, "签收标准", "按订单的明细行核对凭证。分批交货时，按实际签收数量累计。"),
-            passage(2, "差额处理", "将订单数量减去已签收数量。存在正差额时，保留待核记录和跟进人。")]
+    refs = [passage("签收标准", "按订单的明细行核对凭证。分批交货时，按实际签收数量累计。"),
+            passage("差额处理", "将订单数量减去已签收数量。存在正差额时，保留待核记录和跟进人。")]
     goal = dict(project=project["id"], title="订单签收复核与交付演示",
                 purpose="给客户一份规则说明和一份可核对的表格。逐项列出订单、应收、已收、差额和判定依据。",
                 source=src["id"], version=src["version"], sha=src["sha"], include=[2],
@@ -91,7 +89,7 @@ def seed(C, people):
 def preview(headless=True, width=1440, *, drop_once=None):
     import httpx
     from fastapi.testclient import TestClient
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import Error, sync_playwright
     with sandbox() as (C, people):
         from server import app, auth
 
@@ -108,7 +106,7 @@ def preview(headless=True, width=1440, *, drop_once=None):
             url = urlsplit(req.url)
             try:
                 page = req.frame.page
-                actor = identities.get(page) or identities.get(page.opener)
+                actor = identities.get(page)
             except Exception:
                 actor = None
             if not actor or url.scheme != "https" or url.netloc not in sessions[actor]:
@@ -122,7 +120,7 @@ def preview(headless=True, width=1440, *, drop_once=None):
                 target = parse_qs(url.query).get("next", ["/"])[0]
                 route.fulfill(status=303, headers={"Location": auth.safe_next(target)})
                 return
-            if url.path != "/" and not url.path.startswith(("/api/", "/assets/", "/brand/")):
+            if url.path != "/" and not url.path.startswith(("/api/", "/assets/", "/brand/", "/files/kb/")):
                 route.fulfill(status=404, body="Unavailable in offline preview.")
                 return
             headers = {k: v for k, v in req.headers.items() if k in
@@ -136,7 +134,7 @@ def preview(headless=True, width=1440, *, drop_once=None):
                                           headers=headers, content=body)
 
             res = pool.submit(local).result(timeout=30)
-            if url.path.startswith("/api/"):
+            if url.path.startswith(("/api/", "/files/")):
                 logs.append((actor, url.path, res.status_code))
             if res.status_code >= 400:
                 errors.append((actor, url.path, res.status_code, res.text[:160]))
@@ -160,22 +158,65 @@ def preview(headless=True, width=1440, *, drop_once=None):
                                           no_viewport=not headless, locale="zh-CN", timezone_id="Asia/Shanghai",
                                           reduced_motion="reduce", service_workers="block", accept_downloads=True)
             context.route("**/*", serve)
+            # A noreferrer popup has no opener, and its first request may
+            # precede its Page. Register the same persona before navigation.
+            # No login material is passed in the URL or exposed to the page.
+            def open_reference(source, href):
+                role = identities.get(source["page"])
+                url = urlsplit(href)
+                if not role or url.scheme != "https" or url.netloc not in auth.WEB_HOSTS or url.path != "/sso/login":
+                    return
+                target = auth.safe_next(parse_qs(url.query).get("next", ["/"])[0])
+                child = new_page(role)
+                try:
+                    child.goto("https://"+url.netloc+target, wait_until="commit")
+                    child.bring_to_front()
+                except Error:
+                    if not child.is_closed():
+                        raise
+
+            def new_page(actor):
+                label = PERSONAS[actor]
+                page = context.new_page()
+                identities[page] = actor
+                page.on("close", lambda: identities.pop(page, None))
+                page.on("pageerror", lambda exc, role=actor: errors.append((role, str(exc)[:240])))
+                page.set_default_timeout(18000)
+                page.add_init_script("""(() => {
+                  const label = """+json.dumps("[离线] "+label)+""";
+                  addEventListener('click', event => {
+                    const a = event.target.closest?.('a[href]');
+                    if (!a || event.defaultPrevented || a.protocol !== 'https:') return;
+                    // Native download links can bypass browser routing. Let
+                    // the local FileResponse supply Content-Disposition.
+                    if (a.origin === location.origin && a.pathname.startsWith('/files/kb/')) {
+                      a.removeAttribute('download');
+                      return;
+                    }
+                    if (a.pathname !== '/sso/login') return;
+                    const site = a.hostname.split('.')[0];
+                    if (!['project', 'context', 'kb', 'work'].includes(site)) return;
+                    const local = new URL('https://' + site + '.team.example.test/sso/login' + a.search);
+                    if (a.target === '_blank' || event.ctrlKey || event.metaKey || event.shiftKey) {
+                      event.preventDefault();
+                      window.openOfflineReference(local.href);
+                    } else {
+                      a.href = local.href;
+                    }
+                  }, true);
+                  addEventListener('DOMContentLoaded', () => {
+                    const setLabel = () => { if (document.title !== label) document.title = label };
+                    setLabel();
+                    new MutationObserver(setLabel).observe(document.head,
+                      {childList: true, subtree: true, characterData: true});
+                  }, {once:true});
+                })()""")
+                return page
+
+            context.expose_binding("openOfflineReference", open_reference)
             try:
                 for actor, label in PERSONAS.items():
-                    page = context.new_page()
-                    pages[actor] = page
-                    identities[page] = actor
-                    page.on("pageerror", lambda exc, role=actor: errors.append((role, str(exc)[:240])))
-                    page.set_default_timeout(18000)
-                    page.add_init_script("""(() => {
-                      const label = """+json.dumps("[离线] "+label)+""";
-                      addEventListener('DOMContentLoaded', () => {
-                        const setLabel = () => { if (document.title !== label) document.title = label };
-                        setLabel();
-                        new MutationObserver(setLabel).observe(document.head,
-                          {childList: true, subtree: true, characterData: true});
-                      }, {once:true});
-                    })()""")
+                    page = pages[actor] = new_page(actor)
                     page.goto("https://"+auth.HOSTS["work"]+"/?tab=collab&job="+ids["task"])
                     page.locator(".co-banner").wait_for()
                     assert page.title() == "[离线] "+label
