@@ -768,3 +768,62 @@ def test_single_detachment_preserves_only_the_peers_read_access(case,already_cla
     co(a.owner,"revoke",**a.key,reason="撤回其余授权")
     with denied():
         co(a.writer,"packet",**read)
+
+
+@pytest.mark.parametrize("first",["proposal","demo"])
+@pytest.mark.parametrize("change",["withdraw","published","unpublished-draft","detach"])
+def test_team_transition_during_two_deliveries(case,first,change):
+    """Only the published revision governs both arrivals. A draft is still private."""
+    x=case
+    contributor=x.other
+    initial=co(contributor,"capture",**x.original)
+    content=x.original["events"]+[dict(kind="constraint",text="版本二按实际签收数量执行")]
+    second=co(contributor,"capture",**dict(x.original,events=content,previous=1))
+    assert second["version"]==2
+    assert second["id"]==initial["id"]
+    call(contributor,"session.publish",id=second["id"],version=2,confirm_team=True)
+    x.issue(source=second["id"],version=2,sha=second["sha"])
+    other="demo" if first=="proposal" else "proposal"
+    for slot in [first,other]:
+        text=x.offer(slot)[0]["text"]
+        assert all(t in text for t in ["版本二按实际签收数量执行","更正，必须足量签收","第 1 项","第 2 项"])
+        x.claim(slot)
+    x.submit(first)
+    if change=="withdraw":
+        call(contributor,"session.unpublish",id=second["id"])
+    elif change=="detach":
+        co(x.actors[other],"revoke",**x.key,slot=other,reason="只停用本人引用")
+    else:
+        third=co(contributor,"capture",**dict(x.original,events=content+[dict(kind="user",text="版本三改为周报")],previous=2))
+        assert third["version"]==3
+        assert "版本三改为周报" not in C.dump(x.view())
+        if change=="published":
+            call(contributor,"session.publish",id=third["id"],version=3,confirm_team=True)
+    if change=="unpublished-draft":
+        x.submit(other)
+        assert x.view(x.reviewer)["effective"]=="review"
+        x.review()
+        assert x.view()["state"]=="waiting"
+        assert x.view()["source"]["version"]==2
+    else:
+        with denied():
+            x.submit(other)
+        with denied():
+            x.preview()
+        current=x.view()
+        assert current["effective"]=="blocked" and "seal" not in current
+        if change=="detach":
+            assert "content" in next(r for r in x.view(x.actors[first])["slots"] if r["slot"]==first)
+        else:
+            assert not current["slots"] and "selected" not in current
+        if change=="withdraw":
+            call(contributor,"session.publish",id=second["id"],version=2,confirm_team=True)
+            assert x.view()["effective"]=="blocked"
+        if change=="published":
+            with denied():
+                x.issue()
+            x.issue(source=third["id"],version=3,sha=third["sha"])
+            assert x.key["revision"]==2
+            assert "版本三改为周报" in x.offer()[0]["text"]
+            assert x.view()["expenses"]["attempts"]==0
+    assert x.progress()==0

@@ -14,6 +14,7 @@ export default function CoImport({close,saved}:{close:()=>void,saved:(id:string)
   const [source,setSource]=useState("")
   const [original,setOriginal]=useState("")
   const [title,setTitle]=useState("")
+  const editedTitle=useRef(false)
   const [device,setDevice]=useState("")
   const [host,setHost]=useState<Host|"Antigravity">("manual")
   const [checked,confirm]=useState(false)
@@ -29,10 +30,11 @@ export default function CoImport({close,saved}:{close:()=>void,saved:(id:string)
   const user=events.filter(e=>e.kind==="user"||e.kind==="correction").length
   function reset(mode:string){
     setTab(mode);fail("");setEvents(empty());setOriginal("");setSource("");confirm(false)
-    setHost("manual");setPrev("");setTitle("")
+    setHost("manual");setPrev("");setTitle("");editedTitle.current=false
   }
   async function select(input:File){
     wait(true);setEvents([]);fail("");setOriginal("");confirm(false)
+    if(!editedTitle.current)setTitle("")
     try{
       if(input.size>24*1024*1024)throw Error("请选择小于 24 MiB 的可见内容导出")
       if(/\.zstd?$/i.test(input.name))throw Error("请用本机桥接的 prepare 命令在本地解压 DSH 会话，再选择生成的文字审阅稿")
@@ -41,6 +43,7 @@ export default function CoImport({close,saved}:{close:()=>void,saved:(id:string)
       if(picked.selectedHash&&await hex(JSON.stringify(picked.events.map(e=>[e.kind,e.text])))!==picked.selectedHash)
         throw Error("审阅稿和本机提取的文字不一致，请重新导出")
       const hash=await hex(picked.sourceId||JSON.stringify(picked.events))
+      if(!editedTitle.current&&picked.suggestedTitle)setTitle(picked.suggestedTitle)
       setOriginal(hash);setSource(hash.slice(0,12));setHost(picked.host);setEvents(picked.events)
     }catch(e){fail(errText(e))}
     finally{wait(false)}
@@ -70,7 +73,7 @@ export default function CoImport({close,saved}:{close:()=>void,saved:(id:string)
       {file&&<label className="co-file"><FileUp size={19}/>选择 JSON 或 JSONL 会话
         <input disabled={busy} type="file" accept=".json,.jsonl" onChange={e=>{const f=e.target.files?.[0];if(f)void select(f)}}/>
         <small>浏览器只处理你选择的文件。原文件不会上传。DSH 压缩文件需先用本机桥接转换。</small></label>}
-      <label>会话名称<input required maxLength={140} value={title} onChange={e=>setTitle(e.target.value)} placeholder="例如，订单签收口径复核"/></label>
+      <label>会话名称<input required maxLength={140} value={title} onChange={e=>{editedTitle.current=true;setTitle(e.target.value)}} placeholder="例如，订单签收口径复核"/></label>
       {message?<div className="co-grid2">
         <label>消息来源<select value={channel} onChange={e=>setChannel(e.target.value)}><option value="dingtalk">钉钉</option><option value="feishu">飞书</option><option value="manual">人工转交</option></select></label>
         <label>原消息编号<input value={source} required maxLength={100} pattern="[A-Za-z0-9_\-]+" onChange={e=>setSource(e.target.value)}/></label>

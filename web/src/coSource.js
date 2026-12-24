@@ -122,6 +122,10 @@ export function selectedHistory(text){
   requireThat(results.length<=4000,"超过 4,000 条，请按任务拆分会话")
   if(host!=="manual")requireThat(results.some(e=>e.kind==="assistant"||e.kind==="milestone"),"所选会话缺少可见答复")
   const result={host,events:results,sourceId:Array.from(ids)[0]||"",total:entries.length}
+  if(normalized&&host==="manual"&&typeof envelope.suggestedTitle==="string"&&
+    envelope.suggestedTitle.trim()&&envelope.suggestedTitle.length<=140&&!/[\x00-\x1f\x7f]/.test(envelope.suggestedTitle)){
+    result.suggestedTitle=envelope.suggestedTitle
+  }
   if(normalized&&envelope.selected_sha256){
     requireThat(/^[0-9a-f]{64}$/.test(envelope.selected_sha256),"审阅稿校验值无效")
     result.selectedHash=envelope.selected_sha256

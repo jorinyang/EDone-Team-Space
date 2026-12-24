@@ -134,7 +134,7 @@ def test_bundle_and_skill_resources(users):
     with ZipFile(BytesIO(zipfile.content)) as z:
         launchers={app+'-'+action+'.cmd' for app in ('QwenWork','WorkBuddy') for action in ('Check','Connect','Restore')}
         extra={app+'-Personal-'+action+'.cmd' for app in ('QwenWork','WorkBuddy','Codex') for action in ('Check','Connect','Restore')}
-        assert set(z.namelist())==launchers|extra|{'edone_personal.py'}|{'edone_collab.py','edone_native.py','edone_visible.py','README.md','edone_bridge.py','edone_history.py','edone_window.py','edone_login.py','edone_setup.py','SHA256SUMS'}
+        assert set(z.namelist())==launchers|extra|{'edone_personal.py'}|{'edone_collab.py','edone_native.py','edone_visible.py','Personal-Handoff.html','README.md','edone_bridge.py','edone_history.py','edone_window.py','edone_login.py','edone_setup.py','SHA256SUMS'}
         for name in extra:
             script=z.read(name).decode('ascii')
             assert 'edone_personal.py' in script and 'Bearer' not in script and 'TOKEN=' not in script

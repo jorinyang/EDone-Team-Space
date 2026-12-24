@@ -62,3 +62,12 @@ test("reject mixed, interrupted, unpaired, malformed and nontext records",()=>{
   ])assert.throws(()=>parse(rows))
   assert.throws(()=>selectedHistory(JSON.stringify(manual[0])+"\n{"))
 })
+test("only manually prepared visible notes can suggest a one-line editable title",()=>{
+  const note={format:"edone.visible.v1",host:"manual",sourceId:"one",events:manual,suggestedTitle:"签收说明"}
+  assert.equal(parse(note).suggestedTitle,"签收说明")
+  assert.deepEqual(parse(note).events,manual)
+  for(const delta of [{format:"other"},{host:"DSH"},{suggestedTitle:"  "},
+    {suggestedTitle:"a".repeat(141)},{suggestedTitle:"a\nb"}]){
+    assert.equal(parse({...note,...delta}).suggestedTitle,undefined)
+  }
+})

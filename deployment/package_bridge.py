@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 SOURCES = ("README.md", "edone_bridge.py", "edone_history.py", "edone_login.py",
-           "edone_collab.py", "edone_visible.py", "edone_native.py",
+           "edone_collab.py", "edone_visible.py", "edone_native.py", "Personal-Handoff.html",
            "edone_setup.py", "edone_window.py", "edone_personal.py")
 BRIDGE = Path(__file__).resolve().parent.parent / "bridge"
 APPS = {"qwen": "QwenWork", "buddy": "WorkBuddy"}
