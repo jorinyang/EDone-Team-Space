@@ -9,4 +9,6 @@
 
 ## 合并前
 
-请等待最新提交的 `EDone verification` 和 `EDone Codex review` 通过，再由维护者合并。后者核对 Codex 代码审查与安全审查。修复问题后请重新审查。安全审查未公开问题数量时，维护者还需查看安全报告。本仓库的合并不会发布到团队服务器。
+请等待最新提交的 `EDone verification` 和 `EDone Codex review` 通过，再由维护者合并。后者核对 Codex 代码审查与安全审查。修复问题后请重新审查。本仓库的合并不会发布到团队服务器。
+
+若安全审查已完成但隐藏问题数量，维护者核对该版安全报告无问题后，在 Actions → Verify Codex review → Run workflow 选择 `main`，填写 PR 编号和完整的 40 位提交 SHA。该操作无法放行未完成的审查、已报告问题或其他版本。

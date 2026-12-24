@@ -11,6 +11,10 @@ on:
         description: Open pull request number
         required: true
         type: number
+      confirmed_sha:
+        description: 安全结果未公开时，维护者已核对报告且无问题的完整提交 SHA
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -27,6 +31,7 @@ jobs:
     if: >-
       github.repository == 'jorinyang/EDone-Team-Space' &&
       github.ref == 'refs/heads/main' &&
+      (github.event_name != 'pull_request_target' || github.event.action != 'edited' || github.event.changes.base) &&
       (github.event_name != 'issue_comment' ||
        (github.event.issue.pull_request && github.event.comment.user.id == 199175422))
     runs-on: ubuntu-latest
@@ -43,4 +48,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number || github.event.issue.number || inputs.number }}
+          CONFIRMED_SHA: ${{ inputs.confirmed_sha }}
         run: python3 -I .github/review/check.py "$NUMBER"

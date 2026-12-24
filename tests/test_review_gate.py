@@ -29,8 +29,12 @@ def comment(code=None, security=None, info=None):
 def test_require_two_matching_reviews():
     def decision(*rows):
         return gate.decision(rows, 42, SHA)[0]
-    assert decision(comment()) == "success"
-    assert decision(comment(security=dict(has_any_findings=False))) == "success"
+    assert decision(comment()) == "pending"
+    assert decision(comment(security=dict(has_any_findings=False, has_unresolved_findings=False))) == "success"
+    assert gate.decision([comment()], 42, SHA, SHA)[0] == "success"
+    assert gate.decision([comment()], 42, SHA, "old")[0] == "pending"
+    for change in (dict(has_any_findings=True), dict(status="running"), dict(commit_sha="old")):
+        assert gate.decision([comment(security=change)], 42, SHA, SHA)[0] != "success"
     assert decision() == decision(comment(), comment()) == "pending"
     for bad in [dict(user=dict(id=gate.BOT, type="User")), dict(user=dict(id=1, type="Bot")),
                 dict(performed_via_github_app=None), dict(performed_via_github_app=dict(id=22))]:
@@ -58,7 +62,8 @@ def test_status_only_for_current_head(monkeypatch):
     for changed, expected in ((pr, ["pending", "success"]),
                               ({**pr, "head": dict(sha="b" * 40)}, ["pending"]),
                               ({**pr, "state": "closed"}, ["pending"])):
-        with patch.object(gate, "api", side_effect=[pr, {}, [comment()], changed, {}]) as api:
+        clean = comment(security=dict(has_any_findings=False, has_unresolved_findings=False))
+        with patch.object(gate, "api", side_effect=[pr, {}, [clean], changed, {}]) as api:
             gate.evaluate(42)
             posts = [call.args for call in api.call_args_list if len(call.args) == 2]
             assert [data["state"] for _, data in posts] == expected
@@ -67,3 +72,16 @@ def test_status_only_for_current_head(monkeypatch):
     with patch.object(gate, "api", return_value={**pr, "state": "closed"}) as api:
         gate.evaluate(42)
         api.assert_called_once_with("pulls/42")
+
+
+def test_private_security_report_only_from_authorized_dispatch(monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", gate.REPO)
+    monkeypatch.setenv("GITHUB_ACTOR", "maintainer")
+    monkeypatch.setenv("CONFIRMED_SHA", SHA)
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    pr = dict(state="open", base=dict(ref="main", repo=dict(full_name=gate.REPO)), head=dict(sha=SHA))
+    for role, result in (("admin", "success"), ("read", "pending")):
+        with patch.object(gate, "api", side_effect=[pr, {}, dict(permission=role), [comment()], pr, {}]) as api:
+            gate.evaluate(42)
+            assert api.call_args.args[1]["state"] == result

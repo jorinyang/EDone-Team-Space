@@ -37,7 +37,7 @@ def marker(body, name):
     return json.loads(matches[0])
 
 
-def decision(rows, number, sha):
+def decision(rows, number, sha, confirmed_sha=""):
     bodies = [row["body"] for row in rows
               if (row.get("user") or {}).get("id") == BOT
               and row["user"].get("type") == "Bot"
@@ -54,11 +54,15 @@ def decision(rows, number, sha):
                 or any(check["commit_sha"] != sha or check["status"] != "completed"
                        for check in (code, security))):
             return "pending", "Waiting for code and security reviews on this commit"
-        # The official security summary may withhold finding counts. Null is
-        # accepted only with an independent, matching completed security marker.
+        # A maintainer may attest to a private security report, never override
+        # an incomplete review, another commit or a reported finding.
+        withheld = False
         for field in ("has_any_findings", "has_unresolved_findings"):
             if code[field] is not False or not (security[field] is False or security[field] is None):
                 return "failure", "Codex findings require a fix and a clean review"
+            withheld |= security[field] is None
+        if withheld and confirmed_sha != sha:
+            return "pending", "Security details private: verify the report, then run Verify Codex review with this SHA"
         return "success", "Latest commit reviewed by Codex (code and security)"
     except (KeyError, ValueError, TypeError):
         return "failure", "Unrecognized Codex summary; inspect the review"
@@ -86,7 +90,14 @@ def evaluate(number):
         print(f"PR {number} {head} {state} {description}")
 
     publish("pending", "Rechecking the latest Codex reviews")
-    result = decision(comments(number), number, head)
+    confirmed = ""
+    if (os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+            and os.environ.get("GITHUB_REF") == "refs/heads/main"
+            and os.environ.get("CONFIRMED_SHA") == head):
+        actor = os.environ["GITHUB_ACTOR"]
+        if api(f"collaborators/{actor}/permission")["permission"] in ("admin", "maintain", "write"):
+            confirmed = head
+    result = decision(comments(number), number, head, confirmed)
     latest = api(path)
     if eligible(latest) and latest["head"]["sha"] == head:
         publish(*result)
