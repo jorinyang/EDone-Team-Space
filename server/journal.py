@@ -97,6 +97,7 @@ def checkpoint(c, book, reason="interval"):
     if batch:
         seal(c,book,part+1,batch,reason)
     changed(c,book,saved=book["head"],dirty=None)
+    c.db.execute("DELETE FROM fm_retries WHERE book=?",(bid,))
 
 
 def due(c, book):
@@ -152,6 +153,24 @@ def flush(c,id:Identifier,head:Revision):
     return dict(id=id,head=head,saved=book["saved"])
 
 
+def try_due(c,book):
+    """Isolate an unreadable book without rolling back its neighbours."""
+    if book["dirty"] is None or now()-book["dirty"]<INTERVAL:
+        return False
+    c.db.execute("SAVEPOINT one_journal")
+    try:
+        checkpoint(c,book)
+        return True
+    except (OSError,Problem):
+        c.db.execute("ROLLBACK TO one_journal")
+        c.db.execute("""INSERT INTO fm_retries(book,retry_at) VALUES (?,?)
+                        ON CONFLICT(book) DO UPDATE SET retry_at=excluded.retry_at""",(book["id"],now()+120))
+        book["unavailable"]=True
+        return False
+    finally:
+        c.db.execute("RELEASE one_journal")
+
+
 @tool("memory.books","按更新时间列出本人的私人记忆册。到期时整理新增记录，不自动对外披露。")
 @control.tracked
 def books(c,q:Query="",offset:Pos=0,limit:Batch=12):
@@ -159,7 +178,7 @@ def books(c,q:Query="",offset:Pos=0,limit:Batch=12):
                        AND instr(lower(title),lower(?))>0 ORDER BY updated DESC,id DESC LIMIT ? OFFSET ?""",
                 (c.uid,q,limit+1,offset))
     for book in data[:limit]:
-        due(c,book)
+        try_due(c,book)
     return dict(items=data[:limit],next=offset+limit if len(data)>limit else None)
 
 
@@ -517,20 +536,15 @@ def due_files():
 
     saved = 0
     with connection() as db:
-        pending = rows(db, """SELECT id FROM fm_books WHERE closed IS NULL AND dirty<=?
-                              ORDER BY dirty,id LIMIT 50""", (now()-INTERVAL,))
+        pending = rows(db, """SELECT b.id FROM fm_books b LEFT JOIN fm_retries r ON r.book=b.id
+                      WHERE b.closed IS NULL AND b.dirty<=? AND (r.retry_at IS NULL OR r.retry_at<=?)
+                      ORDER BY coalesce(r.retry_at,0),b.dirty,b.id LIMIT 50""", (now()-INTERVAL,now()))
         for item in pending:
-            try:
-                with transaction(db):
-                    book = one(db, "SELECT * FROM fm_books WHERE id=? AND closed IS NULL AND dirty<=?",
-                               (item["id"],now()-INTERVAL))
-                    if book:
-                        checkpoint(SimpleNamespace(db=db),book)
-                        saved += 1
-            except (OSError, Problem):
-                # A missing block stays pending. Do not log paths or prevent other books from sealing.
-                import logging
-                logging.getLogger(__name__).warning("Private journal block unavailable. Retrying at next interval.")
+            with transaction(db):
+                book = one(db, "SELECT * FROM fm_books WHERE id=? AND closed IS NULL AND dirty<=?",
+                           (item["id"],now()-INTERVAL))
+                if book and try_due(SimpleNamespace(db=db),book):
+                    saved += 1
     return saved
 
 

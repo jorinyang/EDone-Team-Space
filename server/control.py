@@ -61,7 +61,7 @@ def edge_copy(c, receiver, edge, owner, dst):
                   device=dst["device"])
 
 
-def task_copy(c, receiver, t, plan, kind, *, slot="", device="", outputs=()):
+def task_copy(c, receiver, t, plan, kind, *, slot="", device="", outputs=(), run=None):
     tid, v = t["id"], plan["version"]
     scope = f"{tid}:{v}"
     refs = ["task:"+scope, "project:"+t["project"], "visibility:"+plan["source"]]
@@ -71,6 +71,9 @@ def task_copy(c, receiver, t, plan, kind, *, slot="", device="", outputs=()):
     refs.extend("doc:"+doc["id"] for doc in evidence["knowledge"])
     if slot:
         refs.append("slot:"+scope+":"+slot)
+    if run is not None:
+        # A second view of an already bound attempt is a separate receiver.
+        refs.extend(["run:"+run["id"],"latest:"+run["target"],"visibility:"+run["target"]])
     for role, oid in outputs:
         refs.extend(["output:"+oid, "slot:"+scope+":"+role])
         data = found(one(c.db,"""SELECT o.run,o.meta,r.target FROM co_outputs o

@@ -109,7 +109,7 @@ def offer(c, work, *, reread=None, reading=False):
 def receive(c, work:Work, lease:Lease|None=None, receiver:control.Receiver|None=None):
     run = bound(c, lease, reading=True)[0] if lease else None
     t, p, slot, goal, body, receipt = offer(c, work, reread=run, reading=True)
-    copy = control.task_copy(c, receiver, t, p, "packet", slot=work.slot, device=work.device)
+    copy = control.task_copy(c, receiver, t, p, "packet", slot=work.slot, device=work.device, run=run)
     return dict(copy=copy, text=body, receipt=receipt, proof=digest(dump(receipt)),
                 read_only=t["state"]!="active" or stopped(c,work.task,work.revision,work.slot),
                 expires=goal.expires, current=slot["attempt"])

@@ -309,6 +309,7 @@ function Listing({tab,open,create}:{tab:PageMode,open:(id:string)=>void,create:(
             <span className={cls("fm-tag",ended?"unconfirmed":"removed")}>{owned?"私人":r.revoked?"已撤回":ended?"已到期":incoming?"只读":r.copies?"已读取":"未读取"}</span>
           </div>
           <div className="fm-row">
+            {owned&&r.unavailable&&<p className="fm-warn">本册文件缺失或不可读，请核对存储并恢复原件。其他记忆册可正常使用。</p>}
             <p>第 {r.head} 版　{owned?fmt(r.updated)+" 更新"+(r.dirty?" · 待整理 "+(r.head-r.saved)+" 条":""):fmt(r.expires)+" 到期　"+short(r.id)+(r.parent?" · 下游转交":"")}</p>
             <div className="fm-tools">
               {tab==="outgoing"&&!ended&&can(me,"memory.revoke")&&<Btn tone="danger" icon={Unlink} onClick={()=>choose(r)}>撤回交接</Btn>}

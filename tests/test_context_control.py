@@ -235,3 +235,27 @@ def test_old_native_scope_cannot_open_unmanaged_packet(users,tmp_path,monkeypatc
     with pytest.raises(b.BridgeError,match="context.pending"):
         cli.Desk(client).plan(case.key["id"],"proposal","原执行端",window=WINDOW)
     assert not list(tmp_path.rglob("packet.json"))
+
+
+@pytest.mark.parametrize("operation",["archive","stop_run","release","detach","revoke"])
+def test_reread_in_another_view_is_bound_to_same_execution(users,operation):
+    x=Case(users)
+    x.issue()
+    _,args=x.offer()
+    first=co(x.writer,"packet",work=args["work"],receiver=SINK)
+    run=co(x.writer,"claim",**args,receiver=SINK)
+    lease=dict(id=run["id"],revision=x.key["revision"],attempt=run["attempt"],seq=1,handle=args["handle"])
+    second=co(x.writer,"packet",work=args["work"],receiver=OTHER,lease=lease)
+    assert first["copy"]["id"]!=second["copy"]["id"] and first["text"]==second["text"]
+    if operation=="archive":
+        call(x.writer,"session.archive",id=run["target"],version=1)
+    elif operation=="stop_run":
+        co(x.owner,operation,**x.key,slot="proposal",attempt=1,confirmed=True)
+    elif operation=="release":
+        co(x.owner,operation,**x.key,slot="proposal",attempt=1,reconciled=True)
+    else:
+        co(x.owner,"revoke",**x.key,reason="本地复验",slot="proposal" if operation=="detach" else None)
+    for sink,packet in ((SINK,first),(OTHER,second)):
+        command,=call(x.writer,"context.pending",receiver=sink)["items"]
+        assert command["id"]==packet["copy"]["id"]
+        with denied():co(x.writer,"packet",work=args["work"],receiver=sink,lease=lease)

@@ -51,10 +51,15 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
       const {window_tokens,used_tokens,reserve_tokens}=r.receipt.meter
       work.window={window_tokens,used_tokens,reserve_tokens}
     }
-    const bundle=await co<Bundle>("packet",{work,lease:ready?undefined:lease()})
+    const current=ready?undefined:lease()
+    const bundle=await co<Bundle>("packet",{work,lease:current})
     const data=await inspect(bundle,t,r)
     if((ready&&bundle.receipt.attempt!==r.attempt+1)||(!ready&&bundle.receipt.projection!==r.receipt?.projection))
       throw Error("领取记录已变化，请刷新任务")
+    if(current&&bundle.copy){
+      if(lease().handle!==current.handle)throw Error("领取端已变化，请重新打开")
+      sessionStorage.setItem(local,current.handle+"."+bundle.copy.id)
+    }
     setPacket({bundle,data});confirm(false)
   }
   async function claim(){

@@ -325,3 +325,30 @@ def test_restore_keeps_revocations_and_valid_files_separate(users,tmp_path,monke
         with pytest.raises(C.Problem) as failure:
             read(current,ok,ok["items"][0],A)
         assert failure.value.status==503
+
+
+def test_failed_checkpoint_does_not_block_directory_or_background_queue(users,monkeypatch):
+    owner=users[0]
+    clock=C.now()
+    monkeypatch.setattr(journal,"now",lambda:clock)
+    books=[append(owner,start(owner),"note","一份私人记录") for _ in range(51)]
+    ids=sorted(b["id"] for b in books)
+    original=journal.load
+    def missing(book,*args):
+        if book!=ids[-1]:
+            raise C.Problem(503,"模拟文件缺失")
+        return original(book,*args)
+    monkeypatch.setattr(journal,"load",missing)
+    clock+=301
+    assert journal.due_files()==0
+    assert journal.due_files()==1
+    page=call(owner,"memory.books",limit=2)
+    assert page["items"][1]["unavailable"] and page["items"][0]["saved"]==2
+    with pytest.raises(C.Problem) as denied_file:
+        call(owner,"memory.index",id=ids[0])
+    assert denied_file.value.status==503
+    monkeypatch.setattr(journal,"load",original)
+    clock+=121
+    assert journal.due_files()==50 and journal.due_files()==0
+    assert C.scalar(owner.db,"SELECT COUNT(*) FROM fm_retries")==0
+    assert C.scalar(owner.db,"SELECT COUNT(*) FROM fm_parts")==102

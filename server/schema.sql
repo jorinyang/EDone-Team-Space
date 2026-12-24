@@ -559,6 +559,9 @@ CREATE TABLE IF NOT EXISTS fm_follow (
  version INTEGER NOT NULL, events INTEGER NOT NULL, started INTEGER NOT NULL, ended INTEGER, reason TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS fm_one_follow ON fm_follow(session) WHERE ended IS NULL;
+CREATE TABLE IF NOT EXISTS fm_retries (
+ book TEXT PRIMARY KEY REFERENCES fm_books(id), retry_at INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS fm_pending ON fm_books(dirty) WHERE dirty IS NOT NULL AND closed IS NULL;
 CREATE TRIGGER IF NOT EXISTS fm_end_on_inbound AFTER INSERT ON links
  BEGIN
