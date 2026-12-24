@@ -27,7 +27,7 @@ def test_opensource_catalog_and_details(users):
     assert len(listed["categories"]) == 4
     items = listed["items"]
     ids = [r["id"] for r in items]
-    assert len(set(ids)) == listed["total"] == 13
+    assert len(set(ids)) == listed["total"] == 15
     assert date.fromisoformat(listed["stars_as_of"])
     assert all(type(r["stars"]) is int and r["stars"] >= 0 for r in items)
     assert items == sorted(items, key=lambda r: (-r["stars"], r["repo"].casefold()))
@@ -38,6 +38,14 @@ def test_opensource_catalog_and_details(users):
     matches = call(c, "oss.list", q="a")["items"]
     assert len(matches) > 1 and matches == [r for r in items if r in matches]
     assert call(c, "oss.list", q="Three.js")["items"][0]["id"] == "three-js"
+    for query, key, name, repo in [
+        ("Ocra", "orca", "Orca", "stablyai/orca"),
+        ("Orca", "orca", "Orca", "stablyai/orca"),
+        ("T3 Code", "t3-code", "T3 Code", "pingdotgg/t3code"),
+        ("t3code", "t3-code", "T3 Code", "pingdotgg/t3code"),
+    ]:
+        result = call(c, "oss.list", q=query, category="智能体工具")
+        assert [(r["id"], r["name"], r["repo"]) for r in result["items"]] == [(key, name, repo)]
     assert call(c, "oss.list", category="不存在")["total"] == 0
     public = Path(__file__).resolve().parents[1] / "web/public"
     notices = (public / "assets/oss/NOTICE.txt").read_text(encoding="utf-8")

@@ -83,6 +83,18 @@ https://polyformproject.org/licenses/noncommercial/1.0.0/
 Required Notice: Copyright 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością.
 Required Notice: For a commercial license, contact licenses@openbot.run.
 
+orca.webp  ·  stablyai/orca  ·  MIT
+https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/docs/assets/readme-features/orchestration.poster.jpg
+https://github.com/stablyai/orca/blob/c5ec58c36a9a914e56abd73b93273a5717efbe80/LICENSE
+Copyright (c) 2026 Lovecast Inc.
+
+t3-code.webp  ·  pingdotgg/t3code  ·  源码采用 MIT 许可
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/.github/readme/hero.webp
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/LICENSE
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/TRADEMARK.md
+Copyright (c) 2026 T3 Tools Inc.
+此处引用官方 README 截图用于独立介绍，商标与品牌归原权利人所有。EDone 与 T3 Tools, Inc. 无隶属关系，未获其背书。
+
 sub2api-feature.webp  ·  Wei-Shaw/sub2api
 https://github.com/Wei-Shaw/sub2api/blob/998890b2d8841464191cea06a297b27d39adb2f6/docs/screenshots/reasoning-effort-pricing.png
 上游文档的渠道定价界面截图。
