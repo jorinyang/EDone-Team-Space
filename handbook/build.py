@@ -14,7 +14,7 @@ def build(manual=False):
         for step in row['steps']:
             assert step['act'] and step['op']
             if 'dest' in step:
-                assert step['dest'] in {'skills','services','oss','contest','catering','tokens'} and 'ref' not in step
+                assert step['dest'] in {'skills','services','oss','contest','catering','tokens','memory','incoming','outgoing','removals','collab'} and 'ref' not in step
             elif 'entry' in step:
                 assert step['entry'] in {'mine','keys','team','models'} and 'ref' not in step
             else:

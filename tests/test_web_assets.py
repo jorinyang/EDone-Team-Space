@@ -15,7 +15,8 @@ def test_hints_select_one_route_and_never_a_user_supplied_url(tmp_path):
               'icons': {'file': 'assets/icons-A2345678.js'},
               'support': {'file': 'assets/support-A2345678.js', 'imports': ['icons', 'index.html']},
               'bad': {'file': 'https://example.invalid/test.js', 'imports': ['support', 'bad']}}
-    for i, name in enumerate(('Home', 'Consent', 'Admin', 'Loops', 'Gallery', 'Map', 'Compute', 'Ability')):
+    for i, name in enumerate(('Home', 'Consent', 'Admin', 'Loops', 'Gallery', 'Map', 'Compute', 'Ability',
+                              'FileMemory', 'Collaboration')):
         routes[str(i)] = {'name': name, 'file': 'assets/' + name + '-ABCdef12.js', 'isDynamicEntry': True,
                           'css': ['assets/' + name + '-abcde_F-.css'], 'imports': ['support', 'bad', 'icons']}
     assert web_assets.hints(tmp_path, 'work', '', {}) == ''
@@ -23,6 +24,8 @@ def test_hints_select_one_route_and_never_a_user_supplied_url(tmp_path):
     for host, path, tab, module in [
         ('case', '', 'x"><script>', 'Gallery'), ('context', '', '', 'Map'),
         ('work', 'compute/', '', 'Compute'), ('work', '', '', 'Home'),
+        ('work', '', 'memory', 'FileMemory'), ('work', '', 'collab', 'Collaboration'),
+        ('work', 'compute/', 'memory', 'Compute'), ('work', '', 'other', 'Home'),
         ('mcp', 'oauth/consent', '', 'Consent'), ('mcp', '', '', 'Admin'),
         ('mcp', '', 'loops', 'Loops'), ('ability', '', '', 'Ability'),
     ]:

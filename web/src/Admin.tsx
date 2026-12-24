@@ -34,6 +34,7 @@ function CreateToken({tools,close,issued}:{tools:Obj[],close:()=>void,issued:(r:
         <Btn className="sm" onClick={()=>preset(['oss.'])}>开源项目</Btn>
         <Btn className="sm" onClick={()=>preset(['kb.search','kb.read','kb.list','case.','skill.list','skill.read','skill.manifest'])}>检索与备课</Btn>
         <Btn className="sm" onClick={()=>preset(['session.','context.','canvas.','memory.','minutes.list','minutes.read'])}>会话协作</Btn>
+        <Btn className="sm" onClick={()=>preset(['memory.incoming','memory.status','memory.index','memory.section','context.pending','context.receipt'])}>文件交接与回执</Btn>
         <Btn className="sm" onClick={()=>preset(['session.list','session.get','context.inbox','context.pull','minutes.list','minutes.read'])}>A2A 只读</Btn>
         <Btn className="sm" onClick={()=>preset(['minutes.','session.list','session.get'])}>听记双发布</Btn>
         <Btn className="sm" onClick={()=>preset(['course.'])}>课程运营</Btn>

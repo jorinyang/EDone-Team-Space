@@ -53,6 +53,8 @@ def hints(front, name, path, query):
     module = _MODULES.get(name)
     if name == 'work' and path.rstrip('/') == 'compute':
         module = 'Compute'
+    elif name == 'work':
+        module = {'memory': 'FileMemory', 'collab': 'Collaboration'}.get(query.get('tab'), module)
     if name == 'mcp' and path == 'oauth/consent':
         module = 'Consent'
     elif name == 'mcp' and query.get('tab') == 'loops':

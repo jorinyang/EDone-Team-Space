@@ -15,6 +15,13 @@ function reset(){
 }
 function chapter(s){
  if(s.dest){
+  const work={memory:['文件记忆','memory'],incoming:['收到的交接','memory&view=incoming'],
+    outgoing:['发出的交接','memory&view=outgoing'],removals:['撤回回执','memory&view=removals'],collab:['智能体协作','collab']}[s.dest]
+  if(work){
+   const [name,tab]=work
+   if(location.protocol!=='https:'||!location.hostname.startsWith('work.'))return '<span>工作台 → '+name+'</span>'
+   return '<a class="goto" target="_top" href="/?tab='+safe(tab)+'">打开'+name+' '+icon('more',14)+'</a>'
+  }
   const label={skills:'Skill 库',services:'MCP 服务',oss:'开源项目',contest:'标准 AI 大赛运营套件',catering:'标准餐饮行业技能包',tokens:'管理个人令牌'}[s.dest]
   const path={skills:'?tab=skill',services:'?tab=mcp',oss:'?tab=oss',contest:'?tab=mcp&connector=edone-contest',catering:'?tab=mcp&connector=edone-catering',tokens:'?tab=tokens'}[s.dest]
   const site=s.dest==='tokens'?'mcp':'ability'

@@ -21,7 +21,7 @@ export const domains:Record<Site,{name:string,short:string,icon:LucideIcon,desc:
   mcp:{name:"MCP 管理后台",short:"MCP 管理",icon:SlidersHorizontal,desc:"工具、令牌与成员权限"}
 }
 export const roles:Obj={admin:"管理员",editor:"协作负责人",member:"成员"}
-export const groups:Obj={kb:"知识库",case:"案例库",minutes:"钉钉听记",session:"会话",context:"上下文交接",canvas:"画布",topic:"主题画布",material:"文件素材",memory:"个人记忆",
+export const groups:Obj={collab:"智能体协作",kb:"知识库",case:"案例库",minutes:"钉钉听记",session:"会话",context:"上下文交接",canvas:"画布",topic:"主题画布",material:"文件素材",memory:"个人记忆",
   project:"项目",course:"课程",compute:"算力中心",skill:"Skill",connector:"连接器",oss:"开源项目",contest:"AI 大赛运营",catering:"餐饮行业",spec:"标准",workflow:"工作流"}
 export const groupOf=(name:string)=>groups[name.split('.')[0]]??"其他"
 export const param=(k:string)=>new URLSearchParams(location.search).get(k)||""
@@ -67,12 +67,12 @@ export const idempotency=()=>crypto.randomUUID()
 export const errText=(e:unknown)=>e instanceof Error?e.message:'操作未完成，请稍后再试'
 export let session:Me|null=null
 export function setMe(m:Me|null){session=m}
-export async function api<T=any>(path:string,body?:Obj,mutate=false):Promise<T>{
+export async function api<T=any>(path:string,body?:Obj,mutate=false,requestKey?:string):Promise<T>{
   const headers:Record<string,string>={Accept:'application/json'}
   if(body!==undefined){
     headers['Content-Type']='application/json'
     headers['X-Edone-Csrf']=session?.csrf||''
-    if(mutate)headers['Idempotency-Key']=idempotency()
+    if(mutate)headers['Idempotency-Key']=requestKey||idempotency()
   }
   const r=await fetch('/api'+path,{method:body===undefined?'GET':'POST',headers,credentials:'same-origin',
     body:body===undefined?undefined:JSON.stringify(body)})

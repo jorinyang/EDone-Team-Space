@@ -4,6 +4,7 @@ import {createRoot} from 'react-dom/client'
 import {ArrowRight,ArrowUpRight,BookOpen,CalendarDays,Check,ChevronDown,ChevronRight,CircleHelp,Command,Copy,ExternalLink,FileText,KeyRound,Keyboard,LoaderCircle,LogOut,Menu,MessageSquare,Mic,Search,Settings,ShieldCheck,SlidersHorizontal,Sparkles,Workflow,X,Boxes,Layers3,Network,TriangleAlert,SquareArrowOutUpRight} from 'lucide-react'
 import {api,Btn,can,call,showCompute,cls,domains,Empty,Feedback,formVals,IconBtn,linkTo,Me,Obj,param,roleName,setMe,Sheet,shortName,Site,site,Status,Toast,useApp,useDebounce,useLoad,Workspace,errText,changeParams} from './lib'
 import {Brand,Login} from './Visuals'
+import Receiver from './Receiver'
 import './base.css'
 import './home.css'
 
@@ -13,9 +14,13 @@ const navGroups: [string,Site[]][]=[
   ["",["work"]],["业务协作",["project","courses"]],["团队资产",["kb","case","context","ability"]],["管理",["mcp","compute"]]
 ]
 const isLoop=site==="mcp"&&param("tab")==="loops"
+const isFileMemory=site==="work"&&param("tab")==="memory"
+const isCollaboration=site==='work'&&param('tab')==='collab'
 // Route code is static. Start only the requested module in parallel with the
 // session check. No page mounts or data calls happen before authorization.
 function loadRoute(){
+  if(isFileMemory)return import('./FileMemory')
+  if(isCollaboration)return import('./Collaboration')
   if(isLoop)return import('./Loops')
   switch(site){
     case 'work':return import('./Home')
@@ -30,9 +35,11 @@ function loadRoute(){
 }
 function MainPage({Page}:{Page:Route}){
   const {me}=useApp()
+  if(isCollaboration&&!can(me,"collab.list"))return <Empty title="没有协作权限" hint="请核对账号的协作权限。"/>
   if(site==='courses')return <a href="/home" className="btn primary">进入课程运营</a>
   if(site==='compute'&&!showCompute(me))return <Empty title="没有算力中心访问权限" hint="请联系团队管理员检查成员权限。"/>
   if(Page===null)throw new Error('页面资源加载失败')
+  if(Page&&(isFileMemory||isCollaboration))return <Receiver key={me.id}><Page/></Receiver>
   return Page?<Page/>:<div className="loading"><LoaderCircle size={20} className="spin"/>正在打开</div>
 }
 function QuickSearch({initial,close}:{initial:string,close:()=>void}){
@@ -91,6 +98,7 @@ function QuickSearch({initial,close}:{initial:string,close:()=>void}){
 }
 function flowPage(){
   if(site==='compute')return '/compute/flows#compute'
+  if(isFileMemory||isCollaboration)return '/compute/flows#'+(isFileMemory?'memory':'collab')
   const first:Partial<Record<Site,string>>={work:'meeting',kb:'evidence',case:'publish',ability:'skill',project:'project',context:'version',mcp:'oauth',courses:'class'}
   return "https://work.team.example.test/guide/flows.html#"+(isLoop?'loop':site==='kb'&&param('tab')==='minutes'?'minutes':first[site]||'meeting')
 }
@@ -98,11 +106,11 @@ function Support({close}:{close:()=>void}){
   const {me}=useApp()
   return <Sheet title="使用指南" onClose={close} subtitle="EDone Team Space">
     <div className="stack guide">
-      {me.guide&&<section className="note stack">
-        <strong>跟着视频操作</strong>
-        <p>按任务找步骤。点选步骤，可以从对应画面继续看。</p>
+      {(me.guide||isFileMemory||isCollaboration)&&<section className="note stack">
+        <strong>按任务查找操作步骤</strong>
+        <p>点选图中步骤，查看操作说明和权限要求。</p>
         <div className="actions">
-          <a className="link" target="_blank" rel="noopener" href="https://work.team.example.test/guide/">打开视频手册 <ArrowUpRight size={15}/></a>
+          {me.guide&&<a className="link" target="_blank" rel="noopener" href="https://work.team.example.test/guide/">打开视频手册 <ArrowUpRight size={15}/></a>}
           <a className="link" target="_blank" rel="noopener" href={flowPage()}>探索协作流程 <ArrowUpRight size={15}/></a>
         </div>
       </section>}
@@ -136,11 +144,17 @@ function Sidebar({account,help,hide}:{account:()=>void,help:()=>void,hide:()=>vo
     <div className="rail-scroll">
       {navGroups.map(([heading,items])=><nav key={heading||'main'} aria-label={heading||"主页"}>
         {heading&&<div className="rail-caption">{heading}</div>}
-        {items.filter(name=>name!=='compute'||showCompute(me)).map(name=>{const I=domains[name].icon,sel=name===site&&!isLoop
+        {heading==="业务协作"&&can(me,"collab.list")&&<a href={linkTo("work",{tab:"collab"})} onClick={hide}
+          aria-current={isCollaboration?"page":undefined} className={cls("rail-link",isCollaboration&&"active")}>
+          <Network size={18}/>智能体协作</a>}
+        {heading==="业务协作"&&can(me,"memory.books")&&<a href={linkTo("work",{tab:"memory"})} onClick={hide}
+          aria-current={isFileMemory?"page":undefined} className={cls("rail-link",isFileMemory&&"active")}>
+          <BookOpen size={18}/>文件记忆</a>}
+        {items.filter(name=>name!=='compute'||showCompute(me)).map(name=>{const I=domains[name].icon,sel=name===site&&!isLoop&&!isCollaboration&&!isFileMemory
           return <a key={name} href={linkTo(name)} aria-current={sel?'page':undefined} className={cls('rail-link',sel&&'active')}><I size={18}/>{domains[name].short}{name==='courses'&&<ArrowUpRight className="trailing" size={14}/>}</a>})}
       </nav>)}
       {can(me,'spec.list')&&<a className={cls('rail-link',isLoop&&'active')} href={linkTo('mcp',{tab:'loops'})}><Workflow size={18}/>标准与工作流</a>}
-      {(me.guide||site==='compute')&&<a className="rail-link" href={flowPage()} target="_blank" rel="noopener"><Network size={18}/>协作流程图<ArrowUpRight className="trailing" size={14}/></a>}
+      {(me.guide||site==='compute'||isFileMemory||isCollaboration)&&<a className="rail-link" href={flowPage()} target="_blank" rel="noopener"><Network size={18}/>协作流程图<ArrowUpRight className="trailing" size={14}/></a>}
     </div>
     <div className="rail-footer">
       <button className="rail-link" onClick={help}><CircleHelp size={18}/>使用指南</button>
@@ -182,7 +196,7 @@ function Authenticated({me,logout,page}:{me:Me,logout:()=>void,page:Route}){
         <header className="topbar">
           <div className="crumb">
             <IconBtn title="展开导航" icon={Menu} className="mobile" onClick={()=>menu(true)}/>
-            <a href={linkTo("work")} className="desktop">EDone团队</a><ChevronRight size={14} className="desktop"/><b>{isLoop?'标准与工作流':domains[site].short}</b>
+            <a href={linkTo("work")} className="desktop">EDone团队</a><ChevronRight size={14} className="desktop"/><b>{isFileMemory?'文件记忆':isCollaboration?'智能体协作':isLoop?'标准与工作流':domains[site].short}</b>
           </div>
           <div className="tools">
             <button aria-label="搜索与跳转" onClick={()=>Q('')} className={site==="work"?"icon-btn mobile":"top-search"}><Search size={17}/>{site!=='work'&&<><span className="desktop">全局搜索</span><kbd className="desktop">Ctrl K</kbd></>}</button>

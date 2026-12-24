@@ -103,15 +103,17 @@ function overview(){
  wires+=L('M975 181V365',paint('wire'),1.4,'stroke-dasharray="3 4" opacity=".85"')
  labels+=tag(900,272,'任选入口','mint')
  labels+=sectionTitle(896,226,'浏览 · 选作素材','hint','middle')+sectionTitle(896,410,'读取 · 接入上下文','hint','middle')
- for(let i=0;i<8;i++){
-   let sy=i<3?181:i>3?365:272,ey=81+i*60
-   if(i===3)wires+=L('M952 181 C976 181 966 272 984 272 M952 365 C976 365 966 272 984 272',paint('mint'),1.5)
-   if(i===7){
+ // Keep the original numbered bookmarks when expanding the scene.
+ const branches=[15,23,24,16,17,18,19,20,21,22]
+ branches.forEach((step,i)=>{
+   const y=52+i*48,ey=y+22,sy=i<5?181:365
+   const tone=[15,19].includes(step)?'warn':'mint'
+   if(step===22){
      wires+=routeLine(`M780 ${ey}H1012`,'accent',2.8)
      labels+=tag(897,ey,'模型 API','accent')
-   }else wires+=routeLine(`M${i===3?984:952} ${sy}C984 ${sy} 977 ${ey} 1012 ${ey}`,i===0||i===4?'warn':'mint',2.35+i*.14)
-   blocks+=bank(i+15,1012,55+i*60,265,53,i===0||i===4?'warn':'mint')
- }
+   }else wires+=routeLine(`M952 ${sy}C984 ${sy} 977 ${ey} 1012 ${ey}`,tone,2.35+i*.14)
+   blocks+=bank(step,1012,y,265,44,tone)
+ })
  labels+=T(649,550,'成员自主选择分享范围      ·      个人草稿保持私有      ·      获得授权后，任何成员都能在自己的业务里复用',14.5,530,paint('hint'),'middle',1100)
  return wires+blocks+labels
 }
@@ -151,7 +153,75 @@ function processScene(){
    a+=C(x,y,50,paint('edge'))+C(x,y,37,paint('chip'))+sym(symb,x-20,y-20,40,paint('mint'))
    note(x,y+79,txt,'mint')
  }
- if(shape==='choices'){
+ if(shape==='memory'){
+   lane(24,24,334,500,'01   自己记录','只保存获准留存的可见内容')
+   lane(478,24,344,500,'02   发出人核对','对方只能读选中的段和常驻要求')
+   lane(942,24,334,500,'03   接收人按需取用','网页可直接用，客户端需另行授权')
+   n(0,44,80,294,86);n(1,44,215,294,86,'mint');n(2,44,350,294,86)
+   wire('M191 166V214');wire('M191 301V349')
+   wire('M338 393H380Q418 393 418 350V292Q418 255 499 255')
+   label(418,324,'选段')
+   note(650,130,'记忆册名称、说明与全部常驻要求','front')
+   note(650,160,'加上选中段落的完整原文','mint')
+   n(3,500,200,300,110,'mint',true)
+   note(650,370,'用途标签不授予执行权','warn')
+   note(650,400,'新增纠偏后要重新核对并交接')
+   wire('M800 239H847Q880 239 880 188Q880 158 961 158')
+   wire('M800 271H847Q880 271 880 320Q880 364 961 364','accent',true)
+   label(879,157,'网页','mint');label(879,364,'可选','accent')
+   n(4,962,111,294,94,'mint');n(5,962,317,294,94)
+   note(1109,262,'同一份授权，两种接收方式','front')
+ }else if(shape==='collab'){
+   lane(18,25,280,494,'01   项目设置与委派','负责人核对原话和纠偏')
+   lane(350,25,280,494,'02   两项交付','两个工作区，先后顺序不限')
+   lane(686,25,263,494,'03   独立复核人','发现差异，写明原因退回')
+   lane(1002,25,280,494,'04   项目负责人','批准和执行分两次确认')
+   n(0,33,100,250,87);n(1,33,319,250,94,'mint')
+   wire('M158 187V318');label(158,250,'选定会话版本')
+   n(2,365,100,250,87);n(3,365,319,250,94)
+   wire('M283 350H300Q324 350 324 316V174Q324 143 364 143','accent')
+   wire('M283 369H364','accent')
+   note(490,250,'两份都要有证据','front')
+   n(4,701,202,233,106,'mint',true)
+   wire('M615 143Q658 143 658 181V207Q658 239 700 239')
+   wire('M615 366Q658 366 658 325V302Q658 271 700 271')
+   note(817,160,'两份交齐','mint')
+   note(817,351,'对照最新要求','front')
+   n(5,1017,100,250,87,'mint');n(6,1017,319,250,94,'warn')
+   wire('M934 255Q974 255 974 215V180Q974 143 1016 143')
+   wire('M1142 187V318','warn');label(1142,250,'尚未写入','warn')
+ }else if(shape==='revoke'){
+   lane(20,23,1260,356,'撤回这条交接及其下游转交','离线端重连后补收。已收到、清理受阻和已从工作区移除是不同状态。')
+   n(0,42,146,247,94,'warn');n(1,346,146,240,94,'warn')
+   n(2,661,71,249,90);n(3,661,227,249,90)
+   n(4,983,140,273,106,'mint',true)
+   wire('M289 193H345','warn')
+   wire('M586 177Q622 177 622 147Q622 116 660 116','warn')
+   wire('M586 209Q622 209 622 240Q622 272 660 272','warn')
+   label(623,194,'通知','warn')
+   wire('M910 116Q948 116 948 145Q948 177 982 177')
+   wire('M910 272Q948 272 948 240Q948 209 982 209')
+   note(1120,292,'示例   2 / 2 已移除','mint')
+   lane(20,400,1260,130,'另一份独立授权','来源相同，授权范围单独计算')
+   n(5,348,421,340,88,'accent')
+   note(975,455,'如需一并收回，另选对应交接','front')
+   note(975,486,'已导出的副本和外部历史需另行核实')
+ }else if(shape==='rights'){
+   n(0,40,218,296,114,'mint',true)
+   note(188,176,'按这次要停止的行为选择','front')
+   note(188,384,'三项可以分别处理','mint')
+   const scope=[
+    ['发出人或引用方','旧引用停用，按工作区查回执'],
+    ['成果作者','依赖该成果的复核与待执行操作失效'],
+    ['项目负责人','已有阅读权和有效成果可以保留']
+   ]
+   scope.forEach(([role,action],i)=>{
+    const cy=106+169*i,color=['accent','mint','warn'][i]
+    wire('M336 275C419 275 401 '+cy+' 500 '+cy,color)
+    n(i+1,501,cy-51,342,102,color)
+    a+=T(888,cy-9,role,18,720,paint(color))+T(888,cy+21,action,16,540,paint('front'),'start',370)
+   })
+ }else if(shape==='choices'){
    // Fan out by the user's intended task. Each destination stands on its own.
    const count=steps.length-1,gap=115,first=275-(count-1)*gap/2
    n(0,65,211,306,128,'mint',true)

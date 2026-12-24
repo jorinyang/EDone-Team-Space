@@ -9,6 +9,7 @@ from server.app import app
 from server.core import TOOLS
 
 GROUPS = {
+    "智能体协作": {"collab"},
     "知识与案例": {"kb", "case"},
     "钉钉 AI 听记": {"minutes"},
     "会话与个人记忆": {"session", "memory"},

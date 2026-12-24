@@ -12,6 +12,12 @@ os.environ["DING_CORP"]="ding-local-test"
 from server import core as C
 from server import knowledge,projects,handoffs,minutes,topics,materials,loops
 
+@pytest.fixture(autouse=True)
+def isolated_request_limits(monkeypatch):
+    # Each test has its own application state, including the in-memory rate windows.
+    from server import auth
+    monkeypatch.setattr(auth, "rate", auth.Limiter())
+
 @pytest.fixture
 def users(tmp_path,monkeypatch):
     # Isolate application state per test, even on a host with a live production database.
