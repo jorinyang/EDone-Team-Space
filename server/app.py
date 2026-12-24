@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from . import auth,access,protocol,projects,abilities,knowledge,minutes,handoffs,loops,courses,a2a,discovery,topics,materials
 from . import exhibits,oauth,compute,scheduling
 from . import contest,catering,open_source,suite_catalog
+from . import collab, collab_delivery
 from .core import *
 
 @asynccontextmanager

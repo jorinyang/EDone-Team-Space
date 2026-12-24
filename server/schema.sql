@@ -286,3 +286,99 @@ CREATE TABLE IF NOT EXISTS project_task_keys (
   PRIMARY KEY (project, task_key)
 );
 CREATE INDEX IF NOT EXISTS project_key_item ON project_task_keys(item);
+
+-- A collaboration is private to the named participants of one project revision.
+-- A private grant never creates a team-visible session or a general-purpose edge.
+CREATE TABLE IF NOT EXISTS co_spaces (
+ project TEXT PRIMARY KEY REFERENCES projects(id), lead TEXT NOT NULL REFERENCES users(id),
+ enabled INTEGER NOT NULL, generation INTEGER NOT NULL, updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS co_tasks (
+ id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES co_spaces(project), owner TEXT NOT NULL REFERENCES users(id),
+ revision INTEGER NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS co_project_tasks ON co_tasks(project,updated DESC,id);
+CREATE TABLE IF NOT EXISTS co_plans (
+ task TEXT NOT NULL REFERENCES co_tasks(id), version INTEGER NOT NULL, generation INTEGER NOT NULL,
+ source TEXT NOT NULL, source_version INTEGER NOT NULL, reviewer TEXT NOT NULL REFERENCES users(id),
+ title TEXT NOT NULL, expires INTEGER NOT NULL, plan TEXT NOT NULL, basis TEXT NOT NULL,
+ created INTEGER NOT NULL, closed INTEGER, reason TEXT, PRIMARY KEY(task,version),
+ FOREIGN KEY(source,source_version) REFERENCES revisions(session,version)
+);
+CREATE INDEX IF NOT EXISTS co_plans_source ON co_plans(source,task,version);
+CREATE INDEX IF NOT EXISTS co_plans_reviewer ON co_plans(reviewer,task,version);
+CREATE TABLE IF NOT EXISTS co_slots (
+ task TEXT NOT NULL, version INTEGER NOT NULL, slot TEXT NOT NULL, actor TEXT NOT NULL REFERENCES users(id),
+ attempt INTEGER NOT NULL DEFAULT 0, detached INTEGER, PRIMARY KEY(task,version,slot),
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE INDEX IF NOT EXISTS co_assigned ON co_slots(actor,task,version);
+CREATE TABLE IF NOT EXISTS co_runs (
+ id TEXT PRIMARY KEY, task TEXT NOT NULL, version INTEGER NOT NULL, slot TEXT NOT NULL,
+ attempt INTEGER NOT NULL, actor TEXT NOT NULL REFERENCES users(id),
+ target TEXT NOT NULL REFERENCES sessions(id), target_version INTEGER NOT NULL,
+ device TEXT NOT NULL, channel TEXT NOT NULL, credential TEXT, handle TEXT NOT NULL, native TEXT,
+ packet TEXT NOT NULL, receipt TEXT NOT NULL, reserved INTEGER NOT NULL, used INTEGER,
+ status TEXT NOT NULL, seq INTEGER NOT NULL, lease INTEGER NOT NULL, started INTEGER NOT NULL, updated INTEGER NOT NULL,
+ FOREIGN KEY(task,version,slot) REFERENCES co_slots(task,version,slot),
+ UNIQUE(task,version,slot,attempt), UNIQUE(task,version,target), UNIQUE(actor,handle)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS co_one_native_per_plan ON co_runs(task,version,native) WHERE native IS NOT NULL;
+CREATE TABLE IF NOT EXISTS co_turns (
+ run TEXT NOT NULL REFERENCES co_runs(id), turn INTEGER NOT NULL, confirmation TEXT NOT NULL,
+ native TEXT, reserved INTEGER NOT NULL, created INTEGER NOT NULL,
+ PRIMARY KEY(run,turn), UNIQUE(run,confirmation)
+);
+CREATE TABLE IF NOT EXISTS co_outputs (
+ id TEXT PRIMARY KEY, run TEXT NOT NULL UNIQUE REFERENCES co_runs(id), content TEXT NOT NULL,
+ meta TEXT NOT NULL, sha TEXT NOT NULL, created INTEGER NOT NULL, withdrawn INTEGER
+);
+CREATE TABLE IF NOT EXISTS co_reviews (
+ task TEXT NOT NULL, version INTEGER NOT NULL, reviewer TEXT NOT NULL REFERENCES users(id), seal TEXT NOT NULL,
+ approved INTEGER NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(task,version),
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE TABLE IF NOT EXISTS co_decisions (
+ task TEXT NOT NULL, version INTEGER NOT NULL, actor TEXT NOT NULL REFERENCES users(id), proof TEXT NOT NULL,
+ approved INTEGER NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(task,version),
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE TABLE IF NOT EXISTS co_actions (
+ id TEXT PRIMARY KEY, task TEXT NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, preview TEXT NOT NULL,
+ created INTEGER NOT NULL, completed INTEGER, result TEXT, UNIQUE(task,version),
+ FOREIGN KEY(task,version) REFERENCES co_decisions(task,version)
+);
+CREATE TABLE IF NOT EXISTS co_events (
+ seq INTEGER PRIMARY KEY, task TEXT NOT NULL, version INTEGER NOT NULL, actor TEXT REFERENCES users(id),
+ event TEXT NOT NULL, slot TEXT, moment INTEGER NOT NULL, info TEXT NOT NULL,
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE INDEX IF NOT EXISTS co_timeline ON co_events(task,version,seq);
+CREATE TABLE IF NOT EXISTS co_epochs (
+ session TEXT PRIMARY KEY REFERENCES sessions(id), epoch INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS co_session_visibility AFTER UPDATE OF published,withdrawn ON sessions
+ WHEN NEW.published IS NOT OLD.published OR NEW.withdrawn IS NOT OLD.withdrawn
+ BEGIN
+ INSERT INTO co_epochs(session,epoch) VALUES(NEW.id,1)
+ ON CONFLICT(session) DO UPDATE SET epoch=epoch+1;
+ END;
+CREATE TRIGGER IF NOT EXISTS co_member_disabled AFTER UPDATE OF active ON users
+ WHEN OLD.active=1 AND NEW.active=0
+ BEGIN
+ UPDATE co_slots SET detached=unixepoch() WHERE actor=NEW.id AND detached IS NULL;
+ UPDATE co_plans SET closed=unixepoch(),reason='成员已停用' WHERE closed IS NULL AND
+ (reviewer=NEW.id OR task IN (SELECT id FROM co_tasks WHERE owner=NEW.id)
+  OR source IN (SELECT id FROM sessions WHERE owner=NEW.id));
+ END;
+CREATE TABLE IF NOT EXISTS co_intake (
+ actor TEXT REFERENCES users(id), origin TEXT NOT NULL, message TEXT NOT NULL, fingerprint TEXT NOT NULL,
+ session TEXT REFERENCES sessions(id), created INTEGER NOT NULL, PRIMARY KEY(actor,origin,message)
+);
+CREATE TABLE IF NOT EXISTS co_lessons (
+ id TEXT PRIMARY KEY, task TEXT NOT NULL, version INTEGER NOT NULL, author TEXT NOT NULL REFERENCES users(id),
+ body TEXT NOT NULL, exception TEXT NOT NULL, expires INTEGER NOT NULL, state TEXT NOT NULL,
+ checked_by TEXT REFERENCES users(id), created INTEGER NOT NULL, checked INTEGER,
+ FOREIGN KEY(task,version) REFERENCES co_plans(task,version)
+);
+CREATE INDEX IF NOT EXISTS co_lesson_origins ON co_lessons(task,version);

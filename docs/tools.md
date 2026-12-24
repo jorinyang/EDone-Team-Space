@@ -2,7 +2,7 @@
 
 独立服务 `/mcp/contest` 和 `/mcp/catering` 仅提供对应的业务工具。使用各自的 OAuth 授权或按套件选取令牌权限，不会自动扩大原有授权。
 
-共 119 项业务操作。112 项可以通过 MCP 授权，7 项仅能在网页登录后执行。管理员单独授权或禁用的设置优先于默认角色。还需满足所有权、数据可见性与当前令牌范围。
+共 146 项业务操作。121 项可以通过 MCP 授权，25 项仅能在网页登录后执行。管理员单独授权或禁用的设置优先于默认角色。还需满足所有权、数据可见性与当前令牌范围。
 
 默认地址 `/mcp` 通过 `edone.catalog` 查看授权目录，按 `next` 翻页。选择一个工具后调用 `edone.describe`，按返回的 `invoke` 与 `schema_id` 使用 `edone.read` 或 `edone.write`。这四项只负责发现与调用，不额外授予业务权限。兼容地址 `/mcp/full` 用 `tools/list` 直接列出具名工具与完整参数。
 
@@ -11,6 +11,38 @@
 「编排」表示标准允许时可以作为工作流步骤。每个写入步骤都要先放置人工复核节点。远程 Agent 无权批准。开发者在修改注册表后运行 `python deployment/tool_reference.py` 更新本页，加 `--check` 可检查是否一致。
 
 本机桥接可选的 `edone.sync`、`edone.minutes.prepare`、`edone.minutes.inspect`、`edone.minutes.publish` 只服务当前设备。它们不计入远程工具，详见[桥接手册](../bridge/README.md)。
+
+## 智能体协作（27）
+
+| 操作 | 用途 | 必填参数 | 默认角色 | 类型 | 编排 |
+| --- | --- | --- | --- | --- | --- |
+| `collab.acceptance` | 由负责人重新核对版本、独立复核、成果摘要与具体项目变更。本次预览有效期十分钟。 | `id`、`revision` | 全部 | 仅网页读取 | — |
+| `collab.capabilities` | 查看当前账号在本项目的授权、可用接入路径、所需前提及开关。不能据此自动调用工具。 | `project` | 全部 | 读取 | — |
+| `collab.capture` | 核对选定来源后保存私有会话。仅可见事件，不发布。相同来源须先核对旧版再追加。 | `title`、`host`、`device`、`source_key`、`events`、`confirmed` | 全部 | 仅网页写入 | — |
+| `collab.claim` | 核对投影及必保项后，原子领取当前委派。使用客户端生成的独立交接句柄，避免并发重复执行。 | `work`、`proof`、`projection`、`pins`、`handle`、`confirmed` | 全部 | 写入 | — |
+| `collab.configure` | 为单个项目指定协作负责人或停用协作。变更会使旧授权失效，不自动恢复。 | `project`、`lead`、`enabled`、`generation`、`confirmed` | 全部 | 仅网页写入 | — |
+| `collab.confirm` | 按刚核对的授权预览确认双项委派。换版关闭旧授权和未执行操作。 | `goal`、`proof`、`confirmed` | 全部 | 仅网页写入 | — |
+| `collab.decide` | 网页负责人针对已看过的验收预览同意或退回。同意只创建一条待执行操作，退回不会改动项目。 | `id`、`revision`、`captured`、`proof`、`approve`、`note`、`confirmed` | 全部 | 仅网页写入 | — |
+| `collab.directory` | 查看项目开关与可选成员。仅项目创建者、管理员和指定负责人可看成员选项。 | `project` | 全部 | 仅网页读取 | — |
+| `collab.execute` | 负责人执行先前已批准的本地归档操作。重新核验同一来源、项目修订和交付集合，重复调用仅返回原回执。 | `id`、`revision`、`action`、`proof`、`confirmed` | 全部 | 仅网页写入 | — |
+| `collab.file` | 按本轮、当前角色和成品授权分块读取已核实的附件。 | `id`、`revision`、`slot`、`file` | 全部 | 仅网页读取 | — |
+| `collab.get` | 核对本人任务修订、角色、已取回、已提交、待验收及实际执行结果。MCP 不返回正文和验收凭据。 | `id` | 全部 | 读取 | — |
+| `collab.impact` | 按可见的来源会话查询本人相关任务及引用版本。不会自动更换依据。 | `source` | 全部 | 读取 | — |
+| `collab.intake` | 从钉钉、飞书或手工转交记录一份私有需求草案。消息编号用于去重，来源声明不产生审批权。 | `channel`、`message_id`、`title`、`text`、`sender`、`confirmed` | 全部 | 写入 | — |
+| `collab.lessons` | 在有效的原任务授权内按关键词查找经验。仅网页作者和复核人可见待核对候选。 | `id` | 全部 | 仅网页读取 | — |
+| `collab.list` | 仅列出本人负责、执行或复核的项目交接任务。可按项目和任务名筛选。 | 无 | 全部 | 读取 | — |
+| `collab.moderate` | 复核人核准或拒绝本轮经验，作者、负责人或复核人可以随时撤回。 | `id`、`revision`、`lesson`、`decision` | 全部 | 仅网页写入 | — |
+| `collab.packet` | 预检本人当前委派的材料、纳入和省略清单、摘要与窗口占用。另一项已剥离时仅供查阅，不可执行。 | `work` | 全部 | 读取 | — |
+| `collab.preview` | 负责人预演本轮选中的事件、知识段落、收件人和期限。不会发布或执行。 | `goal` | 全部 | 仅网页读取 | — |
+| `collab.propose` | 把已归档任务中的经验与反例提交为待核对候选。限定原任务成员和期限，不能自动改写标准。 | `id`、`revision`、`body`、`exception`、`expires` | 全部 | 仅网页写入 | — |
+| `collab.release` | 负责人核对旧设备执行结果后，停止该尝试并允许新设备领取。已预留的额度不会自动退还。 | `id`、`revision`、`slot`、`attempt`、`reconciled` | 全部 | 仅网页写入 | — |
+| `collab.review` | 由本轮指定的独立成员对照两份实际成果与原件复核。不能代替负责人验收。 | `id`、`revision`、`seal`、`passed`、`note` | 全部 | 仅网页写入 | — |
+| `collab.review_pack` | 独立复核人经委派方许可，在待复核阶段导出最小文字核对包。仅供人工评审辅助，不含复核凭证和附件正文。 | `id`、`revision`、`seal`、`confirmed` | 全部 | 仅网页读取 | — |
+| `collab.revision` | 仅负责人核对旧修订的提交人、时间和成果摘要，不重新披露已关闭授权的正文。 | `id`、`version` | 全部 | 仅网页读取 | — |
+| `collab.revoke` | 撤回整轮披露或剥离一个执行角色，停止该引用的后续交接。不会清除先前收到的副本。 | `id`、`revision`、`reason` | 全部 | 仅网页写入 | — |
+| `collab.signal` | 按递增序号续约、等待输入、取消或标记结果待核实。原生启动和接续按轮核对确认值并预留用量。 | `lease`、`status` | 全部 | 写入 | — |
+| `collab.submit` | 按受托身份、原生会话摘要和回执提交不可覆盖的成果。附件另行声明。检查通过后仍需独立复核。 | `lease`、`result` | 全部 | 写入 | — |
+| `collab.withdraw` | 撤回本人已交付的成果并停止未执行的验收。归档后也可停止本任务中的后续下载。 | `id`、`revision`、`slot`、`output` | 全部 | 仅网页写入 | — |
 
 ## 知识与案例（19）
 

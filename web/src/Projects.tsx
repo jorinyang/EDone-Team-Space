@@ -109,6 +109,7 @@ function Detail({id,close,refresh}:{id:string,close:()=>void,refresh:()=>void}){
       <div className="spread wrap"><div className="row"><ProjectBadge status={p.status}/>{p.progress!=null&&<strong>{p.progress}%</strong>}
         <small>记录截至 {p.as_of||textDate(p.updated)}</small></div>
       <div className="actions"><CopyBtn text={publicPath("project",{project:id})} label="复制链接"/>
+      {can(me,"collab.list")&&<a className="btn soft" href={linkTo("work",{tab:"collab",project:id})}>智能体协作</a>}
       {mayImport&&<Btn icon={CalendarPlus} onClick={()=>N(true)}>导入执行清单</Btn>}
       {!data.loading&&<ComputeAssist feature="project" label="分析进度" source={{id,version:p.revision}}
         text={()=>[p.title,p.description,'进度 '+(p.progress??'未记录')+' · '+p.status,projectDate(p),

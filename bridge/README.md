@@ -2,6 +2,12 @@
 
 # EDone Team Space · Agent 接入
 
+### 在项目里领取两项协作中的一项
+
+从工作台的「智能体协作」确认本人任务和分工。项目须先启用，网页与本机桥接选择其一领取。运行 `python edone_collab.py --help` 查看命令。先用 `list`、`get` 和 `preview` 核对项目、终端、实测容量、原件和可能的省略项。确认摘要后使用 `claim`，完成后用 `inspect` 和 `submit` 检查并提交。需要命名 OAuth 授权时在子命令前添加 `--profile` 和授权名称。
+
+`prepare` 只转换明确选择的会话文件。压缩的 DSH 导出另需 Python 的 `zstandard`。使用托管 API 的 `run` 和 DSH 的 `resume` 要求明确授权及摘要确认，可能产生费用。请在允许处理这些资料的设备和服务上使用。原件与草稿留在个人同步目录的 `collaboration` 子目录，应限制为本人可读。断线先用 `status` 查本机完成轮次及服务端登记轮次，不能自动重发。完整步骤与权限表见同版本源码的 `docs/collaboration.md`。
+
 ### Windows 个人令牌助手
 
 完整解压到只有当前用户能写入的固定位置。请使用 Python 3.11 或更新版本。同一客户端选择一个入口，避免在多个连接重复写入。

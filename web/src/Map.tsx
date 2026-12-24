@@ -1,4 +1,5 @@
 import ComputeAssist from "./ComputeAssist"
+import CoImpact from "./CoImpact"
 import React,{useCallback,useEffect,useMemo,useRef,useState} from "react"
 import TopicList,{AddToTopic,hasTopics} from "./TopicList"
 import {List,Waypoints,FileDown} from "lucide-react"
@@ -590,10 +591,14 @@ function Detail({r,close,updated,branch,link,hide}:{r:Obj,close:()=>void,updated
           {can(me,'context.attach')&&(actual||!r.mine)&&<Btn icon={Link2} tone="primary" onClick={()=>link({...r,...v})}>关联到会话</Btn>}
           {!doc.loading&&<ComputeAssist feature="context" label="识别上下文" source={{id:v.id,version:v.version,scope:r.mine?'auto':'team'}}
             text={()=>contextText(v)}/>}
+          {can(me,"collab.preview")&&["session","dialog","note","background"].includes(v.kind)&&
+            <a className="btn soft" href={linkTo("work",{tab:"collab",source:v.id,version:v.version})}>发起协作</a>}
           {teamView&&<AddToTopic card={v}/>}
           {teamView&&<CopyBtn text={publicPath("context",{session:r.id})} label="复制链接"/>}
         </div>
       </div>
+      {can(me,"collab.impact")&&can(me,"collab.get")&&
+        <CoImpact key={v.id} source={v.id} version={v.version}/>}
       <div className="map-meta">
         <span>来源编号　{r.id}</span><span>SHA-256　{v.sha.slice(0,18)}…</span>
       </div>
