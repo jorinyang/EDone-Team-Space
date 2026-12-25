@@ -110,7 +110,7 @@ python -m demo.studio
 
 **先算一笔。** 下载 [离线人民币换算器](https://github.com/jorinyang/EDone-Team-Space/raw/refs/heads/main/docs/compute-pricing.html)，输入未命中缓存的 10,000 个输入 Token 和 2,000 个输出 Token。按内置 DeepSeek Flash 参考价，空闲用 ¥0.018，高峰用 ¥0.036。点「比较不同工作量」可以分别修改两段用量和次数，同时比较八家厂商。试算不需要密钥，也不会向模型发送请求。
 
-**自行部署。** 新实例不开放真实推理。管理员配置获授权的 API、通道和成员策略后，可在工作台打开「算力中心」。个人客户端支持 Chat Completions、Responses 和 Messages 的普通与流式文本调用。
+新实例默认关闭真实推理。管理员可在「算力中心 → 模型与通道」填写 Provider、Base URL 和 API Key，[读取并添加模型](docs/compute.md#在页面直接添加模型)，也可选择已有的 Sub2API 通道。配置人民币价格和成员策略后即可试用。个人客户端支持 Chat Completions、Responses 和 Messages 的普通与流式文本调用，具体取决于上游协议。
 
 [部署与课堂接入](docs/compute.md) · [接入业务页面](docs/compute-features.md) · [单价与核算公式](docs/compute-pricing.md) · [换算器源文件](handbook/build_pricing.py)
 
@@ -133,7 +133,7 @@ flowchart LR
     D --> P["项目 · 日程 · 课堂"]
     I --> Q["算力中心 · 成员和工具授权"]
     P -->|"课堂操作人"| Q
-    Q -->|"预留人民币预算"| G["私有 Sub2API 网关"]
+    Q -->|"预留人民币预算"| G["API 直连或私有 Sub2API 网关"]
     G -->|"返回实际用量"| Q
     D --> S["标准 · 工作流"]
     S -->|"在权限内触发"| L["执行 · 复核 · 停止"]

@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import auth, compute_budget as budget, compute_gateway as gateway, compute_pricing as pricing
-from . import compute_features as features
+from . import compute_direct as direct, compute_features as features
 from .core import (
     Context, Field, Identifier, Model, Problem, audit, connection, digest, dump, found, insert,
     key, now, one, parsed, require, rows, scalar, tool, transaction, update,
@@ -79,11 +79,18 @@ def configured():
 
 def visible_models(c, app, token=None):
     _, allowed = budget.access(c, app, token)
-    _, channels = gateway.settings()
+    channels, _ = configured()
     visible = []
-    for item in rows(c.db, "SELECT id,title,provider,max_output,channel,custom_price FROM compute_models "
-                           "WHERE enabled=1 ORDER BY provider,title,id"):
-        if item["id"] in allowed and item["channel"] in channels and (book := pricing.card(item)):
+    key_ready = None
+    for item in rows(c.db, """SELECT m.id,m.title,m.provider,m.max_output,m.channel,m.custom_price,
+                              d.id IS NOT NULL AS connected FROM compute_models m
+                              LEFT JOIN compute_direct d ON m.id=d.id
+                              WHERE m.enabled=1 ORDER BY m.provider,m.title,m.id"""):
+        connected = item.pop("connected")
+        if connected and key_ready is None:
+            key_ready = direct.key_available()
+        ready = connected and key_ready if item["channel"] == direct.CHANNEL else item["channel"] in channels
+        if item["id"] in allowed and ready and (book := pricing.card(item)):
             item.pop("custom_price")
             item["price"] = book
             visible.append(item)
@@ -174,9 +181,14 @@ def admin_summary(request: Request):
     with console(request, admin=True) as c:
         channels, warning = configured()
         scopes = [budget.policy(c.db, scope) for scope in budget.SCOPES]
-        models = rows(c.db, "SELECT * FROM compute_models ORDER BY provider,title,id")
+        models = rows(c.db, """SELECT m.*,d.base_url FROM compute_models m
+                               LEFT JOIN compute_direct d ON d.id=m.id ORDER BY m.provider,m.title,m.id""")
+        key_ready = any(item["base_url"] for item in models) and direct.key_available()
         for item in models:
-            item.update(enabled=bool(item["enabled"]), ready=item["channel"] in channels,
+            url = item.pop("base_url")
+            is_direct = item["channel"] == direct.CHANNEL
+            item.update(direct={"base_url": url} if is_direct else None,
+                        enabled=bool(item["enabled"]), ready=bool(url and key_ready) if is_direct else item["channel"] in channels,
                         price=pricing.card(item), custom_price=parsed(item["custom_price"] or "null"))
         people = rows(c.db, """SELECT u.id,u.name,u.role,u.active,COALESCE(g.allow,1) AS granted
             FROM users u LEFT JOIN grants g ON g.uid=u.id AND g.tool='compute.use'
@@ -209,6 +221,7 @@ def set_model(request: Request, data: budget.ModelEntry):
             gateway.connect(data.channel)
             budget.guard.check_model(c.db, data.channel, data.id)
         budget.save(c.db, "compute_models", data)
+        c.db.execute("DELETE FROM compute_direct WHERE id=?", (data.id,))
         audit(c, "compute.model", "enabled" if data.enabled else "disabled", data.id)
         return {"id": data.id, "revision": data.revision+1}
 
@@ -221,6 +234,26 @@ async def admin_catalog(request: Request, data: Catalog):
             audit(c, "compute.catalog", target=data.channel)
     await run_in_threadpool(authorize)
     return {"models": await gateway.catalog(data.channel)}
+
+
+@router.post("/api/compute/admin/direct-model")
+def set_direct_model(request: Request, data: direct.DirectEntry):
+    with console(request, admin=True) as c:
+        direct.save(c.db, data)
+        audit(c, "compute.direct.model", "enabled" if data.enabled else "disabled", data.id)
+        return {"id": data.id, "revision": data.revision + 1}
+
+
+@router.post("/api/compute/admin/direct-catalog")
+async def direct_catalog(request: Request, data: direct.Catalog):
+    def authorize():
+        with console(request, admin=True) as c:
+            auth.rate.use("compute:catalog:" + c.uid, 20)
+            target = direct.resolve(c.db, data)
+            audit(c, "compute.direct.catalog", target=data.provider)
+            return target
+    url, secret = await run_in_threadpool(authorize)
+    return {"models": await gateway.direct_catalog(url, secret)}
 
 
 @router.post("/api/compute/keys")

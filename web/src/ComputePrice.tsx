@@ -34,7 +34,7 @@ export function PriceFields({preset,custom,manual,change,enabled}:{
       <div className="cc-fields">{fields.map(k=><Field key={k} label={names[k]+'（元）'}>
         <input name={'price_'+k} required type="text" inputMode="decimal" pattern="(?:0|[1-9][0-9]{0,4})(?:[.][0-9]{1,6})?"
           title="请输入大于 0 的单价，最多 5 位整数、6 位小数" defaultValue={custom?.[k]||''}/></Field>)}</div></>:
-      preset?<RateCard book={preset}/>:<small className={enabled?'cc-attention':''}>请选择匹配的厂商和模型 ID，或填写自定义单价。未定价的模型仅能停用保存。</small>}
+      preset?<RateCard book={preset}/>:<small className={enabled?'cc-attention':''}>请核对厂商和模型 ID。若没有内置价格，选择「自定义固定单价」填写价格，或取消勾选「启用模型」后保存。</small>}
   </div>
 }
 

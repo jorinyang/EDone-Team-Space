@@ -25,7 +25,7 @@ function PlayModel({model,close,refresh}:Dialog & {model:Entry}){
         }catch(e){fail(errText(e))}finally{refresh()}
       })
     }}>
-      <Note>按模型实际用量占用人民币预算。内容经团队网关发给模型服务商，请勿提交学生隐私、密钥或机密资料。</Note>
+      <Note>按模型实际用量占用人民币预算。内容将发给团队配置的模型服务商，请勿提交学生隐私、密钥或机密资料。</Note>
       <Field label="单次提问" hint={question.length+' / 4000 字 · 每次独立发送，不携带上一次内容'}>
         <textarea autoFocus required rows={5} maxLength={4000} disabled={busy} value={question} onChange={e=>set(e.target.value)} placeholder="例如，给出两个适合课堂讨论的开放式问题。"/>
       </Field>
@@ -134,7 +134,7 @@ function Guide({admin,close}:{admin:boolean,close:()=>void}){
       <section><h3>为什么还有余量却不能调用</h3><p>每次调用同时检查团队、当前工具和个人的授权与限额。同一笔用量只记录一次，任意一层达到上限都会暂停新请求。个人页面仅展示本人的用量。按北京时间每日零点、每周一和每月一日重置对应额度。</p></section>
       <section><h3>用量如何计算</h3><p>以人民币设置预算，按模型的普通输入、缓存读写和输出分别核算。DeepSeek 依据发起时的北京时间区分空闲和高峰。发出前预留，收到完整用量后返还差额。明确失败会释放预留，中断且缺少用量时保留估算。员工无需充值。</p></section>
       <section><h3>哪些信息会被记录</h3><p>管理员可查看使用人、工具、模型、时间、状态与用量。算力台账不存提问与回答，模型服务商和业务工具有各自的数据处理规则。密钥若泄露，请立即撤销。</p></section>
-      {admin&&<section><h3>管理员开通顺序</h3><p>运维配置受限的 Sub2API 通道后，在「模型与通道」添加模型。在「团队管理」设置全团队和工具限额，再向指定成员开放模型与工具。课堂还需要单独配置统一入口。</p></section>}
+      {admin&&<section><h3>管理员开通顺序</h3><p>在「模型与通道」添加模型，可填写服务商的 API 地址和密钥直连，或选择已有的 Sub2API 通道。核对人民币单价后，在「团队管理」设置全团队和工具限额，再向指定成员开放模型与工具。课堂还需要单独配置统一入口。</p></section>}
     </div>
   </Sheet>
 }

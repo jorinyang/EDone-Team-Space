@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useRef,useState} from 'react'
 import {CalculatorButton,PriceFields,customValues} from './ComputePrice'
 import {parseFen,PER_FEN,yuan} from './computeMoney.js'
 import {ArrowUpRight, ChevronRight, CircleHelp, Cpu, ListFilter, Network, Plus, Settings2, Shield, Users} from 'lucide-react'
@@ -9,62 +9,126 @@ type Providers=Record<string,string>
 type Editor=Dialog & {data:Team}
 function ModelEditor({data,providers,item,close,refresh}:Editor & {providers:Providers,item?:Model}){
   const {toast}=useApp(),{run,busy}=useAction()
-  const [channel,setChannel]=useState(item?.channel||data.channels[0]||'')
+  const [direct,setDirect]=useState(!item||!!item.direct)
+  const [channel,setChannel]=useState(item&&!item.direct?item.channel:data.channels[0]||'')
+  const [provider,selectProvider]=useState(item?.provider||'openai')
+  const [baseURL,setBaseURL]=useState(item?.direct?.base_url||'')
+  const secret=useRef<HTMLInputElement>(null)
+  const [hasKey,setHasKey]=useState(false)
   const [models,catalog]=useState<string[]>()
+  const [query,filterModels]=useState('')
+  const matches=(models||[]).filter(m=>m.toLowerCase().includes(query.trim().toLowerCase()))
+  const [catalogError,setCatalogError]=useState('')
+  const [pending,load]=useState(false)
   const [id,setId]=useState(item?.id||'')
   const [enabled,enable]=useState(item?.enabled??true)
-  const [provider,selectProvider]=useState(item?.provider||'other')
   const [manual,override]=useState(!!item?.custom_price)
   const preset=data.prices[provider+':'+id.trim().toLowerCase()]
   const [title,name]=useState(item?.title||'')
   const [confirm,ask]=useState(false)
-  const changed=!!item&&item.channel!==channel
-  const ready=data.channels.includes(channel)
+  const reuse=!!item?.direct&&item.direct.base_url===baseURL.trim()&&item.provider===provider
+  const changed=!!item&&(direct?!reuse||hasKey:!!item.direct||item.channel!==channel)
+  const https=/^https:\/\/[^\s/]+/i.test(baseURL.trim())
+  const ready=direct?https&&(hasKey||reuse):data.channels.includes(channel)
   const duplicate=!item&&data.models.some(m=>m.id===id.trim())
-  const [pending,load]=useState(false)
+  const canSave=!pending&&!!id.trim()&&!duplicate&&(ready||(!direct&&!!channel&&!enabled))&&(!enabled||manual||!!preset)&&(!changed||confirm)
+  function resetCatalog(clearKey=false){
+    if(clearKey&&secret.current){
+      secret.current.value=''
+      setHasKey(false)
+    }
+    if(!item&&models?.includes(id))setId('')
+    catalog(undefined)
+    setCatalogError('')
+    ask(false)
+  }
+  function directFields(){
+    return {provider,base_url:baseURL.trim(),api_key:secret.current?.value.trim()||undefined}
+  }
+  async function readCatalog(){
+    load(true)
+    filterModels('')
+    catalog(undefined)
+    setCatalogError('')
+    try{
+      const result=direct
+        ?await api<{models:string[]}>('/compute/admin/direct-catalog',{...directFields(),
+          ...(reuse&&!hasKey&&item?{id:item.id,revision:item.revision}:{})})
+        :await api<{models:string[]}>('/compute/admin/catalog',{channel})
+      catalog(result.models)
+    }catch(e){setCatalogError((e as Error).message)}
+    finally{load(false)}
+  }
+  const providerField=<Field label={direct?'模型厂商（Provider）':'模型厂商'}>
+    <select name="provider" value={provider} onChange={e=>{if(direct&&e.target.value!==provider)resetCatalog(true);selectProvider(e.target.value)}}>
+      {Object.entries(providers).map(([key,v])=><option key={key} value={key}>{direct&&key==='other'?'其他（OpenAI 兼容）':v}</option>)}
+    </select>
+  </Field>
   return <Sheet title={item?'编辑模型':'添加模型'} subtitle="模型与通道" noClose={busy} onClose={close}
     footer={<><Btn onClick={close} disabled={busy}>取消</Btn>
-      <Btn type="submit" tone="primary" form="cc-model" loading={busy} disabled={pending||!id.trim()||duplicate||(enabled&&(!ready||(!manual&&!preset)))||(changed&&!confirm)}>保存模型</Btn></>}>
-    <form id="cc-model" className="stack" onSubmit={e=>{
+      <Btn type="submit" tone="primary" form="cc-model" loading={busy} disabled={!canSave}>保存模型</Btn></>}>
+    <form id="cc-model" autoComplete="off" onSubmit={e=>{
       e.preventDefault()
+      if(!canSave)return
       const form=new FormData(e.currentTarget)
-      run(()=>api('/compute/admin/model',{id:id.trim(),channel,enabled,revision:item?.revision||0,
-        title:title.trim()||id.trim().slice(0,64),provider,max_output:Number(form.get('max_output')),custom_price:customValues(form)}),
-        ()=>{toast('模型配置已保存');refresh();close()})
+      const model={id:id.trim(),enabled,revision:item?.revision||0,title:title.trim()||id.trim().slice(0,64),
+        max_output:Number(form.get('max_output')),custom_price:customValues(form)}
+      run(()=>direct?api('/compute/admin/direct-model',{...model,...directFields()})
+        :api('/compute/admin/model',{...model,provider,channel}),()=>{toast('模型配置已保存');refresh();close()})
     }}>
-      <Field label="Sub2API 通道" hint="由运维配置通道及其分组密钥，此处仅显示名称。">
-        <select value={channel} disabled={pending} onChange={e=>{setChannel(e.target.value);catalog(undefined);ask(false)}}>
-          {!ready&&<option value={channel}>{channel||'尚未配置'} · 不可用</option>}
-          {data.channels.map(c=><option key={c}>{c}</option>)}
-        </select>
-      </Field>
-      {!item&&<div className="stack tight">
-        <div className="actions"><Btn icon={ListFilter} className="sm" disabled={!ready||pending} loading={pending} onClick={async()=>{
-          load(true)
-          try{const d=await api<{models:string[]}>('/compute/admin/catalog',{channel});catalog(d.models)}
-          catch(e){toast((e as Error).message,'err')}finally{load(false)}
-        }}>读取通道模型</Btn><small>仅读取清单，不发送提问。</small></div>
-        {models&&(!models.length?<small>通道未返回列表，可手动填写已验证的模型 ID。</small>:
-          <select aria-label="从通道选择模型" value={models.includes(id)?id:''} onChange={e=>setId(e.target.value)}>
-            <option value="">选择通道模型（{models.length}）</option>{models.map(m=><option key={m}>{m}</option>)}
-          </select>)}
-      </div>}
-      <Field label="模型 ID" hint={item?'客户端使用此 ID。需要更换时请新增模型。':'填写网关实际接受的模型 ID，保存后固定。'}>
-        <input value={id} maxLength={120} required readOnly={!!item} placeholder="如 deepseek-chat" onChange={e=>setId(e.target.value)}/>
-      </Field>
-      {duplicate&&<Note warn>该模型已添加，请返回列表编辑。</Note>}
-      <Field label="显示名称"><input value={title} placeholder={id||'留空时使用模型 ID'} maxLength={64} onChange={e=>name(e.target.value)}/></Field>
-      <div className="cols-2"><Field label="模型厂商">
-        <select name="provider" value={provider} onChange={e=>selectProvider(e.target.value)}>{Object.entries(providers).map(([key,v])=><option key={key} value={key}>{v}</option>)}</select>
-      </Field>
-        <Field label="单次最多输出 Token"><input name="max_output" type="number" required min={1} max={131072} defaultValue={item?.max_output||8500}/></Field>
-      </div>
-      <PriceFields preset={preset} custom={item?.custom_price} manual={manual} change={override} enabled={enabled}/>
-      <label className="cc-check"><input type="checkbox" checked={enabled} onChange={()=>enable(!enabled)}/>启用模型</label>
-      {!ready&&<Note warn>所选通道未配置。可停用模型或选择其他通道。</Note>}
-      {changed&&<label className="cc-check"><input type="checkbox" checked={confirm} onChange={()=>ask(!confirm)}/>
-        我已确认数据处理范围。原有成员和密钥将通过新通道访问此模型。</label>}
-      <Note>成员还需获得工具和模型权限。启用前请核对厂商授权、协议兼容性与上游预算。</Note>
+      <fieldset className="stack" disabled={busy||pending}>
+        <div className="cc-switch" role="group" aria-label="接入方式">
+          <button type="button" aria-pressed={direct} onClick={()=>{if(!direct){resetCatalog();setDirect(true)}}}>API 直连</button>
+          <button type="button" aria-pressed={!direct} onClick={()=>{if(direct){resetCatalog(true);setDirect(false)}}}>Sub2API 通道</button>
+        </div>
+        {direct?<>{providerField}
+          <Field label="Base URL" hint="填写 OpenAI 兼容的公网 HTTPS 地址。仅填域名时自动补 /v1，其他路径按原样使用。">
+            <input name="base_url" type="url" spellCheck={false} required maxLength={512} placeholder="例如 https://api.example.com/v1"
+              value={baseURL} onChange={e=>{resetCatalog(true);setBaseURL(e.target.value)}}/>
+          </Field>
+          {baseURL.trim()&&!https&&<small className="cc-attention">请填写以 https:// 开头的完整地址。</small>}
+          <Field label="API Key" hint={reuse?'已保存密钥。留空沿用，输入新密钥可替换。':'请先核对地址。读取列表时将向该地址发送密钥，保存后不会回显。'}>
+            <input ref={secret} type="password" name="api_key" autoComplete="new-password" required={!reuse} maxLength={2048}
+              placeholder={reuse?'留空沿用原密钥':'输入服务商密钥，无需 Bearer 前缀'}
+              onChange={e=>{resetCatalog();setHasKey(!!e.target.value.trim())}}/>
+          </Field>
+        </>:<Field label="Sub2API 通道" hint="由运维配置通道及其分组密钥，此处仅显示名称。">
+          <select value={channel} onChange={e=>{resetCatalog();setChannel(e.target.value)}}>
+            {!ready&&<option value={channel}>{channel||'尚未配置'} · 不可用</option>}
+            {data.channels.map(c=><option key={c}>{c}</option>)}
+          </select>
+        </Field>}
+        {!direct&&!ready&&<Note warn>所选通道未配置。请选择 API 直连或联系运维配置通道。</Note>}
+        {(!item||direct)&&<div className="stack tight">
+          <div className="actions"><Btn icon={ListFilter} className="sm" disabled={!ready} loading={pending} onClick={readCatalog}>
+            {direct?'读取模型列表':'读取通道模型'}</Btn><small>仅读取清单，不发送提问。</small></div>
+          {catalogError&&<small className="cc-attention" role="alert">{catalogError}</small>}
+          {models&&(!models.length?<small>未返回模型列表，{item?'请向服务商核对 ID。':'可手动填写已验证的模型 ID。'}</small>:
+            item?<small role="status">已读取 {models.length} 个模型，{models.includes(item.id)?'包含当前模型。':'未找到当前模型，请向服务商核对 ID。'}</small>:
+            <>
+              {models.length>12&&<input type="search" aria-label="筛选模型列表" placeholder="按模型 ID 筛选" value={query}
+                onChange={e=>filterModels(e.target.value)}/>}
+              <select aria-label={direct?'从服务商选择模型':'从通道选择模型'} value={matches.includes(id)?id:''} onChange={e=>setId(e.target.value)}>
+                <option value="">{direct?'选择模型':'选择通道模型'}（{matches.length}）</option>{matches.map(m=><option key={m}>{m}</option>)}
+              </select>
+              {models.length===500&&<small>只显示前 500 个模型，未列出的模型可手动填写 ID。</small>}
+            </>)}
+        </div>}
+        <Field label="模型 ID" hint={item?'客户端使用此 ID。需要更换时请新增模型。':'从列表选择或手动填写实际模型 ID，保存后固定。'}>
+          <input name="id" value={id} maxLength={120} required readOnly={!!item} spellCheck={false} placeholder="如 deepseek-chat" onChange={e=>setId(e.target.value)}/>
+        </Field>
+        {duplicate&&<Note warn>该模型已添加，请返回列表编辑。</Note>}
+        {!direct&&providerField}
+        <div className="cols-2">
+          <Field label="显示名称"><input value={title} placeholder={id||'留空时使用模型 ID'} maxLength={64} onChange={e=>name(e.target.value)}/></Field>
+          <Field label="单次最多输出 Token"><input name="max_output" type="number" required min={1} max={131072} defaultValue={item?.max_output||8500}/></Field>
+        </div>
+        <PriceFields preset={preset} custom={item?.custom_price} manual={manual} change={override} enabled={enabled}/>
+        <label className="cc-check"><input type="checkbox" checked={enabled} onChange={()=>enable(!enabled)}/>启用模型</label>
+        {changed&&<label className="cc-check"><input type="checkbox" checked={confirm} onChange={()=>ask(!confirm)}/>
+          我已确认数据处理范围。原有成员和个人密钥将通过新配置访问此模型。</label>}
+        <Note>成员还需获得工具和模型权限。启用前请核对厂商授权、协议兼容性与上游预算。</Note>
+      </fieldset>
     </form>
   </Sheet>
 }
@@ -74,33 +138,33 @@ function Catalog({data,providers,refresh}:{data:Team,providers:Providers,refresh
   const [q,search]=useState('')
   const references=Object.entries(data.prices).map(([id,book])=>({id,book,title:providers[id.split(':')[0]]+' · '+id.slice(id.indexOf(':')+1)}))
   const custom=data.models.filter(m=>m.custom_price&&m.price).map(m=>({id:'custom:'+m.id,title:m.title+' · 自定义',book:m.price!}))
-  const models=data.models.filter(m=>[m.title,m.id,m.channel,providers[m.provider]].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
+  const route=(m:Model)=>m.direct?'API 直连 · '+(m.direct.base_url||'地址缺失'):'通道 '+m.channel
+  const models=data.models.filter(m=>[m.title,m.id,route(m),providers[m.provider]].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
   return <>
     <section className="panel padded stack">
-      <div className="spread wrap"><h2 className="inline"><Network size={18}/>网关通道</h2>
+      <div className="spread wrap"><h2 className="inline"><Network size={18}/>模型接入</h2>
         <div className="actions"><CalculatorButton items={[...custom,...references]}/><button className="link" onClick={()=>help(true)}><CircleHelp size={15}/>接入说明</button></div></div>
-      {data.warning?<Note warn>{data.warning}。请先完成服务端设置。</Note>:
-        <div className="actions">{data.channels.map(c=><Status key={c} tone="blue">{c}</Status>)}<small>已配置 {data.channels.length} 个通道。可在添加模型时读取清单来检查连接。</small></div>}
-      <div className="cc-path"><span>钉钉企业成员</span><ChevronRight size={13}/><strong>算力中心</strong>
-        <ChevronRight size={13}/><span>Sub2API</span><ChevronRight size={13}/><span>厂商 API</span></div>
+      <div className="actions"><Status tone="blue">API 直连</Status><small>添加模型时填写 Base URL 和 API Key，即可读取服务商的模型列表。</small></div>
+      {data.channels.length>0?<div className="actions"><span>Sub2API 通道</span>{data.channels.map(c=><Status key={c} tone="blue">{c}</Status>)}</div>:
+        data.warning&&<small>{data.warning}。仍可使用 API 直连。</small>}
     </section>
     <section className="panel">
       <header className="panel-head"><h2>团队模型 · {data.models.length}</h2>
-        <Btn icon={Plus} tone="primary" disabled={!data.channels.length} onClick={()=>edit('new')}>添加模型</Btn></header>
+        <Btn icon={Plus} tone="primary" onClick={()=>edit('new')}>添加模型</Btn></header>
       {data.models.length>5&&<div className="cc-search"><SearchBox value={q} onChange={search} placeholder="按名称、ID、通道或厂商搜索"/></div>}
       {!models.length?<Empty icon={Cpu} title={q?'没有匹配的模型':'尚未接入模型'}
-        hint={q?'试试其他关键词。':data.channels.length?'添加模型后，请在团队管理中分配权限和额度。':'请由运维配置通道后刷新本页。'}/>:
+        hint={q?'试试其他关键词。':'添加模型后，请在团队管理中分配权限和额度。'}/>:
         models.map(m=><button key={m.id} className="cc-line" onClick={()=>edit(m)}>
           <div className="cc-name"><strong>{m.title}</strong><small>{providers[m.provider]} · {m.id}</small>
-            <small>通道 {m.channel} · 输出上限 {fmt(m.max_output)} Token · {m.custom_price?'固定单价':m.price?.clock?'峰谷计价':m.price?'内置价目':'待核价'}</small></div>
-          {m.enabled?(!m.price?<Status tone="amber">待核价</Status>:m.ready?<Status tone="green">已启用</Status>:<Status tone="amber">通道缺失</Status>):<Status>已停用</Status>}
+            <small>{route(m)} · 输出上限 {fmt(m.max_output)} Token · {m.custom_price?'固定单价':m.price?.clock?'峰谷计价':m.price?'内置价目':'待核价'}</small></div>
+          {m.enabled?(!m.price?<Status tone="amber">待核价</Status>:m.ready?<Status tone="green">已启用</Status>:<Status tone="amber">{m.direct?'待检查密钥':'通道缺失'}</Status>):<Status>已停用</Status>}
           <ChevronRight size={16}/></button>)}
     </section>
     {editing&&<ModelEditor data={data} providers={providers} item={editing==='new'?undefined:editing} close={()=>edit(undefined)} refresh={refresh}/>}
     {open&&<Sheet title="配置团队算力" subtitle="接入说明" onClose={()=>help(false)}>
       <div className="stack guide">
-        <section><h3>1. 由运维接入上游</h3><p>在私有 Sub2API 配置允许团队使用的厂商 API，设置分组、预算与服务密钥。将受限分组密钥写入服务器 EDONE_SUB2API_CONFIG 指定的文件，每个通道取一个唯一名称。</p></section>
-        <section><h3>2. 添加模型</h3><p>刷新本页，选择通道，读取模型清单或输入网关接受的模型 ID，核对厂商、输出上限与计价档。没有内置价目时，须先设置人民币单价。通道名称只说明配置已加载，实际调用请用小额度账号验证。</p></section>
+        <section><h3>1. 选择接入方式</h3><p>点击「添加模型」，选择 API 直连，填写厂商、OpenAI 兼容的 HTTPS 基础地址和团队授权的 API Key。请先核对地址与数据处理范围。若团队已配置 Sub2API，也可选择已有通道，由运维管理分组和密钥。</p></section>
+        <section><h3>2. 选择模型并核价</h3><p>读取模型列表或手动填写模型 ID。读取清单不会试用模型。核对输出上限和人民币计价档。未匹配到内置价目时，选择「自定义固定单价」填写价格，或取消勾选「启用模型」后保存。</p></section>
         <section><h3>3. 分配权限</h3><p>在「团队管理」启用全团队，设置共享上限，再为指定员工勾选入口和模型。建议先为自己开通网页试用，确认模型响应和用量统计。</p></section>
         <section><h3>4. 接入课堂</h3><p>选择支持 Chat Completions 的课堂模型并授权相关教师。课间由运维同步切换工作台与课堂服务，使用虚构资料验收。开启后不会回退到课堂原有厂商密钥。</p></section>
       </div>

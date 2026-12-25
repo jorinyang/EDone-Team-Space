@@ -141,6 +141,8 @@ def create(root,vault,config,originals=False):
         stage.mkdir(mode=0o700)
         for rel in DBS:snapshot_db(safe_child(root,rel),stage/rel,rel==DBS[0])
         omit={f'edone.sqlite{suffix}' for suffix in ('','-shm','-wal','-journal')}
+        # The independent provider encryption key must not accompany its ciphertext.
+        omit.add('compute-direct.key')
         mirror(root/'state',stage/'state',omit)
         for d in ('courses','public','evidence','office','knowledge/index'):
             mirror(root/d,stage/d,stable=True)

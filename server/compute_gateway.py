@@ -1,4 +1,4 @@
-"""Text-only Sub2API transport. Never pass client credentials, cookies or URLs through."""
+"""Text transport over Sub2API or an admin-configured provider connection."""
 from __future__ import annotations
 
 import asyncio
@@ -13,7 +13,7 @@ import httpx
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import compute_budget as budget
+from . import compute_budget as budget, compute_direct as direct, compute_endpoint as endpoint_url
 from .compute_config import read_config
 from .compute_pricing import Usage as Metered
 from .core import Problem, digest, dump, require
@@ -86,14 +86,33 @@ async def catalog(channel):
         async with client() as http:
             async with http.stream("GET", origin + "/v1/models", headers=headers(secret), timeout=12) as reply:
                 require(reply.status_code == 200, upstream_error(reply.status_code), 502)
-                data = await read_json(reply)
-                items = data.get("data")
-                require(isinstance(items, list), "通道未返回模型目录", 502)
-                return sorted({m["id"] for m in items if isinstance(m, dict)
-                    and isinstance(m.get("id"), str)
-                    and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:/+-]{0,119}", m["id"])})[:500]
+                return model_ids(await read_json(reply), secret)
     except httpx.HTTPError:
         raise Problem(502, "暂时无法获取网关模型列表") from None
+
+
+def model_ids(data, secret):
+    items = data.get("data")
+    require(isinstance(items, list), "服务未返回兼容的模型目录，可手动填写模型 ID", 502)
+    return sorted({m["id"] for m in items if isinstance(m, dict) and isinstance(m.get("id"), str)
+                   and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:/+-]{0,119}", m["id"])
+                   and secret not in m["id"]})[:500]
+
+
+async def direct_catalog(url, secret):
+    try:
+        async with asyncio.timeout(15), client() as http:
+            req = await endpoint_url.build_request(http, "GET", url, "models", headers=headers(secret), timeout=12)
+            reply = await http.send(req, stream=True)
+            try:
+                if reply.status_code in (401, 403):
+                    raise Problem(502, "服务商拒绝访问，请核对 API Key 和模型列表权限")
+                require(reply.status_code == 200, "无法读取模型列表，请核对 Base URL 或手动填写模型 ID", 502)
+                return model_ids(await read_json(reply), secret)
+            finally:
+                await reply.aclose()
+    except (httpx.HTTPError, TimeoutError):
+        raise Problem(502, "无法连接模型服务，请检查 Base URL 后重试") from None
 
 
 def upstream_error(code):
@@ -295,6 +314,7 @@ class Delivery:
         self.ident = ident
         self.start = time.monotonic()
         self.http = self.reply = None
+        self.provider_secret = None
         self.usage = Usage()
         self.closed = False
 
@@ -323,12 +343,16 @@ class Delivery:
                     length += len(line)
                     if len(line) > MAX_LINE or length > MAX_REPLY:
                         raise ValueError
+                    if self.provider_secret and self.provider_secret in line:
+                        raise ValueError
                     if line.startswith("data:"):
                         part = line[5:].strip()
                         if part == "[DONE]":
                             complete = True
                         elif part:
                             obj = json.loads(part)
+                            if self.provider_secret and dump(self.provider_secret)[1:-1] in dump(obj):
+                                raise ValueError
                             if (not isinstance(obj, dict) or obj.get("error") or obj.get("type") in (
                                     "error", "response.failed") or
                                     isinstance(obj.get("response"),dict) and obj["response"].get("error")):
@@ -351,14 +375,23 @@ class Delivery:
         self.deadline = asyncio.get_running_loop().time() + TOTAL_SECONDS
         try:
             async with asyncio.timeout_at(self.deadline):
-                origin, secret = connect(entry["channel"])
+                is_direct = entry["channel"] == direct.CHANNEL
+                if is_direct:
+                    origin, secret = await run_in_threadpool(direct.destination, entry)
+                    self.provider_secret = secret
+                else:
+                    origin, secret = connect(entry["channel"])
                 self.http = client()
                 h = headers(secret)
                 if endpoint == "messages":
                     h["anthropic-version"] = "2023-06-01"
                     h["x-api-key"] = secret
-                req = self.http.build_request("POST", origin+"/v1/"+endpoint,
-                                              headers=h, content=dump(body).encode())
+                content = dump(body).encode()
+                if is_direct:
+                    req = await endpoint_url.build_request(self.http, "POST", origin, endpoint,
+                                                           headers=h, content=content)
+                else:
+                    req = self.http.build_request("POST", origin+"/v1/"+endpoint, headers=h, content=content)
                 dispatched = True
                 self.reply = await self.http.send(req, stream=True)
                 status = self.reply.status_code
@@ -372,6 +405,7 @@ class Delivery:
                     streaming = True
                     return response
                 obj = await read_json(self.reply)
+                require(not is_direct or dump(secret)[1:-1] not in dump(obj), "模型返回内容异常", 502)
                 self.usage.add(obj)
                 response = JSONResponse(obj)
                 state, code, settled = "ok", 200, True
