@@ -67,6 +67,8 @@ async def build_request(client: httpx.AsyncClient, method: str, base_url: str, e
     try:
         async with asyncio.timeout(5):
             addresses = [ip_address(ip) for ip in await _resolve(host, url.port or 443)]
+    except TimeoutError:
+        raise Problem(502, "解析模型服务地址超时，请稍后重试") from None
     except (OSError, ValueError):
         raise Problem(502, "无法解析模型服务地址，请检查 Base URL") from None
     require(addresses, "模型服务地址没有解析结果", 502)

@@ -417,6 +417,9 @@ class Delivery:
             dispatched = False
             raise Problem(502, "无法连接模型网关，请稍后重试") from None
         except (httpx.HTTPError, TimeoutError, ValueError, RecursionError):
+            # The overall deadline can expire during destination lookup, before send.
+            if not dispatched:
+                raise Problem(502, "模型请求未发出，请稍后重试") from None
             state = "interrupted"
             raise Problem(502, "模型请求中断，请检查用量后重试") from None
         finally:

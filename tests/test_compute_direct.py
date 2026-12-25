@@ -148,6 +148,43 @@ def test_reuse_is_bound_to_provider_url_and_revision(users, provider):
     assert REPLACEMENT not in b.get(ADMIN).text and REPLACEMENT not in "\n".join(admin.db.iterdump())
 
 
+@pytest.mark.parametrize("phase", ["dns", "deadline", "response"])
+def test_direct_timeout_accounting_depends_on_dispatch(users, provider, monkeypatch, phase):
+    admin, member, _ = users
+    b = browser(admin, "work")
+    assert b.post(SAVE, json=DIRECT).is_success
+    set_policy(b, admin.db, "team", enabled=True)
+    grant(b, member)
+
+    async def lookup(host, port):
+        if phase == "dns":
+            raise TimeoutError
+        await asyncio.Event().wait()  # the outer deadline expires before the DNS timer
+
+    def delayed_reply(request):
+        provider.append(request)
+        raise httpx.ReadTimeout("no response", request=request)
+
+    if phase == "response":
+        monkeypatch.setattr(compute_gateway, "client",
+                            lambda: httpx.AsyncClient(transport=httpx.MockTransport(delayed_reply)))
+    else:
+        monkeypatch.setattr(compute_endpoint, "_resolve", lookup)
+        if phase == "deadline":
+            monkeypatch.setattr(compute_gateway, "TOTAL_SECONDS", 0.1)
+    reply = browser(member, "work").post("/api/compute/play", json={"model": MODEL, "text": "trial"})
+    assert reply.status_code == 502
+    call = C.one(admin.db, "SELECT state,units,estimated,cost_nano,reserved_nano FROM compute_calls")
+    assert call["reserved_nano"] > 0
+    if phase == "response":
+        assert len(provider) == 1 and call["state"] == "interrupted" and call["estimated"]
+        assert call["cost_nano"] == call["reserved_nano"] and call["units"] > 0
+    else:
+        assert not provider and call["state"] == "failed"
+        assert call["cost_nano"] == call["units"] == call["estimated"] == 0
+        assert ("解析模型服务地址超时" if phase == "dns" else "未发出") in reply.json()["error"]
+
+
 def test_unknown_model_needs_price_to_enable(users, provider):
     admin, _, _ = users
     b = browser(admin, "work")
