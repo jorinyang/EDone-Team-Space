@@ -45,15 +45,18 @@ class Policy(Model):
     parallel: int = Field(strict=True, ge=1, le=1000)
 
 
-class ModelEntry(Model):
+class ModelFields(Model):
     id: ModelID
     title: str = Field(min_length=1, max_length=64)
-    channel: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,48}$")
     provider: str = Field(max_length=24)
     enabled: bool = Field(strict=True)
     max_output: int = Field(strict=True, ge=1, le=131072)
     revision: Count
     custom_price: pricing.CustomPrice | None = None
+
+
+class ModelEntry(ModelFields):
+    channel: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,48}$")
 
 
 def initial_fen(tokens):

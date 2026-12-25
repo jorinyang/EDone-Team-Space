@@ -16,13 +16,14 @@ import pytest
 from server import core as C, auth
 from server.app import app
 from test_compute import mock_gateway
+from test_compute_direct import MODEL, SECRET, URL, provider, synthetic_dns
 from compute_live import synthetic
 
 ROOT="https://work.team.example.test"
 CENTER=ROOT+"/compute"
 
 
-def exercise(users, tmp_path, model, engine="chromium"):
+def exercise(users, tmp_path, model, engine="chromium", *, direct=False):
     admin,member,other=users
     shots=Path(os.environ.get("EDONE_COMPUTE_SHOTS",tmp_path/"render"))
     shots.mkdir(parents=True,exist_ok=True)
@@ -118,9 +119,30 @@ def exercise(users, tmp_path, model, engine="chromium"):
         expect(a.locator(".cc-quotes")).to_contain_text("128K–256K")
         a.keyboard.press("Escape")
         btn(a,"添加模型").click()
-        if model=="gpt-4o":a.locator("#cc-model select").first.select_option("demo")
-        btn(a,"读取通道模型").click()
-        chooser=a.get_by_label("从通道选择模型")
+        if direct:
+            expect(btn(a,"API 直连")).to_have_attribute("aria-pressed","true")
+            address=a.locator("input[name=base_url]")
+            secret=a.locator("input[name=api_key]")
+            expect(secret).to_have_attribute("type","password")
+            address.fill(URL)
+            expect(btn(a,"读取模型列表")).to_be_disabled()
+            secret.fill(SECRET)
+            btn(a,"读取模型列表").click()
+            chooser=a.get_by_label("从服务商选择模型")
+            expect(chooser).to_be_visible()
+            snap(a,"direct-add")
+            chooser.select_option(model)
+            address.fill(URL+"/v1")
+            expect(secret).to_have_value("")
+            expect(chooser).to_have_count(0)
+            expect(a.locator("input[name=id]")).to_have_value("")
+            secret.fill(SECRET)
+            btn(a,"读取模型列表").click()
+        else:
+            btn(a,"Sub2API 通道").click()
+            if model=="gpt-4o":a.locator("#cc-model select").first.select_option("demo")
+            btn(a,"读取通道模型").click()
+            chooser=a.get_by_label("从通道选择模型")
         expect(chooser).to_be_visible()
         if chooser.locator("option").filter(has_text=model).count():
             chooser.select_option(value=model)
@@ -135,6 +157,21 @@ def exercise(users, tmp_path, model, engine="chromium"):
             a.locator("input[name=price_"+k+"]").fill(v)
         submit(a,"保存模型")
         expect(line(a,"课堂演示模型")).to_be_visible()
+        if direct:
+            assert SECRET not in a.content()
+            assert not a.evaluate("s=>JSON.stringify([localStorage,sessionStorage]).includes(s)",SECRET)
+            a.set_viewport_size({"width":390,"height":844})
+            line(a,"课堂演示模型").click()
+            expect(secret).to_have_value("")
+            expect(address).to_have_value(URL+"/v1")
+            btn(a,"读取模型列表").click()
+            expect(a.locator("#cc-model [role=status]")).to_contain_text("包含当前模型")
+            snap(a,"direct-edit-mobile")
+            secret.fill("synthetic-rotated-provider-key")
+            expect(btn(a,"保存模型")).to_be_disabled()
+            a.get_by_label("我已确认数据处理范围",exact=False).check()
+            submit(a,"保存模型")
+            a.set_viewport_size({"width":1410,"height":1000})
         btn(a,"团队管理").click()
         line(a,"全团队").click()
         a.get_by_label("启用全团队").check()
@@ -168,7 +205,7 @@ def exercise(users, tmp_path, model, engine="chromium"):
         btn(b,"试用").click()
         b.locator("textarea").fill("演示提问")
         btn(b,"发送").click()
-        expect(b.locator(".cc-reply p")).to_have_text("83")
+        expect(b.locator(".cc-reply p")).to_have_text("ok" if direct else "83")
         b.locator("dialog .sheet-footer").get_by_text("关闭").click()
         expect(b.locator(".cc-log").first).to_contain_text("成功")
         b.locator(".cc-log").first.click()
@@ -231,6 +268,13 @@ def exercise(users, tmp_path, model, engine="chromium"):
 def test_ui_synthetic(users,mock_gateway,tmp_path,monkeypatch):
     monkeypatch.setenv("EDONE_COMPUTE_COURSES","1")
     exercise(users,tmp_path,"test-model",os.getenv("EDONE_COMPUTE_BROWSER","chromium"))
+
+
+def test_ui_direct(users,provider,tmp_path,monkeypatch):
+    monkeypatch.setenv("EDONE_COMPUTE_COURSES","1")
+    exercise(users,tmp_path,MODEL,os.getenv("EDONE_COMPUTE_BROWSER","chromium"),direct=True)
+    assert [req.method for req in provider]==["GET","GET","GET","POST"]
+    assert provider[-1].headers["Authorization"]=="Bearer synthetic-rotated-provider-key"
 
 
 def test_ui_loopback(users,synthetic,tmp_path,monkeypatch):

@@ -210,12 +210,16 @@ CREATE TABLE IF NOT EXISTS upload_sources (
  owner TEXT NOT NULL REFERENCES users(id), PRIMARY KEY(kind,target,version)
 );
 
--- Only opaque channel names and hashes of client credentials belong here.
+-- Provider secrets are separate from the model directory and client key hashes.
 -- An in-flight call holds its reservation in nanoyuan until it is settled.
 CREATE TABLE IF NOT EXISTS compute_models (
  id TEXT PRIMARY KEY, title TEXT NOT NULL, provider TEXT NOT NULL, channel TEXT NOT NULL,
  enabled INTEGER NOT NULL DEFAULT 0, max_output INTEGER NOT NULL, revision INTEGER NOT NULL,
  custom_price TEXT
+);
+CREATE TABLE IF NOT EXISTS compute_direct (
+ id TEXT PRIMARY KEY REFERENCES compute_models(id) ON DELETE CASCADE,
+ base_url TEXT NOT NULL, sealed_key BLOB NOT NULL
 );
 CREATE TABLE IF NOT EXISTS compute_policies (
  id TEXT PRIMARY KEY, enabled INTEGER NOT NULL, models TEXT NOT NULL, apps TEXT NOT NULL,

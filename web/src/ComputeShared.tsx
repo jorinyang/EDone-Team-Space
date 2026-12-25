@@ -17,7 +17,8 @@ type Counts=Record<'day_requests'|'rpm'|'parallel',number>
 export type Usage=Counts & Record<'day_nano'|'week_nano'|'month_nano'|'day_unpriced'|'week_unpriced'|'month_unpriced',number>
 export type Policy = Record<Limit,number> & {id:string, revision:number, enabled:boolean, models:string[], apps:App[]}
 export type Entry = {id:string, title:string, provider:string, max_output:number, price:Book|null}
-export type Model = Entry & {enabled:boolean, revision:number, channel:string, ready:boolean,custom_price:RateValues|null}
+export type Model = Entry & {enabled:boolean, revision:number, channel:string, ready:boolean,custom_price:RateValues|null,
+  direct?:{base_url:string|null}|null}
 export type Credential = {id:string, uid:string, label:string, prefix:string, models:string[],
   name:string, expires:number, created:number, last_used:number|null, revoked:number|null}
 type Call = {id:string, name:string, app:App, feature:string|null, room:string, label:string|null, model:string, started:number,

@@ -33,6 +33,7 @@ def test_recovery_set_and_tamper_detection(tmp_path,users,monkeypatch):
     from server import compute_budget as budgets
     owner=users[0]
     original=fixture(tmp_path,owner)
+    (tmp_path/'state'/'compute-direct.key').write_bytes(b'local synthetic key')
     budgets.save_policy(owner,budgets.Policy(**{**budgets.policy(owner.db,"team"),"enabled":True}))
     C.insert(owner.db,"compute_keys",dict(id="demo",uid=owner.uid,label="qa",prefix="test",
              digest=C.digest("example"),models="[]",created=C.now(),expires=C.now()+3600))
@@ -50,6 +51,7 @@ def test_recovery_set_and_tamper_detection(tmp_path,users,monkeypatch):
     st=snap.create(tmp_path,vault,tmp_path/'config',True)
     sid=st['id']
     assert st['originals']==1 and (vault/sid).is_dir()
+    assert not (vault/sid/'state'/'compute-direct.key').exists()
     saved=vault/'originals'/original.parent.name/original.name
     assert saved.read_bytes()==original.read_bytes() and not saved.samefile(original)
     assert snap.rehearse(vault,sid)['drill']=='ok'
