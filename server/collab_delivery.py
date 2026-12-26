@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from . import control, handoffs, materials, projects
+from . import control, handoffs, materials, projects, task_memory
 from .core import (Identifier, Label, Model, Note, Problem, RawText, Revision, Title,
                    digest, dump, found, insert, key, now, one, parsed, require, rows, scalar, tool, update)
 from .collab_base import (Hash, Host, INSPECTABLE, LIFETIME, MANAGE, MAX_OUTPUT, Nonce, READ, REVIEW, RUN,
@@ -57,9 +57,36 @@ def peer_reserve(c, t, p, plan, goal, current):
     return 0
 
 
+def first_output(c, p, goal):
+    """Identify the exact submission without exposing its body or attachments to a peer."""
+    slot = found(one(c.db, """SELECT * FROM co_slots WHERE task=? AND version=? AND slot='proposal'""",
+                     (p["task"],p["version"])))
+    slot_valid(c,slot,goal,parsed(p["plan"]))
+    run = current_run(c,slot)
+    require(run and run["status"]=="submitted","请等待第一项成果提交，再领取本轮验证。",409)
+    run_valid(c,run)
+    out = found(one(c.db,"SELECT * FROM co_outputs WHERE run=?",(run["id"],)))
+    verify_output(identity(c,run["actor"]),"proposal",run,out,goal,p)
+    return dict(id=out["id"],sha=out["sha"])
+
+
+def stop_dependent(c,p):
+    if parsed(p["plan"])["goal"].get("validate_first"):
+        c.db.execute("""UPDATE co_runs SET status='cancelled',updated=? WHERE task=? AND version=?
+                      AND slot='demo' AND status IN ('running','waiting_input','uncertain')""",
+                     (now(),p["task"],p["version"]))
+
+
 def stopped(c, tid, version, slot):
     return bool(scalar(c.db, """SELECT 1 FROM co_execution_stops
                      WHERE task=? AND version=? AND slot=?""",(tid,version,slot)))
+
+
+def execution_stopped(c, p, role):
+    if stopped(c,p["task"],p["version"],role):
+        return True
+    return bool(role=="demo" and parsed(p["plan"])["goal"].get("validate_first")
+                and stopped(c,p["task"],p["version"],"proposal"))
 
 
 def remaining_grant(t, slots, role):
@@ -72,7 +99,7 @@ def offer(c, work, *, reread=None, reading=False):
     writable()
     need(c, READ + RUN)
     t, p, slots = task_for(c, work.task, revision=work.revision)
-    halted = stopped(c,work.task,work.revision,work.slot)
+    halted = execution_stopped(c,p,work.slot)
     require(reading or not halted, "负责人已停止本项执行，仅可查阅。", 409)
     retained = reading and remaining_grant(t, slots, work.slot)
     require(t["state"] == "active" or retained, "请先核对当前任务状态", 409)
@@ -80,14 +107,17 @@ def offer(c, work, *, reread=None, reading=False):
     require(slot["actor"] == c.uid)
     plan, goal, items, docs = check_plan(c, t, p)
     slot_valid(c, slot, goal, plan)
+    task_memory.verify_sections(goal)
     label(work.device)
     require(getattr(goal, work.slot).host == work.host, "工作框架与委派不符", 409)
+    reference_only = reading and (retained or halted)
+    validates = first_output(c,p,goal) if work.slot=="demo" and goal.validate_first and not reference_only else None
     budget = measured(work.window)
     if reread is not None:
         require(reread["task"] == work.task and reread["slot"] == work.slot and
                 reread["device"] == work.device, "只能重读当前领取的内容", 409)
         saved = parsed(reread["receipt"])
-        body, receipt = packet(t, p, slot, goal, items, docs, budget, saved["bytes"])
+        body, receipt = packet(t, p, slot, goal, items, docs, budget, saved["bytes"],validates=validates)
         require(all(saved.get(k) == v for k, v in receipt.items()), "领取时的窗口或依据已变化", 409)
         return t, p, slot, goal, body, saved
     old = current_run(c, slot)
@@ -97,7 +127,8 @@ def offer(c, work, *, reread=None, reading=False):
     spent = expenses(c, t["id"], p["version"])
     minimum = 0 if retained or halted else peer_reserve(c, t, p, plan, goal, work.slot)
     allowance = goal.budget - spent["reserved"] - minimum - work.window.reserve_tokens
-    body, receipt = packet(t, p, slot, goal, items, docs, budget, budget.limit if halted else allowance)
+    body, receipt = packet(t, p, slot, goal, items, docs, budget, budget.limit if reference_only else allowance,
+                           validates=validates,reference_only=reference_only)
     # Bind to the current principal, attempt, client and meter, not to wall-clock time.
     receipt.update(user=c.uid, device=work.device, host=work.host, slot=work.slot,
                    attempt=slot["attempt"]+1, task=work.task, revision=work.revision)
@@ -109,9 +140,10 @@ def offer(c, work, *, reread=None, reading=False):
 def receive(c, work:Work, lease:Lease|None=None, receiver:control.Receiver|None=None):
     run = bound(c, lease, reading=True)[0] if lease else None
     t, p, slot, goal, body, receipt = offer(c, work, reread=run, reading=True)
-    copy = control.task_copy(c, receiver, t, p, "packet", slot=work.slot, device=work.device, run=run)
+    outputs = [("proposal",receipt["validates"]["id"])] if receipt.get("validates") else []
+    copy = control.task_copy(c, receiver, t, p, "packet", slot=work.slot, device=work.device, run=run,outputs=outputs)
     return dict(copy=copy, text=body, receipt=receipt, proof=digest(dump(receipt)),
-                read_only=t["state"]!="active" or stopped(c,work.task,work.revision,work.slot),
+                read_only=t["state"]!="active" or execution_stopped(c,p,work.slot),
                 expires=goal.expires, current=slot["attempt"])
 
 
@@ -167,7 +199,7 @@ def claim(c, work:Work, proof:Hash, projection:Hash,
     return dict(id=rid, attempt=attempt, target=target, lease=until, seq=0, reserved=reserve)
 
 
-def bound(c, lease, *, reading=False):
+def bound(c, lease, *, reading=False, cancelling=False):
     writable()
     need(c, READ + RUN)
     run = found(one(c.db, "SELECT * FROM co_runs WHERE id=? AND actor=?", (lease.id,c.uid)))
@@ -178,7 +210,8 @@ def bound(c, lease, *, reading=False):
     require(run["version"] == p["version"] and slot["actor"] == c.uid
             and slot["attempt"] == run["attempt"] == lease.attempt and lease.seq == run["seq"]+1
             and run["status"] in ("running","waiting_input")
-            and (t["state"] == "active" or (reading and remaining_grant(t, slots, run["slot"]))),
+            and (t["state"] == "active" or (cancelling and t["state"] == "blocked")
+                 or (reading and remaining_grant(t, slots, run["slot"]))),
             "执行尝试或顺序已变化，请刷新状态", 409)
     # A copy of an older ticket can refresh its sequence but cannot adopt a new model turn.
     last = one(c.db, "SELECT turn,confirmation FROM co_turns WHERE run=? ORDER BY turn DESC LIMIT 1",(lease.id,))
@@ -188,6 +221,9 @@ def bound(c, lease, *, reading=False):
     plan, goal, _, _ = check_plan(c, t, p)
     slot_valid(c, slot, goal, plan)
     run_valid(c, run)
+    if goal.validate_first and run["slot"]=="demo" and not cancelling:
+        require(parsed(run["receipt"]).get("validates")==first_output(c,p,goal),
+                "所核对的成果已经变化，请重新领取验证。",409)
     return run, t, p, goal
 
 
@@ -236,9 +272,10 @@ def start_turn(c, run, t, p, goal, start):
 @tool("collab.signal", "按递增序号续约、等待输入、取消或标记结果待核实。原生启动和接续按轮核对确认值并预留用量。", True)
 def signal(c, lease:Lease, status:Literal["running","waiting_input","cancelled","uncertain"],
            start:Start|None=None):
-    run, t, p, goal = bound(c, lease)
+    run, t, p, goal = bound(c, lease, cancelling=status=="cancelled")
     if start is not None:
         require(status=="running", "启动或接续需要运行状态", 422)
+        task_memory.verify_sections(goal)
         start_turn(c,run,t,p,goal,start)
     stamp = now()
     until = min(stamp + LIFETIME, p["expires"])
@@ -266,7 +303,7 @@ def release(c, id:Identifier, revision:Revision, slot:Slot, attempt:Revision, re
 def stop_run(c, id:Identifier, revision:Revision, slot:Slot, attempt:Annotated[int,Field(ge=0)], confirmed:bool):
     t, p, slots = task_for(c, id, owner=True, revision=revision)
     item = slots[slot]
-    require(confirmed and t["state"]=="active" and not p["closed"] and not item["detached"]
+    require(confirmed and t["state"] in ("active","blocked") and not p["closed"] and not item["detached"]
             and item["attempt"]==attempt, "任务或执行次数已变化，请重新核对。",409)
     if stopped(c,id,revision,slot):
         return dict(id=id,slot=slot,stopped=True)
@@ -300,6 +337,11 @@ class Asset(Model):
     sha: Hash
 
 
+class Verification(Model):
+    id: Identifier
+    sha: Hash
+
+
 class Submission(Model):
     slot: Slot
     target: Identifier
@@ -310,6 +352,7 @@ class Submission(Model):
     format: Literal["text","markdown","html","csv","code"]
     content: Annotated[RawText, Field(min_length=1, max_length=MAX_OUTPUT)]
     validation: Annotated[str, Field(min_length=1,max_length=2000)]
+    validates: Verification | None = None
     files: Annotated[list[Asset], Field(max_length=6)] = []
     used: Use | None = None
     confirmed: bool
@@ -342,6 +385,9 @@ def verify_output(c, role, run, out, goal, p):
             and meta["basis"] == receipt["basis"] == p["basis"] and meta["pins"] == receipt["pins"]
             and digest(dump([meta, out["content"]])) == out["sha"],
             "成果、引用或提交身份已变化", 409)
+    if goal.validate_first and role=="demo":
+        require(meta.get("validates")==receipt.get("validates")==first_output(c,p,goal),
+                "验证记录与当前成果不符。",409)
     for ref in meta["files"]:
         fresh = attachment(c, run["actor"], Asset(**{k:ref[k] for k in ("id","version","sha")}))
         require(fresh == ref, "成品附件的披露范围已变化，请重新确认", 409)
@@ -368,6 +414,7 @@ def submitted(c, t, p, slots, plan, goal):
 @tool("collab.submit", "按受托身份、原生会话摘要和回执提交不可覆盖的成果。附件另行声明。检查通过后仍需独立复核。", True)
 def submit(c, lease:Lease, result:Submission):
     run, t, p, goal = bound(c, lease)
+    task_memory.verify_sections(goal)
     receipt = parsed(run["receipt"])
     require(result.confirmed, "请确认本次成果和文件可由负责人及独立复核人查阅", 422)
     require(result.slot == run["slot"] and result.target == run["target"]
@@ -377,6 +424,9 @@ def submit(c, lease:Lease, result:Submission):
     require(not native or native==result.native, "提交的原生会话与接续记录不符",409)
     require(result.content.strip() and len(result.content.encode()) <= MAX_OUTPUT,
             "成果不能为空或超过 512,000 字节", 422)
+    require(result.validation.strip(),"请填写实际验证过程、结果及未核项。",422)
+    target = result.validates.model_dump() if result.validates else None
+    require(target==receipt.get("validates"),"请核对领取时的第一项成果编号和摘要。",409)
     clean(result.content,result.validation)
     require(all(x in result.content for x in goal.required_terms), "成果中缺少负责人约定的核对文字", 422)
     require(not result.files or goal.files, "本轮未允许文件交付")
@@ -384,6 +434,8 @@ def submit(c, lease:Lease, result:Submission):
     files = [attachment(c,c.uid,ref) for ref in result.files]
     require(sum(r["size"] for r in files) <= 32*1024**2, "单次提交的附件合计不得超过 32 MiB", 413)
     meta = result.model_dump(exclude={"content","confirmed","files"})
+    if not target:
+        meta.pop("validates",None)
     meta.update(files=files, run=run["id"], actor=c.uid, turn=lease.turn, turn_confirmation=lease.confirmation)
     sha = digest(dump([meta, result.content]))
     stamp = now()
@@ -417,6 +469,8 @@ def withdraw(c, id:Identifier, revision:Revision, slot:Slot, output:Identifier):
         update(c.db,"co_tasks",id,dict(state="blocked",updated=now()))
     c.db.execute("UPDATE co_actions SET state='cancelled',completed=? WHERE task=? AND version=? AND state='pending'",
                  (now(),id,revision))
+    if slot=="proposal":
+        stop_dependent(c,p)
     event(c,id,revision,"withdrawn",slot)
     return dict(id=id,withdrawn=True)
 
@@ -450,13 +504,15 @@ def inspected(c, t, p, slots):
     plan, goal, _, _ = check_plan(c,t,p)
     eligible(identity(c,p["reviewer"]),goal,plan["evidence"],REVIEW)
     eligible(identity(c,t["owner"]),goal,plan["evidence"],MANAGE)
+    task_memory.verify_sections(goal)
     outputs = submitted(c,t,p,slots,plan,goal)
     seal = digest(dump([t["id"],t["project"],p["version"],p["basis"],p["reviewer"],outputs]))
     return goal,outputs,seal
 
 
 @tool("collab.review", "由本轮指定的独立成员对照两份实际成果与原件复核。不能代替负责人验收。", True, web_only=True)
-def review(c, id:Identifier, revision:Revision, seal:Hash, passed:bool, note:Title,
+def review(c, id:Identifier, revision:Revision, seal:Hash, passed:bool,
+           note:Annotated[RawText,Field(min_length=1,max_length=2000)],
            checked_facts:bool=False, checked_outputs:bool=False):
     writable()
     t,p,slots = task_for(c,id,revision=revision)
@@ -465,6 +521,7 @@ def review(c, id:Identifier, revision:Revision, seal:Hash, passed:bool, note:Tit
     _,_,expected = inspected(c,t,p,slots)
     require(expected==seal,"复核内容已变化",409)
     require(not passed or (checked_facts and checked_outputs), "请核对纠偏及两份实际交付内容",422)
+    require(note.strip(),"请填写有效复核意见。",422)
     clean(note)
     insert(c.db,"co_reviews",dict(task=id,version=revision,reviewer=c.uid,seal=seal,
                                 approved=int(passed),note=note,created=now()))

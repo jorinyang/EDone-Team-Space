@@ -1,9 +1,41 @@
-import {useEffect,useState,type ReactNode} from "react"
+import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from "react"
 import {flushSync} from "react-dom"
 import {ShieldCheck} from "lucide-react"
 import {Btn,Empty,api,call,can,errText,useApp,type Obj} from "./lib"
 
-type Removal={id:string,seq:number,ref:string,slot:string,kind:string,instruction:string}
+type Removal={id:string,seq:number,ref:string,slot:string,kind:string,instruction:string,version:number}
+type PacketScope={task:string,revision:number,slot:string,copy?:string}
+let editor:PacketScope|undefined
+let visibleTask:Pick<PacketScope,"task"|"revision">|undefined
+
+export function useVisibleTask(task?:string,revision?:number){
+  useLayoutEffect(()=>{
+    if(!task||!revision)return
+    const scope={task,revision}
+    visibleTask=scope
+    return ()=>{if(visibleTask===scope)visibleTask=undefined}
+  },[task,revision])
+}
+
+// A single foreground editor can own one of two slots on this tab. Do not
+// persist its text, attachments, or the task material in browser storage.
+export function usePacketScope(task:string,revision:number,slot:string,copy?:string){
+  useLayoutEffect(()=>{
+    const scope={task,revision,slot,copy}
+    editor=scope
+    return ()=>{if(editor===scope)editor=undefined}
+  },[task,revision,slot,copy])
+}
+function affectsJob(cmd:Removal,job:string|null){
+  const taskMemory=cmd.kind==="task_memory"&&cmd.ref===job+"_"+cmd.version+"_"+cmd.slot
+  if(!taskMemory&&cmd.ref!==job)return false
+  if(visibleTask?.task===job&&visibleTask.revision!==cmd.version)return false
+  if(!editor||editor.task!==job)return true
+  if(editor.revision!==cmd.version)return false
+  if(taskMemory)return editor.slot===cmd.slot
+  if(cmd.kind!=="packet")return true
+  return editor.slot===cmd.slot&&(!editor.copy||editor.copy===cmd.id)
+}
 let current="",generation=0
 const live=()=>navigator.onLine&&current.length===64
 function randomID(){
@@ -19,6 +51,17 @@ function receiverFor(uid:string){
     }
     return v
   }catch{return randomID()}
+}
+
+// A download, hash or write can finish after the view has closed or been
+// removed. Capture both lifetimes before starting any of these operations.
+export function useOperationGuard(){
+  const life=useRef(0)
+  useLayoutEffect(()=>()=>{life.current++},[])
+  return ()=>{
+    const epoch=generation, mounted=life.current
+    return ()=>navigator.onLine&&generation===epoch&&life.current===mounted
+  }
 }
 
 // No content in storage. Reject replies that completed after a remove, disconnect or unmount.
@@ -43,6 +86,7 @@ export default function Receiver({children}:{children:ReactNode}){
     let disposed=false,busy=false,connection=0
     const freeze=()=>{
       generation++
+      current=""
       flushSync(()=>setReady(false))
     }
     const offline=()=>{
@@ -55,42 +99,57 @@ export default function Receiver({children}:{children:ReactNode}){
       busy=true
       const run=connection
       try{
-        let count=0,more=true
-        while(more){
-          const p=await call<{items:Removal[],next:number|null}>("context.pending",{receiver:sink})
+        let count=0,after=0,failed=0,paused=false
+        for(;;){
+          const p=await call<{items:Removal[],next:number|null}>("context.pending",{receiver:sink,after})
           if(disposed||run!==connection)return
-          if(p.items.length){
-            const url=new URL(location.href)
-            const ref=url.searchParams.get("ref"),job=url.searchParams.get("job")
-            if(p.items.some(cmd=>cmd.ref===ref||cmd.ref===job)){
-              freeze()
-              if(ref){
-                url.searchParams.delete("ref")
-                url.searchParams.set("view","incoming")
-                history.replaceState({},"",url)
-              }
-            }
-            for(const cmd of p.items){
-              const data={receiver:sink,id:cmd.id,seq:cmd.seq,generation:"browser_"+cmd.id}
-              await call("context.receipt",{...data,status:"received"})
-              if(disposed||run!==connection)return
-              try{
-                if(cmd.kind==="packet"){
-                  const key=["edone","lease",me.id,cmd.ref,cmd.slot].join(".")
-                  if(sessionStorage.getItem(key)?.split(".")[1]===cmd.id)sessionStorage.removeItem(key)
-                }
-              }catch{
-                await call("context.receipt",{...data,status:"blocked",residual:"io_error"})
-                throw new Error("未能清理本地交接记录，请核对浏览器站点存储。")
-              }
-              await call("context.receipt",{...data,status:"removed",residual:"external_history",cleared:1})
-              count++
+          const url=new URL(location.href)
+          const ref=url.searchParams.get("ref"),job=url.searchParams.get("job")
+          const closeRef=ref&&p.items.some(cmd=>cmd.ref===ref)
+          if(!paused&&(closeRef||p.items.some(cmd=>affectsJob(cmd,job)))){
+            freeze()
+            paused=true
+            if(closeRef){
+              url.searchParams.delete("ref")
+              url.searchParams.set("view","incoming")
+              history.replaceState({},"",url)
             }
           }
-          more=p.next!==null
+          // Close local access before waiting for any receipt. Each copy
+          // progresses independently, even when an earlier one will be retried.
+          const batch=p.items.map(cmd=>{
+            let blocked=false
+            if(cmd.kind==="packet"){
+              try{
+                const key=["edone","lease",me.id,cmd.ref,cmd.slot].join(".")
+                if(sessionStorage.getItem(key)?.split(".")[1]===cmd.id)sessionStorage.removeItem(key)
+              }catch{blocked=true}
+            }
+            return {cmd,blocked}
+          })
+          for(const {cmd,blocked} of batch){
+            if(disposed||run!==connection)return
+            const data={receiver:sink,id:cmd.id,seq:cmd.seq,generation:"browser_"+cmd.id}
+            try{
+              await call("context.receipt",{...data,status:"received"})
+              if(disposed||run!==connection)return
+              if(blocked){
+                await call("context.receipt",{...data,status:"blocked",residual:"io_error"})
+                failed++
+              }else{
+                await call("context.receipt",{...data,status:"removed",residual:"external_history",cleared:1})
+                count++
+              }
+            }catch{failed++}
+          }
+          if(p.next==null)break
+          if(p.next<=after)throw Error("移除指令页码没有更新。")
+          after=p.next
         }
         if(disposed||run!==connection||!navigator.onLine)return
-        if(count)notify("已收到 "+count+" 条移除指令。已清空本页受影响的工作上下文，旧会话不能继续使用。已导出的副本需另行处理。")
+        if(count||failed)notify("已收到 "+(count+failed)+" 条移除指令。已清理 "+count+" 份受管副本。"+
+          (failed?failed+" 份清理或回执待重试，请检查站点存储及连接。":"")+"已导出文件与外部模型历史需另行核实。")
+        if(failed&&paused)throw Error("部分移除指令尚未确认，将自动重试。")
         current=sink
         fail("")
         setReady(true)

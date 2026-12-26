@@ -18,9 +18,9 @@ else:
     from edone_bridge import BridgeError, compact, ensure, sha
 
 PROFILES = {
-    "DSH": ("dsh", "0.3.0-rc.2", "DEEPSEEK_API_KEY"),
-    "Claude Code": ("claude", "2.1.198", "ANTHROPIC_API_KEY"),
-    "Codex": ("codex", "0.142.5", "OPENAI_API_KEY"),
+    "DSH": ("dsh", ("0.3.0-rc.2", "0.4.0-alpha.1"), "DEEPSEEK_API_KEY"),
+    "Claude Code": ("claude", ("2.1.198",), "ANTHROPIC_API_KEY"),
+    "Codex": ("codex", ("0.142.5",), "OPENAI_API_KEY"),
 }
 MAX_REPLY = 512000
 COMMAND_TIMEOUT = 300
@@ -122,7 +122,8 @@ class Native:
         self.work = self.profile/"work"
         self.work.mkdir(mode=0o700, exist_ok=True)
         ensure(not self.work.is_symlink() and not any(self.work.iterdir()), "需要专用的空工作目录。")
-        name, self.version, self.key = PROFILES[host]
+        name, self.versions, self.key = PROFILES[host]
+        self.version = None
         program = fixed_program(binary, name)
         self.command = [str(program)]
         if program.suffix.lower() in (".js", ".mjs", ".cjs"):
@@ -176,7 +177,10 @@ class Native:
         except (OSError, subprocess.TimeoutExpired):
             raise BridgeError("无法核实客户端版本。") from None
         line = version.stdout.decode("utf-8",errors="replace").strip()
-        ensure(version.returncode == 0 and self.version in line.split(), "尚未验证该版本，仅允许手动取件。")
+        allowed = [v for v in self.versions if v in line.split()]
+        ensure(version.returncode == 0 and len(allowed)==1, "尚未验证该版本，仅允许手动取件。")
+        ensure(self.version in (None, allowed[0]), "客户端版本已变化，请重新核对。")
+        self.version = allowed[0]
         return dict(host=self.host, version=self.version, new=True, resume=self.host=="DSH",
                     credential=bool(self.fixture or os.environ.get(self.key)), cwd=sha(str(self.work)),
                     entry=sha(compact(self.command)))

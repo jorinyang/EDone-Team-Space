@@ -111,3 +111,36 @@ def test_correction_freezes_old_agent_and_new_agent_reloads(users,tmp_path):
     with pytest.raises(bridge.BridgeError,match="REMOVE_CONTEXT"):new.check()
     other=memory.Reader(client,b["id"],"fresh",Meter(),root=tmp_path)
     with pytest.raises(bridge.BridgeError,match="REMOVE_CONTEXT"):other.check()
+
+
+def test_each_removed_revision_has_its_own_instruction_even_after_lost_ack(users,tmp_path):
+    owner = users[0]
+    book = start(owner)
+    notes = []
+    reader = memory.Reader(Local(owner),book["id"],"planner",Meter(),root=tmp_path,notify=notes.append)
+    run(reader,"index")
+    book = append(owner,book,"decision","仅用于核实的细节")
+    run(reader,"index")
+    append(owner,book,"correction","时长调整为 45 分钟")
+    commands = bridge.removal_batch(reader.client, reader.receiver)
+    assert len(commands) == 2
+    old = reader.client.call
+
+    def offline(tool, **kwargs):
+        if tool == "context.receipt" and kwargs["id"] == commands[0]["id"] and kwargs["status"] == "removed":
+            raise bridge.BridgeError("模拟离线")
+        return old(tool, **kwargs)
+
+    reader.client.call = offline
+    with pytest.raises(bridge.BridgeError):
+        reader.check()
+    assert call(owner,"context.removals")["counts"] == {"received":1,"removed":1}
+    reader.client.call = old
+    with pytest.raises(bridge.BridgeError,match="REMOVE_CONTEXT"):
+        reader.check()
+    marker = reader.marker.read_text(encoding="utf-8")
+    for cmd in commands:
+        assert marker.count(cmd["instruction"]) == 1
+        assert "\n".join(notes).count(cmd["instruction"]) == 1
+    assert "仅用于核实" not in marker
+    assert call(owner,"context.removals")["counts"] == {"removed":2}

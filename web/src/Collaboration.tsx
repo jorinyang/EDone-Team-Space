@@ -1,14 +1,15 @@
 import {useCallback,useEffect,useState} from "react"
 import {ArrowLeft,ArrowRight,ChevronRight,FilePlus2,FolderKanban,Network,Plus,RefreshCw,Search,Settings2} from "lucide-react"
 import {Btn,call,can,changeParams,Empty,Heading,Pager,param,textDate,useApp,useDebounce,useLoad} from "./lib"
-import {co,readTask,roles,type Entry,type Page,type Task,type TaskRow,type View} from "./co"
+import {co,readTask,roles,type Entry,type Page,type Task,type TaskRow,type View,type Selection} from "./co"
 import CoDetail,{Badge,views} from "./CoDetail"
 import type {Op} from "./CoDecision"
 import CoPlan from "./CoPlan"
 import CoImport from "./CoImport"
+import {useVisibleTask} from "./Receiver"
 import "./collab.css"
 
-type Panel={mode:"create"|"settings"|"import"|"revise",project?:string,source?:string,version?:number}
+type Panel={memory?:Selection,mode:"create"|"settings"|"import"|"revise",project?:string,source?:string,version?:number}
 type Dialog={mode:Op|"work",slot?:Entry}
 const limit=20
 function viewFromUrl(){
@@ -16,6 +17,10 @@ function viewFromUrl(){
   return views.includes(v)?v:"tasks"
 }
 function start():Panel|undefined{
+  const book=param("book"),head=Number(param("head")),parts=param("parts").split(",").map(Number)
+  if(/^bk_[a-f0-9]{20}$/.test(book)&&Number.isSafeInteger(head)&&head>0&&parts.length<=24&&
+    parts.every(n=>Number.isSafeInteger(n)&&n>0)&&new Set(parts).size===parts.length)
+      return {mode:"create",memory:{id:book,head,parts},project:param("project")}
   const source=param("source")
   if(source)return {mode:"create",source,project:param("project"),version:Number(param("version"))||undefined}
 }
@@ -31,12 +36,14 @@ export default function Collaboration(){
   const heading=useLoad(()=>call("project.get",{id:project}),[project],!!project&&!job)
   const record=useLoad(()=>readTask(job,me.id),[job],!!job)
   const task=record.data?.id===job?record.data:undefined
+  useVisibleTask(task?.id,task?.revision)
   const reload=job?record.refresh:list.refresh
   const scroll=useCallback(()=>{window.scrollTo(0,0);document.querySelector(".page")?.parentElement?.scrollTo(0,0)},[])
-  const close=()=>{open(undefined);changeParams({source:"",version:""});reload()}
+  const close=()=>{open(undefined);changeParams({source:"",version:"",book:"",head:"",parts:""});reload()}
   const select=(id:string)=>{
     open(undefined);display(undefined);choose("tasks")
     const url=new URL(location.href)
+    for(const k of ["book","head","parts"])url.searchParams.delete(k)
     url.searchParams.delete("source");url.searchParams.delete("version");url.searchParams.delete("view")
     if(id)url.searchParams.set("job",id)
     else url.searchParams.delete("job")
@@ -100,7 +107,7 @@ export default function Collaboration(){
           <div className="co-list co-head" aria-hidden="true"><span>协作与项目</span><span>我的角色</span><span>当前状态</span><span>更新时间</span><span/></div>
           {list.data.items.map(r=><button className="co-list" key={r.id} onClick={()=>select(r.id)}>
             <div><b>{r.title}</b><small>{r.project_title} · v{r.revision}{r.inactive?" · 已关闭授权":""}</small></div>
-            <span>{roles[r.role]}</span><div><Badge value={r.effective}/></div>
+            <span>{roles[r.role]}</span><div><Badge value={r.display||r.effective}/></div>
             <small>{textDate(r.updated,true)}</small><ChevronRight size={16}/>
           </button>)}
         </>}
@@ -110,7 +117,7 @@ export default function Collaboration(){
     {panel&&(panel.mode==="import"?<CoImport close={close} saved={id=>{
       if(mayCreate)open({mode:"create",project:panel.project,source:id})
       else{close();toast("可在上下文地图中查看私人记录")}
-    }}/>:<CoPlan close={close} open={select} project={panel.project} source={panel.source} version={panel.version}
+    }}/>:<CoPlan close={close} memory={panel.memory} open={select} project={panel.project} source={panel.source} version={panel.version}
       task={panel.mode==="revise"?task:undefined} settings={panel.mode==="settings"}/>)}
   </div>
 }

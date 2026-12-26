@@ -155,3 +155,12 @@
   .co-progress li,.co-progress li:last-child{word-break:normal}
 }
 @media(prefers-reduced-motion:reduce){.co *{transition:none!important}}
+.co-memory{min-width:0;overflow-wrap:anywhere}
+.co-memory small{overflow-wrap:anywhere;white-space:normal}
+.co-memory-pins{padding:12px 14px;background:var(--soft,#f2f6fd);border-left:3px solid #356bce;border-radius:6px;white-space:pre-wrap}
+.co-memory-pins p{margin:0;line-height:1.7}
+.co-memory-pins p+p{margin-top:8px}
+.co-memory-part{display:grid;gap:6px;border-top:1px solid var(--line,#dce4ed);padding-top:12px;min-width:0}
+.co-memory-lines{max-height:320px;overflow:auto}
+.co-memory-lines pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.co-memory .co-row>b{flex:1 1 180px;overflow-wrap:anywhere}

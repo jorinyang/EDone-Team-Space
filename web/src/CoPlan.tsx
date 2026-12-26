@@ -4,6 +4,7 @@ import {Btn,call,can,errText,linkTo,type Obj,Sheet,textDate,useApp,useDebounce,u
 import {co,hostName,hosts,kinds,readSource,roles,short,stamp,type Goal,type Host,type Member,type Page,type Slot,type Source,type Statement,type Task} from "./co"
 
 import CoImport from "./CoImport"
+import {MemoryEvidence,MemoryPicker} from "./CoMemory"
 
 const keys:Slot[]=["proposal","demo"]
 export function Evidence({items,docs}:{items:Statement[],docs:Obj[]}){
@@ -89,13 +90,13 @@ function Configuration({project,data,reload}:{project:string,data:Directory,relo
 function initial(task?:Task):Goal{
   const blank:Goal={project:"",source:"",sha:"",version:1,title:"",purpose:"",corrections:[],include:[],knowledge:[],
     proposal:{deliverable:"客户方案",actor:"",host:"Claude Code"},demo:{deliverable:"交互演示",actor:"",host:"Codex"},
-    reviewer:"",expires:stamp()+7*86400,budget:120000,parallel:2,files:false,review_export:false,progress:null,required_terms:[]}
-  return task?.draft?{...task.draft,review_export:false,expires:stamp()+7*86400,task:task.id,previous:task.revision}:blank
+    rework:"",validate_first:false,reviewer:"",expires:stamp()+7*86400,budget:120000,parallel:2,files:false,review_export:false,progress:null,required_terms:[]}
+  return task?.draft?{...task.draft,rework:"",review_export:false,expires:stamp()+7*86400,task:task.id,previous:task.revision}:blank
 }
-export default function CoPlan({close,open,project,source,version,task,settings=false}:{
-  close:()=>void,open:(id:string)=>void,project?:string,source?:string,version?:number,task?:Task,settings?:boolean}){
+export default function CoPlan({close,open,project,source,version,memory,task,settings=false}:{
+  close:()=>void,open:(id:string)=>void,project?:string,source?:string,version?:number,memory?:Goal["memory"],task?:Task,settings?:boolean}){
   const {me}=useApp()
-  const [goal,edit]=useState<Goal>(()=>({...initial(task),project:task?.project||project||""}))
+  const [goal,edit]=useState<Goal>(()=>({...initial(task),memory:memory??task?.draft?.memory,project:task?.project||project||""}))
   const [step,go]=useState(0),[doc,show]=useState<Source>(),[chosen,pick]=useState<Obj>()
   const [active,mark]=useState<{id:string,version?:number}|null>(source?{id:source,version}:task?.draft?{id:task.draft.source}:null)
   const [part,setPart]=useState(1)
@@ -135,6 +136,7 @@ export default function CoPlan({close,open,project,source,version,task,settings=
       if(step===0){
         if(!ready)throw Error("请选择本人负责且已启用的项目")
         if(!doc||doc.id!==goal.source||selected.loading||selected.error)throw Error("请检查所选会话")
+        if(goal.memory&&!goal.memory.parts.length)throw Error("请勾选记忆文件段，或移除此册。")
         next(1)
       }else if(step===1){
         const value={...goal,expires:stamp()+days*86400,required_terms:[...new Set(terms.split("\n").map(s=>s.trim()).filter(Boolean))]}
@@ -190,6 +192,12 @@ export default function CoPlan({close,open,project,source,version,task,settings=
               <label>最终采用的判断<input required maxLength={140} value={cor.resolution} onChange={e=>alter({corrections:goal.corrections.map((v,n)=>i===n?{...v,resolution:e.target.value}:v)})}/></label>
             </div>)}
           </>}
+          {["memory.books","memory.index","memory.section","memory.share","memory.preview","context.pending","context.receipt"].every(n=>can(me,n))?
+            <MemoryPicker selected={goal.memory} choose={memory=>alter({memory})}/>:goal.memory&&
+              <div className="co-panel co-form">
+                <p className="co-notice">当前权限不足以核对原记忆册。请先恢复所需权限，或移除引用并重新核对任务依据。</p>
+                <Btn type="button" onClick={()=>alter({memory:undefined})}>移除原记忆册</Btn>
+              </div>}
           {can(me,"kb.read")&&can(me,"kb.list")&&<details className="co-panel">
             <summary>引用知识段落　{goal.knowledge.length} / 8</summary>
             <SearchList tool="kb.list" hint="搜索案例、课程或方法" choose={r=>{pick(r);setPart(1)}} current={chosen?.id}/>
@@ -203,14 +211,24 @@ export default function CoPlan({close,open,project,source,version,task,settings=
         </>}
       </>}
       {step===1&&<>
+        {task&&<div className="co-panel co-form">
+          {task.needs_rework&&<p className="co-notice">上轮已退回。请另写可发给执行者和复核人的新要求，原意见留在负责人记录中。</p>}
+          <label>本轮对外修订要求{task.needs_rework?"（必填）":"（选填）"}<textarea rows={3} maxLength={1200}
+            required={task.needs_rework} value={goal.rework||""} placeholder="例如，补上预约码，并实测空值和过期情况。"
+            onChange={e=>alter({rework:e.target.value})}/></label>
+        </div>}
         <label>协作名称<input required maxLength={140} value={goal.title} onChange={e=>alter({title:e.target.value})} placeholder="例如，门店方案与演示评审"/></label>
         <label>目标和验收标准<textarea required maxLength={2000} rows={4} value={goal.purpose} onChange={e=>alter({purpose:e.target.value})}
           placeholder="说明要解决的问题、交付范围和验证方法。两项交付共用同一版依据。"/></label>
         <div className="co-row">
-          <small>套用分工会重设两项交付物和执行方式，保留已选成员。</small>
-          <Btn type="button" onClick={()=>alter({proposal:{...goal.proposal,host:"DSH",deliverable:"按计划完成的成果"},
+          <small>套用分工将按顺序执行、验证，保留已选成员。</small>
+          <Btn type="button" onClick={()=>alter({validate_first:true,parallel:1,proposal:{...goal.proposal,host:"DSH",deliverable:"按计划完成的成果"},
             demo:{...goal.demo,host:"manual",deliverable:"验证记录与未解决项"}})}>DSH 执行与验证记录</Btn>
         </div>
+        <label className="co-check"><input type="checkbox" checked={!!goal.validate_first}
+          onChange={e=>alter({validate_first:e.target.checked,parallel:e.target.checked?1:2})}/>第二项验证第一项的本轮成果</label>
+        {goal.validate_first&&<p className="co-notice">第一项提交后才可领取验证。第二项只收到成果编号和摘要，请通过已授权的环境实测。第一项撤回时关联验证也会停止。</p>}
+        <small>DSH 可在获准的原生环境实施后手交。本机自动适配只生成文字。Codex 辅助核对，不能代替独立复核人签收。</small>
         <div className="co-grid">
           {keys.map((slot,i)=><div key={slot} className="co-panel co-form">
             <h3><GitBranch size={16}/> 交付 {i+1}</h3>
@@ -221,6 +239,9 @@ export default function CoPlan({close,open,project,source,version,task,settings=
               {hosts.map(h=><option key={h} value={h}>{hostName(h)}</option>)}</select></label>
           </div>)}
         </div>
+        {goal.proposal.actor&&goal.proposal.actor===goal.demo.actor&&<p className="co-notice">
+          {goal.proposal.host===goal.demo.host?"同一成员负责两项工作时，请选择两种不同的执行方式。":"同一成员要分别领取两项工作并提交两份成果。独立复核由另一位成员负责。"}
+        </p>}
         <label>独立复核人<People kind="review" people={people} except={[me.id,...keys.map(k=>goal[k].actor)]}
           value={goal.reviewer} choose={reviewer=>alter({reviewer})}/></label>
         <label className="co-check"><input type="checkbox" checked={goal.review_export} onChange={e=>alter({review_export:e.target.checked})}/>
@@ -229,7 +250,7 @@ export default function CoPlan({close,open,project,source,version,task,settings=
           placeholder="例如，最终确认的金额或日期。逐行精确匹配，最多 16 条，不能替代人工核对。"/></label>
         <div className="co-grid">
           <label>授权时长（天）<input type="number" min={1} max={90} required value={days||""} onChange={e=>setDays(Number(e.target.value))}/></label>
-          <label>同时执行<select value={goal.parallel} onChange={e=>alter({parallel:Number(e.target.value)})}>
+          <label>同时执行<select disabled={goal.validate_first} value={goal.parallel} onChange={e=>alter({parallel:Number(e.target.value)})}>
             <option value={2}>允许两项并行</option><option value={1}>每次只允许一项</option></select></label>
           <label>任务总额度<input type="number" min={2048} max={100000000} required value={goal.budget||""} onChange={e=>alter({budget:Number(e.target.value)})}/></label>
           {can(me,"project.progress")&&<label>最终写入进度（选填，%）<input type="number" min={0} max={100} value={goal.progress??""}
@@ -243,6 +264,8 @@ export default function CoPlan({close,open,project,source,version,task,settings=
         <div className="co-row"><h3>{goal.title}</h3><small>授权截至 {textDate(goal.expires,true)}</small></div>
         <pre>{goal.purpose}</pre>
         <Changes items={preview.plan.changes}/>
+        {preview.plan.goal.rework&&<div className="co-notice">本轮对外修订要求<pre>{preview.plan.goal.rework}</pre></div>}
+        {goal.validate_first&&<p className="co-notice">先提交第一项，再凭本轮成果摘要领取和提交第二项验证记录。</p>}
         <div className="co-panel co-form">
           <h3>本轮可读范围</h3>
           <p>负责人 {preview.plan.people.owner.name} 可读所选原文、知识和每份已交付成果。</p>
@@ -259,6 +282,11 @@ export default function CoPlan({close,open,project,source,version,task,settings=
         {!!goal.required_terms.length&&<div>逐项匹配　{goal.required_terms.join("　/　")}</div>}
         <div className="co-row"><h3>允许交接的原文</h3><small>v{goal.version} · {short(goal.sha)}</small></div>
         {goal.corrections.map(c=><p className="co-notice" key={c.by}>E{c.by} 取代 E{c.previous}　{c.resolution}</p>)}
+        {preview.memory&&<>
+          <p>两项工作的执行者和独立复核人都可按需读取以下选段及常驻内容。撤回记忆依据会停止关联委派。
+            {goal.review_export&&"文字核对包仅带常驻内容和选段摘要。"}</p>
+          <MemoryEvidence index={preview.memory}/>
+        </>}
         <Evidence items={preview.events} docs={preview.knowledge}/>
         <p className="co-notice"><LockKeyhole size={16}/> 仅向上列成员开放所选内容。领取后可能留有本机副本，撤回可阻止后续访问和执行。
           {task&&"新修订会关闭旧授权、旧领取及未执行操作，全部成果需要重新提交。"}</p>

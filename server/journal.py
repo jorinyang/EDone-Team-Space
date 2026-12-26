@@ -122,6 +122,11 @@ def append(c, book, kind, text, summary="", replaces=None, *, staging=False):
         require(not old["replaced_by"] and not old["retracted"] and old["kind"]!="goal",
                 "此条目已经失效或是原始目标，请核对最新要求。",409)
         c.db.execute("UPDATE fm_entries SET replaced_by=? WHERE book=? AND seq=?",(seq,bid,replaces))
+    if kind in ("constraint","correction") and (not staging or book["saved"] and
+            scalar(c.db,"SELECT 1 FROM fm_follow WHERE book=?", (bid,))):
+        # A freshly imported book cannot have active assignments yet.
+        from . import task_memory
+        task_memory.invalidate(c,bid,"记忆册新增约束或纠偏，请重新委派。")
     h = store(bid,"events",text)
     insert(c.db,"fm_entries",dict(book=bid,seq=seq,kind=kind,caption=flat(summary or text,140),
            sha=h,size=len(text.encode()),created=stamp,replaces=replaces))
@@ -196,6 +201,8 @@ def retract(c,id:Identifier,head:Revision,seq:Revision,confirmed:bool):
     if item["part"]:
         chunk = rows(c.db,"SELECT * FROM fm_entries WHERE book=? AND part=? ORDER BY seq",(id,item["part"]))
         seal(c,b,item["part"],chunk,"retracted",replace=True)
+    from . import task_memory
+    task_memory.invalidate(c,id,"记忆册有条目撤回，请重新核对。")
     return append(c,b,"handoff",placeholder)
 
 
@@ -204,6 +211,8 @@ def close(c,id:Identifier,head:Revision,confirmed:bool):
     require(confirmed,"请确认停用这本记忆册。",422)
     book=private(c,id,head)
     changed(c,book,closed=now())
+    from . import task_memory
+    task_memory.invalidate(c,id,"记忆册已停用。")
     return dict(id=id,closed=True)
 
 
@@ -255,6 +264,9 @@ def status(c, id:Identifier):
     c.need("memory.index")
     c.need("memory.section")
     try:
+        if id.startswith("co_"):
+            from . import task_memory
+            return task_memory.resolve(c,id,status=True)
         if id.startswith("e_"):
             edge = found(one(c.db,"SELECT * FROM links WHERE id=? AND actor=? AND revoked IS NULL",(id,c.uid)))
             handoffs.session(c,edge["dst"],True)
@@ -274,6 +286,9 @@ def status(c, id:Identifier):
 
 def read_scope(c, ref, receiver):
     """Resolve every request again, including pagination. Resource ids grant no access."""
+    if ref.startswith("co_"):
+        from . import task_memory
+        return task_memory.resolve(c,ref,receiver)
     if ref.startswith("e_"):
         edge = found(one(c.db,"SELECT * FROM links WHERE id=? AND actor=? AND revoked IS NULL",(ref,c.uid)))
         dst = handoffs.session(c,edge["dst"],True)
@@ -435,6 +450,15 @@ def permissions_changed(c, member):
         stop_tree(c.db,r["id"],"permissions")
 
 
+def selected_parts(c, bid, head, selected):
+    args = [bid,head,*sorted(selected)]
+    manifest=rows(c.db,"""SELECT part,caption,size,sha FROM fm_parts
+        WHERE book=? AND last_seq<=? AND part IN ("""+",".join("?" for _ in selected)+") ORDER BY part",args)
+    require(len(manifest)==len(selected),"包含失效或不可访问的段落。",409)
+    annotate(c,bid,head,manifest)
+    return manifest
+
+
 def propose(c, ref, head, recipient, selected, role, hours, forward, brief):
     handoffs.confidential(brief)
     require(len(set(selected))==len(selected),"请去掉重复段落。",422)
@@ -458,11 +482,7 @@ def propose(c, ref, head, recipient, selected, role, hours, forward, brief):
     actor=Context(c.db,person)
     require(actor.can("memory.index") and actor.can("memory.section") and control.enabled(actor),
             "该成员缺少分段读取或移除回执权限。")
-    args = [b["id"],head,*sorted(allowed)]
-    manifest=rows(c.db,"""SELECT part,caption,size,sha FROM fm_parts
-        WHERE book=? AND last_seq<=? AND part IN ("""+",".join("?" for _ in allowed)+") ORDER BY part",args)
-    require(len(manifest)==len(selected),"包含失效或不可访问的段落。",409)
-    annotate(c,b["id"],head,manifest)
+    manifest=selected_parts(c,b["id"],head,selected)
     snapshot = dict(id=ref,head=head,title=b["title"],owner=b["owner"],issuer=c.uid,
         recipient=recipient,name=person["name"],role=role,hours=hours,forward=forward,brief=brief,
         parts=manifest,pins=pins(c,b,head),max_expiry=parent["expires"] if parent else None)
@@ -488,6 +508,9 @@ def share(c,id:Identifier,head:Revision,recipient:Identifier,parts:Parts,role:Ro
     require(confirmed,"请确认接收人、常驻要求和段落。",422)
     b,data,expected=propose(c,id,head,recipient,parts,role,hours,forward,brief)
     require(proof==expected,"交接范围或版本已变化，请重新预览。",409)
+    # A valid directory does not guarantee the selected files still exist.
+    for part in data["parts"]:
+        load(b["id"],"sections",part["sha"])
     stamp=now()
     expiry=stamp+hours*3600
     if data["max_expiry"]:
@@ -511,21 +534,26 @@ def revoke(c,id:Identifier,head:Revision,confirmed:bool):
 @tool("memory.incoming","列出本人接收的有效记忆交接编号。按角色进入受管工作区读取目录，接收不代表批准执行。")
 def incoming(c,offset:Pos=0,limit:Batch=12):
     c.need("memory.index")
-    data=rows(c.db,"""SELECT g.id,g.head,g.role,g.created,g.expires,g.can_forward,u.name sender
+    data=rows(c.db,"""SELECT g.id,g.head,g.role,g.created,g.expires,g.can_forward,g.selected,u.name sender
                      FROM fm_grants g JOIN users u ON g.issuer=u.id AND u.active=1
                      WHERE g.actor=? AND g.revoked IS NULL AND g.expires>? ORDER BY g.created DESC,g.id DESC
                      LIMIT ? OFFSET ?""",(c.uid,now(),limit+1,offset))
+    for item in data:
+        item["parts"] = parsed(item.pop("selected"))
     return dict(items=data[:limit],recipient=c.uid,next=offset+limit if len(data)>limit else None)
 
 
 @tool("memory.outgoing","查看本人发出的交接及其下游状态。接收端清理结果由 context.removals 分别显示。",web_only=True)
 def outgoing(c,offset:Pos=0,limit:Batch=12):
     data=rows(c.db,"""SELECT g.id,g.head,g.role,g.created,g.expires,g.revoked,g.reason,g.can_forward,g.parent,
+              g.selected,CASE WHEN g.issuer=? AND g.revoked IS NULL AND g.expires>? THEN g.brief END brief,
               u.name recipient,o.name sender,CASE WHEN b.owner=? THEN b.title END title,
               (SELECT count(*) FROM cm_copies x WHERE x.kind='journal' AND x.ref=g.id) copies
               FROM fm_grants g JOIN fm_books b ON b.id=g.book JOIN users u ON g.actor=u.id
               JOIN users o ON o.id=g.issuer WHERE g.issuer=? OR b.owner=?
-              ORDER BY g.created DESC,g.id DESC LIMIT ? OFFSET ?""",(c.uid,c.uid,c.uid,limit+1,offset))
+              ORDER BY g.created DESC,g.id DESC LIMIT ? OFFSET ?""",(c.uid,now(),c.uid,c.uid,c.uid,limit+1,offset))
+    for item in data:
+        item["parts"] = parsed(item.pop("selected"))
     return dict(items=data[:limit],time=now(),next=offset+limit if len(data)>limit else None)
 
 
@@ -536,6 +564,9 @@ def due_files():
 
     saved = 0
     with connection() as db:
+        # Offline readers must get an outbox entry even if nobody opens the receipts page.
+        with transaction(db):
+            control.expire(db)
         pending = rows(db, """SELECT b.id FROM fm_books b LEFT JOIN fm_retries r ON r.book=b.id
                       WHERE b.closed IS NULL AND b.dirty<=? AND (r.retry_at IS NULL OR r.retry_at<=?)
                       ORDER BY coalesce(r.retry_at,0),b.dirty,b.id LIMIT 50""", (now()-INTERVAL,now()))
