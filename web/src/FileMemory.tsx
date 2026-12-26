@@ -18,11 +18,13 @@ const tabs={books:"我的记忆册",incoming:"收到的交接",outgoing:"发出�
 const bits:Record<string,string>={attempt:"放弃的方向",goal:"原始目标",user:"用户原话",assistant:"可见答复",constraint:"约束",correction:"纠偏",decision:"决定",failure:"失败记录",
   note:"工作记录",milestone:"阶段成果",result:"验证结果",next:"下一步",handoff:"交接说明"}
 const roles:Record<string,string>={plan:"规划",execute:"执行",review:"独立复核"}
+const receiptRoles:Record<string,string>={...roles,owner:"负责人",proposal:"方案",demo:"验证"}
 const states:Record<string,string>={queued:"待送达",received:"已收到，待清理",blocked:"清理受阻",removed:"已从工作区移除",unconfirmed:"不可核实"}
-const types:Record<string,string>={journal:"文件记忆",context:"会话引用",packet:"交接包",review:"复核依据",result:"成果正文",export:"导出核对包",download:"下载附件"}
+const types:Record<string,string>={task_memory:"任务选段",journal:"文件记忆",context:"会话引用",packet:"交接包",review:"复核依据",result:"成果正文",export:"导出核对包",download:"下载附件"}
 const per=10
 const fmt=(t:number)=>textDate(t,true)
 const short=(id:string)=>id.slice(-8)
+const partsOf=(r:Obj)=>r.parts?.length?"第 "+r.parts.join("、")+" 段":"授权范围以原目录为准"
 const mode=():PageMode=>Object.hasOwn(tabs,param("view"))?param("view") as PageMode:"books"
 function Pager({index,more,set}:{index:number,more:boolean,set:(n:number)=>void}){
   return index===0&&!more?null:<div className="fm-row fm-page">
@@ -73,7 +75,7 @@ function Editor({book,done}:{book:Index,done:()=>void}){
     {kind==="correction"&&<label>取代的条目序号（可选）<input type="number" min="2" max={book.head} placeholder="例如 3" value={prior} onChange={e=>replace(e.target.value)}/></label>}
     <label>记录正文<textarea rows={5} maxLength={max} required value={text} onChange={e=>edit(e.target.value)} placeholder="保存原话、判断或结果。不要复制受限资料。"/></label>
     <label>目录摘要（可选）<input maxLength={140} value={summary} onChange={e=>describe(e.target.value)} placeholder="留空时摘取正文开头"/></label>
-    {["correction","constraint"].includes(kind)&&<p className="fm-warn">新要求会固定在目录，关闭旧版交接并通知接收端。请核对后重新分享。</p>}
+    {["correction","constraint"].includes(kind)&&<p className="fm-warn">保存后，新要求会固定在目录。本册的旧交接和关联委派会关闭，尚未执行的项目操作会取消，并通知接收端移除旧内容。请核对后重新授权。</p>}
     <p className="fm-muted">{immediate?"本条会立即生成检查点。":"追加即保存。每 5 条或有变化满 5 分钟后整理，离线时下次打开补齐。"}</p>
     <Btn type="submit" icon={Plus} loading={busy} disabled={!text.trim()||text.length>max} tone="primary">保存记录</Btn>
   </form>
@@ -83,7 +85,7 @@ function Share({book,selection,close,done}:{book:Index,selection:number[],close:
   const {me,toast}=useApp(),{run,busy}=useAction()
   const [recipient,to]=useState(""),[role,assign]=useState(book.role?"review":"execute")
   const [hours,life]=useState("24"),[brief,edit]=useState(""),[forward,allow]=useState(false)
-  const [proof,set]=useState<Obj>(),[confirmed,agree]=useState(false)
+  const [proof,set]=useState<Obj>(),[confirmed,agree]=useState(false),[expanded,inspect]=useState<number>()
   const params={id:book.id,head:book.head,recipient:recipient.trim(),role,hours:Number(hours),parts:selection,brief,forward}
   const confirm=()=>run(()=>call("memory.share",{...params,proof:proof?.proof,confirmed}),()=>{
     toast("已发送只读交接，接收人可在文件记忆中打开");done()
@@ -108,12 +110,16 @@ function Share({book,selection,close,done}:{book:Index,selection:number[],close:
         {proof.snapshot.max_expiry&&<p>最晚于 {fmt(proof.snapshot.max_expiry)} 到期</p>}
         {brief&&<p className="fm-prose">{brief}</p>}
         <Pins rows={proof.snapshot.pins}/>
+        <p className="fm-muted">按段展开原文，确认同段中的所有记录都可交接。展开只在当前窗口核对。</p>
         {proof.snapshot.parts.map((r:Part)=><div className="fm-pin" key={r.part}>
           <span>第 {r.part} 段 · {bytes(r.size)}</span><p>{r.caption}</p>
           {r.superseded&&<p className="fm-warn">会披露这段中的旧原文，包括第 {r.superseded.join("、")} 条。</p>}
+          <Btn tone="quiet" icon={FileText} aria-expanded={expanded===r.part}
+            onClick={()=>inspect(expanded===r.part?undefined:r.part)}>{expanded===r.part?"收起":"展开"}第 {r.part} 段原文</Btn>
+          {expanded===r.part&&<SectionBody book={book} part={r}/>}
         </div>)}
         <label className="fm-check"><input type="checkbox" checked={confirmed} onChange={e=>agree(e.target.checked)}/>确认向此人披露记忆册名称、说明、常驻要求和已选段落的完整原文</label>
-        <div className="fm-row"><Btn onClick={()=>{set(undefined);agree(false)}}>返回修改</Btn>
+        <div className="fm-row"><Btn onClick={()=>{set(undefined);agree(false);inspect(undefined)}}>返回修改</Btn>
           <Btn icon={Send} tone="primary" disabled={!confirmed} loading={busy} onClick={()=>void confirm()}>确认交接</Btn></div>
       </>}
     </div>
@@ -121,29 +127,36 @@ function Share({book,selection,close,done}:{book:Index,selection:number[],close:
 }
 
 
-function Section({book,part,own,close,retract}:{book:Index,part:Part,own:boolean,close:()=>void,retract:(seq:number)=>void}){
+function SectionBody({book,part,retract}:{book:Index,part:Pick<Part,"part"|"sha">&{uri?:string},retract?:(seq:number)=>void}){
+  const uri=part.uri??`edone://memory/${book.id}/${book.head}/${part.part}/${part.sha}`
   const data=useLoad(async()=>{
     const r=await managedRead("memory.section",{id:book.id,head:book.head,part:part.part,sha:part.sha})
-    if(r.state!=="ready"||r.next!==null||r.uri!==part.uri||await hex(r.body)!==part.sha)throw Error("文件段与目录不一致，请刷新后再试。")
+    if(r.state!=="ready"||r.next!==null||r.uri!==uri||await hex(r.body)!==part.sha)throw Error("文件段与目录不一致，请刷新后再试。")
     return {lines:r.body.split("\n").map((s:string)=>JSON.parse(s) as Entry) as Entry[],changed:r.changed as Obj[]}
-  },[part.uri])
-  return <Sheet title={book.title+" · 第 "+part.part+" 段"} subtitle="仅核对当前授权范围内的原文" onClose={close} modal wide>
-    <div className="fm fm-form">
-      <Pins rows={book.pins}/>
+  },[uri])
+  return <div className="fm-form">
       <Feedback state={data}/>
       {data.data&&<>
-        <p className="fm-muted fm-wrap">已核对文件内容和 SHA-256 · {part.uri}</p>
+        <p className="fm-muted fm-wrap">已核对文件内容和 SHA-256 · {uri}</p>
         {data.data.lines.map(line=>{
           const change=data.data?.changed.find(item=>item.seq===line.seq)
           return <article className="fm-box fm-event" key={line.seq}>
             <div className="fm-row"><b>#{line.seq}　{bits[line.kind]||line.kind}</b>
-              {own&&line.kind!=="goal"&&!change?.retracted&&<Btn tone="quiet" icon={Unlink} onClick={()=>retract(line.seq)}>撤下记录</Btn>}</div>
+              {retract&&line.kind!=="goal"&&!change?.retracted&&<Btn tone="quiet" icon={Unlink} onClick={()=>retract(line.seq)}>撤下记录</Btn>}</div>
             {change?.replaced_by&&<p className="fm-warn">已由 #{change.replaced_by} 纠偏，旧值不可作为现行依据。</p>}
             {change?.retracted&&<p className="fm-warn">原始依据已撤下</p>}
             <p className="fm-prose">{line.text}</p>
           </article>
         })}
       </>}
+    </div>
+}
+
+function Section({book,part,own,close,retract}:{book:Index,part:Part,own:boolean,close:()=>void,retract:(seq:number)=>void}){
+  return <Sheet title={book.title+" · 第 "+part.part+" 段"} subtitle="仅核对当前授权范围内的原文" onClose={close} modal wide>
+    <div className="fm fm-form">
+      <Pins rows={book.pins}/>
+      <SectionBody book={book} part={part} retract={own?retract:undefined}/>
     </div>
   </Sheet>
 }
@@ -227,6 +240,10 @@ function Reader({id,back}:{id:string,back:()=>void}){
           </div>)}
           <Pager index={offset} more={book.total>offset+per} set={n=>{page(n);fence({head:book.head,saved:book.saved})}}/>
         </section>
+        {own&&mayShare&&can(me,"collab.preview")&&can(me,"collab.confirm")&&!!selection.length&&
+          <div className="fm-hint">{selection.length>24?"委派最多选 24 段。":book.pending?"请先整理待保存记录。":
+            <a className="link" href={linkTo("work",{tab:"collab",book:id,head:book.head,parts:selection.join(",")})}>
+              用所选 {selection.length} 段新建协作 <ArrowRight size={15}/></a>}</div>}
         {mayShare&&<p className="fm-muted">选中要交接的段落。常驻要求始终随目录披露，其他未选段落不对接收人开放。</p>}
         {own&&can(me,"memory.close")&&<div><Btn icon={Trash2} tone="quiet" onClick={()=>confirm(0)}>停用记忆册</Btn></div>}
       </div>
@@ -234,10 +251,10 @@ function Reader({id,back}:{id:string,back:()=>void}){
     </div>
     {view&&<Section book={book} part={view} own={own&&can(me,"memory.retract")} close={()=>inspect(undefined)}
       retract={n=>{inspect(undefined);confirm(n)}}/>}
-    {sharing&&<Share book={book} selection={selection} close={()=>open(false)} done={reset}/>}
+    {sharing&&<Share key={book.id+":"+book.head} book={book} selection={selection} close={()=>open(false)} done={reset}/>}
     {remove!==undefined&&<Confirm close={()=>confirm(undefined)}
-      description={remove?"撤下第 "+remove+" 条原文，关闭这本记忆册的旧交接并重建目录。已失效的旧要求不会复活。":
-        "停用「"+book.title+"」并停止其全部交接。保留所有者原始文件与审计记录。"}
+      description={remove?"撤下第 "+remove+" 条原文，关闭这本记忆册的旧交接和相关任务授权并重建目录。已失效的旧要求不会复活。":
+        "停用「"+book.title+"」并停止其全部交接和关联委派。保留所有者原始文件与审计记录。"}
       action={()=>call(remove?"memory.retract":"memory.close",{id,head:book.head,seq:remove||undefined,confirmed:true})}
       done={()=>{toast("已停止相关交接，可查看撤回回执");if(remove)reset();else back()}}/>}
   </>
@@ -247,25 +264,27 @@ function Reader({id,back}:{id:string,back:()=>void}){
 function Receipt({row}:{row:Obj}){
   const note:Record<string,string>={external_history:"外部历史未核实",offline_export:"另有外导副本",io_error:"请恢复存储后重试",in_flight:"仍有在途处理",uncontrolled:"无法控制该接收端"}
   return <article className="fm-item">
-    <div className="fm-row"><b>{row.recipient} · {types[row.kind]||row.kind}{row.slot?" · "+(roles[row.slot]||({proposal:"方案",demo:"验证"} as Obj)[row.slot]||row.slot):""}</b>
+    <div className="fm-row"><b>{row.recipient} · {types[row.kind]||row.kind}{row.slot?" · "+(receiptRoles[row.slot]||row.slot):""}</b>
       <span className={"fm-tag "+row.status}>{states[row.status]}</span></div>
-    <p>第 {row.version} 版　{row.device||row.channel}　{fmt(row.stopped)}</p>
+    <p>引用 {short(row.ref)} · 第 {row.version} 版　{row.device||row.channel}　副本 {short(row.id)}　{fmt(row.stopped)}</p>
     <details><summary>指令和处理记录</summary>
       <p className="fm-prose">{row.instruction}</p>
       <p>已接收　{fmt(row.received)}　完成　{fmt(row.completed)}</p>
-      <p>{row.status==="unconfirmed"?"该接收端未登记清理能力，不能远程确认。":note[row.residual]||"等待接收端核对。"}</p>
+      <p>{row.status==="unconfirmed"?"该接收端未登记清理能力，不能远程确认。":note[row.residual]||(row.status==="removed"?"接收端已确认移除，未报告其他残留。":"等待接收端核对。")}</p>
     </details>
   </article>
 }
 
-function Listing({tab,open,create}:{tab:PageMode,open:(id:string)=>void,create:()=>void}){
+function Listing({tab,open,create,scope,receipts}:{tab:PageMode,open:(id:string)=>void,create:()=>void,
+  scope:string,receipts:(ref:string)=>void}){
   const {me,toast}=useApp()
   const [offset,page]=useState(0),[direction,change]=useState("sent"),[search,type]=useState("")
   const [withdraw,choose]=useState<Obj>()
   const q=useDebounce(search)
   const removals=tab==="removals",owned=tab==="books",incoming=tab==="incoming"
   const list=useTool(removals?"context.removals":"memory."+tab,
-    {offset,limit:per,direction:removals?direction:undefined,q:owned?q:undefined})
+    {offset,limit:per,direction:removals?direction:undefined,q:owned?q:undefined,
+      ref:removals&&scope?scope:undefined})
   const data:Page|undefined=list.data
   useEffect(()=>{
     if(tab==="books")return
@@ -277,6 +296,8 @@ function Listing({tab,open,create}:{tab:PageMode,open:(id:string)=>void,create:(
   return <div className="fm-col">
     <div className="fm-row">
       {owned?<input type="search" aria-label="搜索记忆册" placeholder="搜索记忆册" maxLength={180} value={search} onChange={e=>{type(e.target.value);page(0)}}/>:
+       removals&&scope?<><b>{scope.startsWith("mg_")?"本次交接及下游":"本任务"} · {short(scope)}</b>
+          <Btn tone="quiet" onClick={()=>receipts("")}>查看全部回执</Btn></>:
        removals?<select aria-label="回执方向" value={direction} onChange={e=>{change(e.target.value);page(0)}}>
         <option value="sent">我发出的移除指令</option><option value="received">我收到的移除指令</option>
       </select>:<h2>{tabs[tab]}</h2>}
@@ -290,14 +311,15 @@ function Listing({tab,open,create}:{tab:PageMode,open:(id:string)=>void,create:(
       <div className="fm-summary"><div><b>{counts.removed||0} / {total}</b><p>副本已从受管工作区移除</p></div>
         <div><b>{(counts.queued||0)+(counts.received||0)}</b><p>待送达或待确认</p></div>
         <div><b>{(counts.unconfirmed||0)+(counts.blocked||0)}</b><p>受阻或不可核实</p></div></div>
-      <p className="fm-muted">以上统计包含所选方向的历史记录。停权立即生效。离线接收端下次连接时补收指令，已复制到工作区以外的内容和第三方模型历史需另行核实。</p>
+      <p className="fm-muted">{scope?"仅统计本范围内已生成的移除指令。":"以上统计包含所选方向的历史记录。"}停权立即生效。离线接收端下次连接时补收指令，已复制到工作区以外的内容和第三方模型历史需另行核实。</p>
     </>}
     {incoming&&<div className="fm-hint"><Inbox size={18}/>把接收编号提供给交接人。收到的资料需在受管端打开，按用途和有效期读取。</div>}
     <Feedback state={list}/>
     {data&&!list.error&&<section className="fm-list">
       {data.items.length===0?<Empty icon={owned?BookOpen:Inbox}
         title={offset?"本页已无记录":search?"没有匹配的记忆册":({books:"从第一本项目记忆开始",incoming:"暂无有效交接",outgoing:"还没有发出交接",removals:"暂无移除指令"})[tab]}
-        hint={owned&&!search?"保存原始目标，逐次追加记录，按需要交接文件段。":undefined}/>:
+        hint={owned&&!search?"保存原始目标，逐次追加记录，按需要交接文件段。":
+            removals&&scope?"还没有登记需要移除的副本。请另行核对外部历史和导出文件。":undefined}/>:
         data.items.map(r=>{
         if(removals)return <Receipt key={r.id} row={r}/>
         const ended=r.revoked||(data.time&&r.expires<=data.time)
@@ -308,11 +330,14 @@ function Listing({tab,open,create}:{tab:PageMode,open:(id:string)=>void,create:(
             </div>
             <span className={cls("fm-tag",ended?"unconfirmed":"removed")}>{owned?"私人":r.revoked?"已撤回":ended?"已到期":incoming?"只读":r.copies?"已读取":"未读取"}</span>
           </div>
+          {!owned&&<p className="fm-prose">{partsOf(r)}{r.parent?" · 来自 "+short(r.parent):""}{r.brief?"　"+r.brief:""}</p>}
           <div className="fm-row">
             {owned&&r.unavailable&&<p className="fm-warn">本册文件缺失或不可读，请核对存储并恢复原件。其他记忆册可正常使用。</p>}
             <p>第 {r.head} 版　{owned?fmt(r.updated)+" 更新"+(r.dirty?" · 待整理 "+(r.head-r.saved)+" 条":""):fmt(r.expires)+" 到期　"+short(r.id)+(r.parent?" · 下游转交":"")}</p>
             <div className="fm-tools">
               {tab==="outgoing"&&!ended&&can(me,"memory.revoke")&&<Btn tone="danger" icon={Unlink} onClick={()=>choose(r)}>撤回交接</Btn>}
+              {tab==="outgoing"&&can(me,"context.removals")&&<Btn onClick={()=>receipts(r.id)}>本次撤回回执</Btn>}
+              {incoming&&can(me,"memory.revoke")&&<Btn tone="quiet" onClick={()=>choose(r)}>退出交接</Btn>}
               {incoming&&<CopyBtn text={r.id} label="复制交接编号"/>}
               {(owned||incoming)&&<Btn icon={ArrowRight} onClick={()=>open(r.id)}>打开目录</Btn>}
             </div>
@@ -321,7 +346,8 @@ function Listing({tab,open,create}:{tab:PageMode,open:(id:string)=>void,create:(
       })}
     </section>}
     <Pager index={offset} more={data?.next!=null} set={page}/>
-    {withdraw&&<Confirm description={"撤回交给「"+withdraw.recipient+"」的第 "+withdraw.head+" 版，停止该授权和所有下游转交。其他独立授权继续有效。"}
+    {withdraw&&<Confirm description={(incoming?"退出「"+withdraw.sender+"」发来的交接":"撤回交给「"+withdraw.recipient+"」的交接")+
+      " "+short(withdraw.id)+" · 第 "+withdraw.head+" 版 · "+partsOf(withdraw)+"。停止该授权和所有下游转交。其他独立授权继续有效。"}
       close={()=>choose(undefined)} action={()=>call("memory.revoke",{id:withdraw.id,head:withdraw.head,confirmed:true})}
       done={()=>{choose(undefined);list.refresh();toast("已停权，移除进度请查看撤回回执")}}/>}
   </div>
@@ -330,9 +356,10 @@ function Listing({tab,open,create}:{tab:PageMode,open:(id:string)=>void,create:(
 export default function FileMemory(){
   const [tab,select]=useState<PageMode>(mode),[id,set]=useState(param("ref")),[editing,create]=useState(false)
   const {me}=useApp()
-  function navigate(v:PageMode,ref=""){
-    select(v);set(ref);create(false)
-    changeParams({view:v,ref})
+  const [scope,filter]=useState(param("receipt"))
+  function navigate(v:PageMode,ref="",receipt=""){
+    select(v);set(ref);create(false);filter(receipt)
+    changeParams({view:v,ref,receipt})
   }
   return <div className="fm fm-space">
     <div className="fm-head">
@@ -343,7 +370,7 @@ export default function FileMemory(){
           className={cls(tab===v&&"selected")} onClick={()=>navigate(v)}>{tabs[v]}</button>)}
       </nav>
     </div>
-    {id?<Reader key={id} id={id} back={()=>navigate(tab)}/>:<Listing key={tab} tab={tab} open={ref=>navigate(tab,ref)} create={()=>create(true)}/>}
+    {id?<Reader key={id} id={id} back={()=>navigate(tab)}/>:<Listing key={tab+scope} tab={tab} scope={scope} receipts={ref=>navigate("removals","",ref)} open={ref=>navigate(tab,ref)} create={()=>create(true)}/>}
     {editing&&<NewBook close={()=>create(false)} open={ref=>navigate("books",ref)}/>}
   </div>
 }

@@ -11,11 +11,11 @@ import os
 import re
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, PrivateAttr
 
 from bridge import edone_history as history
 from bridge import edone_window as windowing
-from . import handoffs, knowledge, projects
+from . import handoffs, knowledge, projects, task_memory
 from .core import (Context, Identifier, Label, Model, Note, Problem, Revision, Title,
                    digest, dump, found, insert, now, one, parsed, require, rows, scalar)
 
@@ -63,6 +63,12 @@ class Goal(Model):
     include: Annotated[list[Revision], Field(max_length=1000)] = []
     corrections: Annotated[list[Correction], Field(max_length=1000)] = []
     knowledge: Annotated[list[Citation], Field(max_length=8)] = []
+    memory: task_memory.Selection | None = None
+    rework: Annotated[str, Field(max_length=1200)] = ""
+    validate_first: bool = False
+    # Transient authorized material stays out of model_dump() and the persisted plan.
+    _index: dict | None = PrivateAttr(default=None)
+    _disclosure: dict | None = PrivateAttr(default=None)
     proposal: Assignment
     demo: Assignment
     reviewer: Identifier
@@ -156,8 +162,8 @@ def task_for(c, tid, *, owner=False, revision=None):
     return t, p, slots
 
 
-def read_source(c, goal, *, owner):
-    """Only the original author can create a private grant. No public side effect."""
+def source_version(c, goal, owner):
+    """Check the current source and its version without loading the file."""
     c.need("session.get")
     s = handoffs.session(c, goal.source)
     require(s["kind"] in ("session", "dialog", "note", "background"), "请选择文字会话或背景记录", 422)
@@ -168,6 +174,13 @@ def read_source(c, goal, *, owner):
         require(s["published"] == version, "团队来源已撤回或换版", 409)
     r = handoffs.revision(c, goal.source, version)
     require(r["sha"] == goal.sha, "原件摘要不符，请重新读取", 409)
+    return s, r
+
+
+def read_source(c, goal, *, owner):
+    """Only the original author can create a private grant. No public side effect."""
+    s, r = source_version(c, goal, owner)
+    version = goal.version
     body = handoffs.open_text(goal.source, r)
     try:
         events = history.parse(body)
@@ -206,7 +219,7 @@ def passage(c, reference):
                 document=row["sha"], text=item["content"])
 
 
-def evidence(c, owner, goal):
+def evidence(c, owner, goal, *, issuing=False):
     sender = identity(c, owner)
     need(sender, READ + MANAGE)
     source, items = read_source(sender, goal, owner=owner)
@@ -214,6 +227,8 @@ def evidence(c, owner, goal):
     pins = [dict(seq=x["seq"], kind=x["kind"], sha=digest(x["text"]), required=x["required"]) for x in items]
     manifest = dict(source=source, pins=pins, corrections=[v.model_dump() for v in goal.corrections],
                     knowledge=[{k:v for k,v in x.items() if k != "text"} for x in docs])
+    if goal.memory:
+        manifest["memory"],goal._index,goal._disclosure = task_memory.snapshot(sender,goal.memory,issuing=issuing)
     require(len(dump([manifest, items, docs]).encode()) <= 1_400_000,
             "选中材料过大，请将可选事件或知识拆分到其他任务", 413)
     return manifest, items, docs
@@ -221,6 +236,10 @@ def evidence(c, owner, goal):
 
 def eligible(viewer, goal, manifest, names=()):
     need(viewer, READ + names)
+    if goal.memory:
+        need(viewer,task_memory.ACCESS)
+        if names==MANAGE:
+            need(viewer,task_memory.ISSUE)
     if names == REVIEW and goal.review_export:
         viewer.need("collab.review_pack")
     if goal.files:
@@ -262,6 +281,12 @@ def revision_changes(prior, plan):
             after = set(map(dump, right[field]))
             changes.append(f"{label}新增 {len(after-before)} 项，移除 {len(before-after)} 项"
                            if before != after else f"{label}顺序已变化")
+    if left.get("memory")!=right.get("memory"):
+        changes.append("文件记忆版本、纠偏或选段已变更")
+    if old["goal"].get("rework","")!=plan["goal"]["rework"]:
+        changes.append("本轮修订要求已更新")
+    if old["goal"].get("validate_first",False)!=plan["goal"]["validate_first"]:
+        changes.append("交付验证顺序已变更")
     labels = (("title","任务名称"), ("purpose","目标和验收标准"), ("required_terms","指定核对文字"),
               ("reviewer","复核人"), ("review_export","复核包导出权限"), ("files","附件权限"),
               ("parallel","并发限制"), ("budget","任务额度"), ("progress","项目进度写入范围"), ("expires","到期时间"))
@@ -275,6 +300,12 @@ def revision_changes(prior, plan):
     return changes or ["材料与分工沿用上版，需重新领取和提交"]
 
 
+def returned(c, tid, revision):
+    return bool(scalar(c.db,"""SELECT 1 FROM co_reviews WHERE task=? AND version=? AND approved=0
+                  UNION ALL SELECT 1 FROM co_decisions WHERE task=? AND version=? AND approved=0 LIMIT 1""",
+                  (tid,revision,tid,revision)))
+
+
 def plan_preview(c, goal):
     s = managed(c, goal.project)
     need(c, READ + MANAGE)
@@ -285,6 +316,20 @@ def plan_preview(c, goal):
         t, prior, _ = task_for(c, goal.task, owner=True, revision=goal.previous)
         require(t["project"] == goal.project and t["state"] != "archived",
                 "不能变更所属项目或改写已归档的任务", 409)
+        if returned(c,t["id"],goal.previous):
+            previous=parsed(prior["plan"])["goal"]
+            # Older clients can withdraw a rejected progress write and explicitly
+            # request archival only. Include that narrower instruction in the
+            # signed preview, never the private rejection note.
+            if ("rework" not in goal.model_fields_set and previous.get("progress") is not None
+                    and goal.progress is None and "progress" in goal.model_fields_set
+                    and scalar(c.db,"SELECT approved FROM co_reviews WHERE task=? AND version=?",
+                               (t["id"],goal.previous))):
+                goal.rework="本轮只复核和归档成果，撤销原定的项目进度更新。"
+            require(goal.rework.strip() and goal.rework.strip()!=previous.get("rework","").strip(),
+                    "本轮曾被退回，请单独填写新的对外修订要求。",422)
+    elif goal.rework:
+        raise Problem(422,"首次委派请将要求写入验收标准。")
     if goal.progress is not None:
         c.need("project.progress")
     require(len({(r.id, r.part) for r in goal.knowledge}) == len(goal.knowledge),
@@ -295,7 +340,7 @@ def plan_preview(c, goal):
     require(goal.proposal.actor != goal.demo.actor or goal.proposal.host != goal.demo.host,
             "同一执行者需要两个不同的工作框架", 422)
     clean(dump(goal.model_dump()))
-    manifest, items, docs = evidence(c, c.uid, goal)
+    manifest, items, docs = evidence(c, c.uid, goal, issuing=True)
     people = {}
     for role, uid, permissions in (("owner",c.uid,MANAGE), ("reviewer",goal.reviewer,REVIEW),
                                    *((k, getattr(goal,k).actor, RUN) for k in SLOTS)):
@@ -316,24 +361,33 @@ def plan_preview(c, goal):
     meter = windowing.Budget(MAX_PACKET + windowing.GUARD + windowing.MIN_RESERVE, 0, windowing.MIN_RESERVE)
     minimum = {}
     for role in SLOTS:
-        _, receipt = packet(task, revision, dict(slot=role), goal, [x for x in items if x["required"]], docs, meter)
+        target = dict(id="out_"+"0"*20,sha="0"*64) if role=="demo" and goal.validate_first else None
+        _, receipt = packet(task,revision,dict(slot=role),goal,[x for x in items if x["required"]],docs,
+                            meter,validates=target)
         minimum[role] = receipt["bytes"] + meter.reserve_tokens
     require(sum(minimum.values()) <= goal.budget,
             f"任务额度不足，两项必保材料与最小回复预留至少需要 {sum(minimum.values())} 单位", 422)
     plan["minimum"] = minimum
     plan["changes"] = revision_changes(prior, plan) if prior else []
     # No raw sources in the plan or in the write response cached by core.dispatch.
-    return dict(plan=plan, proof=digest(dump(plan)), events=items, knowledge=docs)
+    result = dict(plan=plan, proof=digest(dump(plan)), events=items, knowledge=docs)
+    if goal.memory:
+        result["memory"] = goal._disclosure
+    return result
 
 
-def check_plan(c, t, p):
+def current_plan(c, t, p):
     require(not p["closed"] and p["expires"] > now(), "本轮授权已终止或过期", 409)
     s = space(c, t["project"])
     require(s and s["enabled"] and s["generation"] == p["generation"] and s["lead"] == t["owner"],
             "项目协作已停用或更换负责人", 409)
     plan = parsed(p["plan"])
     require(digest(dump(plan)) == p["basis"], "交接清单校验失败", 409)
-    goal = Goal.model_validate(plan["goal"], strict=True)
+    return plan, Goal.model_validate(plan["goal"], strict=True)
+
+
+def check_plan(c, t, p):
+    plan, goal = current_plan(c,t,p)
     manifest, items, docs = evidence(c, t["owner"], goal)
     require(manifest == plan["evidence"], "材料已撤回或换版，请重新选择", 409)
     eligible(c, goal, manifest)
@@ -366,7 +420,7 @@ def slot_valid(c, slot, goal, plan):
     return viewer
 
 
-def packet(t, p, slot, goal, items, docs, budget, allowance=MAX_PACKET):
+def packet(t, p, slot, goal, items, docs, budget, allowance=MAX_PACKET, *, validates=None, reference_only=False):
     role = slot["slot"]
     job = getattr(goal, role)
     content = dict(task=t["id"], revision=p["version"], basis=p["basis"], slot=role,
@@ -375,6 +429,17 @@ def packet(t, p, slot, goal, items, docs, budget, allowance=MAX_PACKET):
                           + ("独立复核人可导出本轮文字及验证记录，外发需另行授权。" if goal.review_export else "")),
                    review_export=goal.review_export,
                    required_terms=goal.required_terms, corrections=[v.model_dump() for v in goal.corrections], events=items, knowledge=docs)
+    if goal.rework:
+        content["rework"] = goal.rework
+    if goal.memory:
+        content["memory"] = task_memory.directory(goal._index,t["id"],p["version"],role)
+    if goal.validate_first:
+        content["validate_first"] = True
+        if reference_only:
+            content["scope"] += " 此项仅可查阅依据，本次不含验证对象，不能领取或交付。"
+        elif role=="demo":
+            require(validates, "请等待第一项成果提交。",409)
+            content["validates"] = validates
     before = dump(content)
     limit = min(MAX_PACKET, budget.limit, allowance)
     if len(before.encode()) > limit:
@@ -388,6 +453,8 @@ def packet(t, p, slot, goal, items, docs, budget, allowance=MAX_PACKET):
                    omitted=[x["seq"] for x in items if x["seq"] not in included],
                    pins=[digest(x["text"]) for x in content["events"]] + [x["sha"] for x in docs],
                    meter=budget.info(), bytes=count, before=len(before.encode()))
+    if validates:
+        receipt["validates"] = validates
     return body, receipt
 
 

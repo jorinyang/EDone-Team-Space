@@ -61,11 +61,18 @@ def edge_copy(c, receiver, edge, owner, dst):
                   device=dst["device"])
 
 
-def task_copy(c, receiver, t, plan, kind, *, slot="", device="", outputs=(), run=None):
+def task_copy(c, receiver, t, plan, kind, *, slot="", device="", outputs=(), run=None, reference=None):
     tid, v = t["id"], plan["version"]
     scope = f"{tid}:{v}"
     refs = ["task:"+scope, "project:"+t["project"], "visibility:"+plan["source"]]
-    evidence = parsed(plan["plan"])["evidence"]
+    sealed = parsed(plan["plan"])
+    evidence = sealed["evidence"]
+    if "memory" in evidence:
+        book = sealed["goal"]["memory"]["id"]
+        refs.append("book:"+book)
+        origin = one(c.db,"SELECT session FROM fm_follow WHERE book=?",(book,))
+        if origin:
+            refs.append("visibility:"+origin["session"])
     if evidence["source"]["scope"]=="selected":
         refs.append("latest:"+plan["source"])
     refs.extend("doc:"+doc["id"] for doc in evidence["knowledge"])
@@ -74,6 +81,12 @@ def task_copy(c, receiver, t, plan, kind, *, slot="", device="", outputs=(), run
     if run is not None:
         # A second view of an already bound attempt is a separate receiver.
         refs.extend(["run:"+run["id"],"latest:"+run["target"],"visibility:"+run["target"]])
+    if slot=="demo" and sealed["goal"].get("validate_first") and kind in ("result","download"):
+        first=found(one(c.db,"""SELECT o.id FROM co_slots s JOIN co_runs r
+            ON s.task=r.task AND s.version=r.version AND s.slot=r.slot AND s.attempt=r.attempt
+            JOIN co_outputs o ON o.run=r.id WHERE s.task=? AND s.version=? AND s.slot='proposal'
+            AND s.detached IS NULL AND o.withdrawn IS NULL""",(tid,v)))
+        outputs=[*outputs,("proposal",first["id"])]
     for role, oid in outputs:
         refs.extend(["output:"+oid, "slot:"+scope+":"+role])
         data = found(one(c.db,"""SELECT o.run,o.meta,r.target FROM co_outputs o
@@ -81,7 +94,7 @@ def task_copy(c, receiver, t, plan, kind, *, slot="", device="", outputs=(), run
         refs.extend(["run:"+data["run"],"latest:"+data["target"],"visibility:"+data["target"]])
         for f in parsed(data["meta"])["files"]:
             refs.extend(["visibility:"+f["id"],"latest:"+f["id"]])
-    return record(c, receiver, owner=t["owner"], kind=kind, ref=tid, version=v,
+    return record(c, receiver, owner=t["owner"], kind=kind, ref=reference or tid, version=v,
                   sources=refs, slot=slot, device=device, expires=plan["expires"])
 
 
@@ -170,8 +183,20 @@ def removals(c, direction:Literal["sent","received"]="sent", ref:Identifier|None
           JOIN co_runs r ON o.run=r.id WHERE d.copy=x.id AND r.actor=? AND o.withdrawn IS NOT NULL)))"""
         args.extend([c.uid,c.uid])
     if ref:
-        cond += " AND x.ref=?"
-        args.append(ref)
+        if direction=="sent" and ref.startswith("mg_"):
+            # Only the source owner can follow the one permitted forwarding hop.
+            # Holding a child grant must not reveal its siblings or its parent.
+            cond += """ AND (x.ref=? OR (x.owner=? AND x.kind='journal' AND
+                        x.ref IN (SELECT id FROM fm_grants WHERE parent=?)))"""
+            args.extend([ref,c.uid,ref])
+        elif ref.startswith("co_"):
+            cond += """ AND (x.ref=? OR (x.kind='task_memory' AND EXISTS
+                       (SELECT 1 FROM cm_dependencies d WHERE d.copy=x.id
+                         AND d.source='task:'||?||':'||x.version)))"""
+            args.extend([ref,ref])
+        else:
+            cond += " AND x.ref=?"
+            args.append(ref)
     query = " FROM cm_copies x JOIN cm_removals m ON m.copy=x.id JOIN users u ON u.id=x.actor WHERE "+cond
     with transaction(c.db):
         expire(c.db)

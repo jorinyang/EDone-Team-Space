@@ -174,6 +174,14 @@ def revoke_shared(c,sid,reason,all_edges=False):
     ids=rows(c.db,sql,(sid,))
     for e in ids:revoke(c,e["id"],reason)
     return len(ids)
+def invalidate_followed_tasks(c,sid):
+    # Editions without the journal tools have no file-backed task references.
+    if "memory.follow" in TOOLS:
+        from . import task_memory
+        for link in rows(c.db,"SELECT book FROM fm_follow WHERE session=?",(sid,)):
+            task_memory.invalidate(c,link["book"],"记忆来源的可见范围已变化，请重新核对。")
+
+
 def set_visible(c,s,v):
     sid=s['id']
     previous=s["published"]
@@ -181,6 +189,8 @@ def set_visible(c,s,v):
     if previous and previous!=v:
         revoked=revoke_shared(c,sid,"来源已撤回" if not v else "团队版本已更新，请重新选择",s['kind']=='minutes')
     update(c.db,'sessions',sid,dict(published=v,updated=now()))
+    if v!=previous:
+        invalidate_followed_tasks(c,sid)
     if v is None:
         c.db.execute("DELETE FROM cards WHERE session=? AND uid<>?",(sid,c.uid))
     return revoked
@@ -262,6 +272,7 @@ def archive(c,id:Identifier,version:Revision):
     revoke_shared(c,id,"来源已归档",True)
     for e in rows(c.db,"SELECT id FROM links WHERE dst=? AND revoked IS NULL",(id,)):revoke(c,e["id"],"目标已归档")
     update(c.db,'sessions',id,dict(withdrawn=1,published=None,updated=now()))
+    invalidate_followed_tasks(c,id)
     return dict(id=id,archived=True)
 
 def visible_sources(c,scope,q="",kind=None,limit=100,offset=0):

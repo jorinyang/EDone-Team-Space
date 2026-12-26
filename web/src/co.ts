@@ -8,21 +8,22 @@ export type Member={id:string,name:string,lead:boolean,review:boolean,work:boole
 export type Assignment={actor:string,host:Host,deliverable:string}
 export type Doc={id:string,part:number,sha?:string,text?:string}
 export type Correction={by:number,previous:number,resolution:string}
-export type Goal={project:string,title:string,purpose:string,source:string,version:number,sha:string,
+export type Selection={id:string,head:number,parts:number[]}
+export type Goal={memory?:Selection|null,rework?:string,validate_first?:boolean,project:string,title:string,purpose:string,source:string,version:number,sha:string,
   include:number[],corrections:Correction[],knowledge:Doc[],proposal:Assignment,demo:Assignment,
   reviewer:string,expires:number,budget:number,parallel:number,files:boolean,progress:number|null,
   review_export:boolean,required_terms:string[],task?:string,previous?:number}
 export type Statement={kind:string,text:string,seq:number,required:boolean,source_version?:number}
 export type Source={id:string,version:number,title:string,sha:string,agent:string,device:string,mine:boolean,
   published:number|null,events:Statement[],parent?:string,process?:Obj}
-export type Receipt={basis:string,projection:string,included:number[],omitted:number[],pins:string[],bytes:number,
+export type Receipt={validates?:{id:string,sha:string},basis:string,projection:string,included:number[],omitted:number[],pins:string[],bytes:number,
   before:number,meter:Obj,attempt:number,task:string,revision:number,slot:Slot}
-export type Entry={slot:Slot,mine:boolean,actor:string,status:string,host:Host,deliverable:string,detached:boolean,stopped?:boolean,
+export type Entry={waiting_first?:boolean,upstream_stopped?:boolean,slot:Slot,mine:boolean,actor:string,status:string,host:Host,deliverable:string,detached:boolean,stopped?:boolean,
   attempt:number,resumable?:boolean,issue?:string,receipt?:Receipt,target?:string,device?:string,run?:string,native?:string,seq?:number,
   updated?:number,lease?:number,expired?:boolean,used?:number,content?:string,meta?:Obj,sha?:string,output?:string,withdrawn?:boolean}
 export type TaskRow={id:string,project:string,project_title:string,title:string,owner:string,reviewer:string,
-  role:"worker"|"owner"|"reviewer",updated:number,expires:number,revision:number,state:string,effective:string,inactive?:boolean}
-export type Task=TaskRow&{people?:Record<string,Member>,source?:Obj,basis:string,evidence?:Obj,required_terms?:string[],
+  role:"worker"|"owner"|"reviewer",updated:number,expires:number,revision:number,state:string,effective:string,display?:string,inactive?:boolean}
+export type Task=TaskRow&{memory?:Obj,validate_first?:boolean,rework?:string,needs_rework?:boolean,people?:Record<string,Member>,source?:Obj,basis:string,evidence?:Obj,required_terms?:string[],
   selected?:Statement[],knowledge?:Doc[],purpose?:string,reason?:string,events:Obj[],draft?:Goal,parallel:number,
   review_export?:boolean,changes?:string[],files:boolean,progress:number|null,seal?:string,slots:Entry[],issues:string[],expenses:Obj,budget:number,
   revisions?:Obj[],decision?:Obj,review?:Obj,action?:Obj,server_time:number,enabled:boolean}
@@ -31,12 +32,13 @@ export const hosts:Host[]=["Claude Code","Codex","DSH","manual"]
 export const hostName=(value:string)=>value==="manual"?"人工交付":value
 export const roles:Record<string,string>={owner:"负责人",reviewer:"独立复核",worker:"执行者",proposal:"第一项",demo:"第二项"}
 export const states:Record<string,string>={
+  partial_stop:"部分停止",execution_stopped:"执行已停止",action_cancelled:"已取消执行",
   active:"执行中",review:"待复核",waiting:"待验收",returned:"已退回",revoked:"已撤回",approved:"待执行",
   archived:"已归档",blocked:"已阻断",offered:"待领取",running:"执行中",waiting_input:"等候输入",
   uncertain:"待核实",released:"已释放",cancelled:"已取消",submitted:"已交付",pending:"待处理",
   review_returned:"复核退回",withdrawn:"已撤回",rejected:"已拒绝",expired:"已到期",paused:"已暂停"}
 export const actions:Record<string,string>={model_start:"登记模型启动",issued:"发起委派",claimed:"领取并核对依据",submitted:"提交成果",reviewed:"独立复核通过",
-  execution_stopped:"停止本项执行，保留阅读权限",action_cancelled:"取消已批准的操作",
+  memory_changed:"记忆册变更，收回关联委派",execution_stopped:"停止本项执行，保留阅读权限",action_cancelled:"取消已批准的操作",
   reviewed_by:"核对人",approved:"负责人批准",returned:"负责人退回",review_returned:"复核退回",archived:"完成验收并归档",revoked:"收回任务授权",
   replaced:"新修订取代本轮",released:"确认旧设备已停止",detached:"剥离单项引用",uncertain:"结果待核实",withdrawn:"提交者撤回成果",
   lesson_proposed:"提交复盘候选",lesson_approved:"复盘通过审核",lesson_rejected:"复盘未通过",lesson_withdrawn:"撤回复盘",
@@ -101,11 +103,12 @@ export function download(bytes:BlobPart,name:string,type="application/octet-stre
   a.href=url;a.download=name;a.click()
   setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
-export async function getFile(t:Task,entry:Entry,file:Obj){
+export async function getFile(t:Task,entry:Entry,file:Obj,current:()=>boolean){
   const all=new Uint8Array(file.size)
   let offset=0
   do{
     const part=await co("file",{...keyOf(t),slot:entry.slot,file:file.id,offset})
+    if(!current())return
     const bytes=Uint8Array.from(atob(part.base64),c=>c.charCodeAt(0))
     if(!bytes.length||part.sha!==file.sha||part.size!==file.size)throw Error("附件已变化")
     all.set(bytes,offset);offset+=bytes.length
@@ -113,5 +116,5 @@ export async function getFile(t:Task,entry:Entry,file:Obj){
     if(part.next!==offset)throw Error("附件分块不连续")
   }while(offset<all.length)
   if(offset!==all.length||await hex(all.buffer)!==file.sha)throw Error("附件校验未通过")
-  download(all.buffer,file.filename)
+  if(current())download(all.buffer,file.filename)
 }

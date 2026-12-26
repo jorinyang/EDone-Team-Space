@@ -352,3 +352,49 @@ def test_failed_checkpoint_does_not_block_directory_or_background_queue(users,mo
     assert journal.due_files()==50 and journal.due_files()==0
     assert C.scalar(owner.db,"SELECT COUNT(*) FROM fm_retries")==0
     assert C.scalar(owner.db,"SELECT COUNT(*) FROM fm_parts")==102
+
+
+def test_receipt_scope_disambiguates_same_actor_version_and_holder_exit(users):
+    owner, actor, peer = users
+    book = append(owner,start(owner),"decision","器材核对单")
+    book = append(owner,book,"decision","报名清单")
+    left = share(owner,book,actor,[2],forward=True,brief="器材")
+    right = share(owner,book,actor,[3],brief="名单")
+    child = share(actor,left,peer,[2],role="review",brief="下游备注")
+    for person, ref, receiver in ((actor,left,A),(actor,right,A),(peer,child,B)):
+        call(person,"memory.index",id=ref["id"],receiver=receiver)
+    issued = {r["id"]:r for r in call(owner,"memory.outgoing")["items"]}
+    assert issued[left["id"]]["parts"] == [2] and issued[right["id"]]["parts"] == [3]
+    assert issued[child["id"]]["parent"] == left["id"]
+    assert issued[left["id"]]["brief"] == "器材" and "下游备注" not in str(issued)
+    assert {tuple(r["parts"]) for r in call(actor,"memory.incoming")["items"]} == {(2,),(3,)}
+    # The holder can give up a specific grant without terminating the other.
+    call(actor,"memory.revoke",id=left["id"],head=left["head"],confirmed=True)
+    assert call(actor,"memory.index",id=right["id"],receiver=A)["total"] == 1
+    assert not call(owner,"context.removals",ref=right["id"])["items"]
+    call(owner,"memory.revoke",id=right["id"],head=right["head"],confirmed=True)
+    report = call(owner,"context.removals",ref=left["id"])
+    assert {r["ref"] for r in report["items"]} == {left["id"],child["id"]}
+    assert report["counts"] == {"queued":2}
+    assert call(owner,"context.removals",ref=child["id"])["counts"] == {"queued":1}
+    assert not call(peer,"context.removals",ref=left["id"])["items"]
+    assert not call(peer,"context.removals",direction="received",ref=left["id"])["items"]
+
+
+def test_expiry_reaches_disconnected_receivers_once_without_waiting_for_a_poll(users,monkeypatch):
+    from server import control
+    owner, actor, _ = users
+    book = append(owner,start(owner),"decision","器材核对单")
+    ref = share(owner,book,actor,[2],hours=1)
+    for sink in (A, B):
+        call(actor,"memory.index",id=ref["id"],receiver=sink)
+    monkeypatch.setattr(control,"now",lambda:ref["expires"])
+    monkeypatch.setattr(journal,"now",lambda:ref["expires"])
+    journal.due_files()
+    journal.due_files()
+    assert C.scalar(owner.db,"SELECT count(*) FROM cm_removals") == 2
+    with denied():
+        call(actor,"memory.index",id=ref["id"],receiver=A)
+    for sink in (A, B):
+        cmd, = call(actor,"context.pending",receiver=sink)["items"]
+        assert cmd["reason"]=="expired" and cmd["stopped"]==ref["expires"]

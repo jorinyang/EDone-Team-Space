@@ -841,6 +841,7 @@ def test_stop_execution_keeps_read_grant_and_peer(case,started):
     with denied(409):co(x.owner,"stop_run",**dict(params,attempt=2))
     assert co(x.owner,"stop_run",**params)["stopped"]
     assert x.view(x.writer)["slots"][0]["stopped"]
+    assert x.view()["display"]=="partial_stop"
     if started:
         with denied():x.submit()
     read,args=x.offer()
@@ -848,6 +849,7 @@ def test_stop_execution_keeps_read_grant_and_peer(case,started):
     with denied(409):co(x.writer,"claim",**args)
     x.submit("demo")
     assert x.view()["slots"][1]["content"]
+    assert x.view()["display"]==co(x.owner,"list")["items"][0]["display"]=="execution_stopped"
     x.issue()
     assert not x.view()["slots"][0]["stopped"]
     x.claim()
@@ -862,6 +864,7 @@ def test_recall_execution_approval_does_not_revoke_results(case):
     co(x.owner,"cancel_action",**params)
     with denied(409):co(x.owner,"execute",**op)
     assert x.view()["action"]["state"]=="cancelled" and x.progress()==0
+    assert x.view()["display"]==co(x.owner,"list")["items"][0]["display"]=="action_cancelled"
     assert all("content" in r for r in x.view(x.reviewer)["slots"])
     again=x.approve()
     co(x.owner,"execute",**again)

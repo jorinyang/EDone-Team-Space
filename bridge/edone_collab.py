@@ -54,6 +54,17 @@ def check_packet(bundle, work, actor, basis, *, replay=False):
            "知识原文或会话片段与回执不一致。")
     ensure((record["attempt"] == bundle["current"]) if replay else
            (record["attempt"] == bundle["current"]+1), "尝试次数不符。")
+    if data.get("validate_first") and work["slot"]=="demo":
+        target=data.get("validates") or {}
+        ensure(target==record.get("validates") and re.fullmatch(r"out_[a-f0-9]{20}",target.get("id",""))
+               and re.fullmatch(r"[0-9a-f]{64}",target.get("sha","")),"所验证的成果与回执不符。")
+    if data.get("memory"):
+        memory=data["memory"]
+        expected=f"{work['task']}_{work['revision']}_{work['slot']}"
+        ensure(memory["id"]==expected and memory["parts"] and
+               all(sha(p["text"])==p["sha"] for p in memory["pins"]) and
+               all(p["uri"]==f"edone://memory/{expected}/{memory['head']}/{p['part']}/{p['sha']}"
+                   for p in memory["parts"]),"文件记忆的角色、常驻要求或段落地址不符。")
     return data
 
 
@@ -129,7 +140,7 @@ class Desk:
         directory = folder(ticket, new=True)
         sink = bridge.receiver_id(directory)
         packet = self.call("packet", work=work, receiver=sink)
-        check_packet(packet, work, caps["subject"], info["basis"])
+        projection=check_packet(packet, work, caps["subject"], info["basis"])
         ensure(packet.get("copy",{}).get("managed") and not packet.get("read_only"), "接收端无法确认撤回通道，未保存交接内容。")
         state = dict(ticket=ticket, phase="preview", copy=packet.get("copy"), work=work,
                      actor=job["actor"], project=info["project"],
@@ -145,7 +156,8 @@ class Desk:
             (directory/"packet.json").unlink(missing_ok=True)
             raise bridge.BridgeError(f"预览中止，未交付正文。可用 removals {ticket} 重新核对本机状态。") from exc
         return dict(ticket=ticket, stage="preview", file=str(directory/"packet.json"),
-                    managed=bool(sink),
+                    managed=bool(sink), validates=packet["receipt"].get("validates"),
+                    memory_ref=(projection.get("memory") or {}).get("id"),
                     project=info["project"], actor=job["actor"], host=host, expires=packet["expires"],
                     review_export=info.get("review_export", False), scope=json.loads(packet["text"])["scope"],
                     **{k:packet["receipt"][k] for k in ("projection","bytes","included","omitted","basis","attempt")})
@@ -211,7 +223,7 @@ class Desk:
         ensure(sha(raw) == self.state["receipt"]["projection"], "本地交接文件已变化，请联系负责人。")
         return raw
 
-    def reconcile(self, *, writing=False, stopping=False):
+    def reconcile(self, *, writing=False, stopping=False, cancelling=False):
         removal = self.check_control(report=not writing)
         s = self.state
         w = s["work"]
@@ -250,7 +262,8 @@ class Desk:
             self.save(**state)
         if writing:
             ensure(live.get("resumable") and live["status"] in LIVE and not live.get("expired") and
-                   info["state"] == "active" and info["enabled"] and (stopping or info["effective"]=="active"),
+                   (info["state"]=="active" or (cancelling and info["state"]=="blocked")) and
+                   info["enabled"] and (stopping or info["effective"]=="active"),
                    "本次领取已失效或需要负责人核实。不会自动重新执行。")
         notice = None
         if live.get("resumable") and live.get("turn",0) != s.get("turn",0):
@@ -288,7 +301,7 @@ class Desk:
         return self.reconcile()
 
     def signal(self, status):
-        self.reconcile(writing=True,stopping=status in ("cancelled","uncertain"))
+        self.reconcile(writing=True,stopping=status in ("cancelled","uncertain"),cancelling=status=="cancelled")
         ensure(status in (*LIVE, "cancelled","uncertain"), "执行状态无效。")
         if self.state["phase"] == "starting":
             ensure(status in ("uncertain","cancelled"), "请先核实中断的模型请求。")
@@ -408,9 +421,11 @@ class Desk:
                    if term not in content]
         return content, dict(content_sha=sha(content), bytes=len(content.encode()), missing_terms=missing,
                              task=s["work"]["task"], slot=s["work"]["slot"], basis=s["basis"],
+                             validates=s["receipt"].get("validates"),
                              review_export=json.loads(self.original()).get("review_export", False))
 
-    def submit(self, approved, validation, *, filename=None, native_id=None, fmt="markdown", used=None):
+    def submit(self, approved, validation, *, filename=None, native_id=None, fmt="markdown", used=None,
+               validated_sha=None):
         s = self.state
         content, info = self.inspect(filename)
         ensure(not info["missing_terms"] and approved == info["content_sha"],
@@ -425,6 +440,12 @@ class Desk:
                        projection=s["receipt"]["projection"], pins=s["receipt"]["pins"], native=sha(sid.strip()),
                        format=fmt, content=content, validation=validation, confirmed=True,
                        used=s.get("used") if used is None else used)
+        target=info.get("validates")
+        if target:
+            ensure(validated_sha==target["sha"],"请实测本轮成果，核对并用 --validated-sha 确认完整的第一项成果摘要。")
+            payload["validates"]=target
+        else:
+            ensure(not validated_sha,"此项未关联其他成果，请核对委派。")
         self.save(phase="submitting", submission=sha(canonical(payload)))
         saved = self.call("submit", lease=self.lease(), result=payload)
         self.save(phase="submitted", output=saved["id"], sha=saved["sha"])
@@ -482,6 +503,7 @@ def options():
     deliver = sub.choices["submit"]
     deliver.add_argument("--native-id", help="手动使用宿主时的实际会话编号，只上传摘要")
     deliver.add_argument("--validation", required=True)
+    deliver.add_argument("--validated-sha", help="关联验证时填写本人实际核对的第一项成果完整摘要")
     deliver.add_argument("--format", choices=("markdown","text","html","code","csv"), default="markdown")
     deliver.add_argument("--used", type=int)
     return p
@@ -532,7 +554,7 @@ def execute(args, client=None):
         if op=="inspect":
             return desk.inspect(args.file)[1]
         return desk.submit(args.confirm,args.validation,filename=args.file,native_id=args.native_id,
-                           fmt=args.format,used=args.used)
+                           fmt=args.format,used=args.used,validated_sha=args.validated_sha)
 
 
 def main():

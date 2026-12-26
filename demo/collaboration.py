@@ -158,16 +158,20 @@ def preview(headless=True, width=1440, *, drop_once=None):
                                           no_viewport=not headless, locale="zh-CN", timezone_id="Asia/Shanghai",
                                           reduced_motion="reduce", service_workers="block", accept_downloads=True)
             context.route("**/*", serve)
-            # A noreferrer popup has no opener, and its first request may
-            # precede its Page. Register the same persona before navigation.
-            # No login material is passed in the URL or exposed to the page.
-            def open_reference(source, href):
-                role = identities.get(source["page"])
+            # Register the disposable identity before the first HTTP request.
+            # Opening another page inside a sync exposed binding can deadlock.
+            # Only a blank child created by this page may inherit its persona.
+            def open_reference(child, role):
+                if child.url != "about:blank":
+                    return
+                href = child.evaluate("() => window.offlineReference")
+                if not isinstance(href, str):
+                    return
                 url = urlsplit(href)
-                if not role or url.scheme != "https" or url.netloc not in auth.WEB_HOSTS or url.path != "/sso/login":
+                if url.scheme != "https" or url.netloc not in auth.WEB_HOSTS or url.path != "/sso/login":
                     return
                 target = auth.safe_next(parse_qs(url.query).get("next", ["/"])[0])
-                child = new_page(role)
+                prepare(child, role)
                 try:
                     child.goto("https://"+url.netloc+target, wait_until="commit")
                     child.bring_to_front()
@@ -175,9 +179,9 @@ def preview(headless=True, width=1440, *, drop_once=None):
                     if not child.is_closed():
                         raise
 
-            def new_page(actor):
+            def prepare(page, actor):
                 label = PERSONAS[actor]
-                page = context.new_page()
+                page.on("popup", lambda child: open_reference(child, actor))
                 identities[page] = actor
                 page.on("close", lambda: identities.pop(page, None))
                 page.on("pageerror", lambda exc, role=actor: errors.append((role, str(exc)[:240])))
@@ -199,7 +203,11 @@ def preview(headless=True, width=1440, *, drop_once=None):
                     const local = new URL('https://' + site + '.team.example.test/sso/login' + a.search);
                     if (a.target === '_blank' || event.ctrlKey || event.metaKey || event.shiftKey) {
                       event.preventDefault();
-                      window.openOfflineReference(local.href);
+                      const child = window.open('about:blank', '_blank');
+                      if (child) {
+                        child.offlineReference = local.href;
+                        child.opener = null;
+                      }
                     } else {
                       a.href = local.href;
                     }
@@ -213,10 +221,9 @@ def preview(headless=True, width=1440, *, drop_once=None):
                 })()""")
                 return page
 
-            context.expose_binding("openOfflineReference", open_reference)
             try:
                 for actor, label in PERSONAS.items():
-                    page = pages[actor] = new_page(actor)
+                    page = pages[actor] = prepare(context.new_page(), actor)
                     page.goto("https://"+auth.HOSTS["work"]+"/?tab=collab&job="+ids["task"])
                     page.locator(".co-banner").wait_for()
                     assert page.title() == "[离线] "+label

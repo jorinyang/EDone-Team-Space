@@ -2,7 +2,7 @@
 import json
 
 from handbook import build
-from server import core
+from server import core, collab, collab_delivery  # register tools when running this file alone
 
 
 def test_collaboration_diagrams_cover_current_actions(users):
@@ -26,6 +26,11 @@ def test_collaboration_diagrams_cover_current_actions(users):
                 assert action in names and all(name in core.TOOLS for name in names)
     assert "REMOVE_CONTEXT" in routes["revoke"]["steps"][1]["op"]
     assert "独立授权" in routes["revoke"]["steps"][-1]["act"]
+    for key, words in {"memory":["用所选 1 段新建协作","不含选段正文"],
+                       "collab":["第二项验证第一项","本轮对外修订要求","补充复验证据与边界"],
+                       "revoke":["退出交接","本次撤回回执","失败项留待重试"],
+                       "rights":["关联验证","取消待执行操作"]}.items():
+        assert all(word in json.dumps(routes[key],ensure_ascii=False) for word in words)
     # URLs are stable even when new use cases are added to the panorama.
     assert routes["meeting"]["steps"][22]["go"] == "compute"
     assert [s["go"] for s in routes["meeting"]["steps"][23:25]] == ["memory", "collab"]

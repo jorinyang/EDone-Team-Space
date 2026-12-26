@@ -180,24 +180,35 @@ def removal_batch(client,receiver):
         if page.get("next") is None:return commands
         ensure(page["items"] and page["next"]==cursor,"移除指令页码不一致。")
 
-def apply_removals(client,receiver,commands,clear):
-    """Close local access even when the receipt service is offline. Never echo old content."""
-    for item in commands:
-        params=dict(id=item["id"],seq=item["seq"],receiver=receiver,
-                    generation=sha(receiver+":"+item["id"])[:24])
-        received=False
+def _apply_removal(client,receiver,item,clear):
+    params=dict(id=item["id"],seq=item["seq"],receiver=receiver,
+                generation=sha(receiver+":"+item["id"])[:24])
+    received=False
+    try:
+        client.call("context.receipt",status="received",**params)
+        received=True
+    finally:
         try:
-            client.call("context.receipt",status="received",**params)
-            received=True
-        finally:
-            try:
-                cleared,residual=clear(item)
-            except (OSError,ValueError,BridgeError):
-                if received:
-                    client.call("context.receipt",status="blocked",residual="io_error",**params)
-                raise BridgeError("受管缓存清理受阻，旧会话已冻结，请核实本机目录并重试。") from None
-        result=client.call("context.receipt",status="removed",cleared=cleared,residual=residual,**params)
-        ensure(result.get("status")=="removed","清理确认未完成。请重新同步。")
+            cleared,residual=clear(item)
+        except (OSError,ValueError,BridgeError):
+            if received:
+                client.call("context.receipt",status="blocked",residual="io_error",**params)
+            raise BridgeError("受管缓存清理受阻，旧会话已冻结，请核实本机目录并重试。") from None
+    result=client.call("context.receipt",status="removed",cleared=cleared,residual=residual,**params)
+    ensure(result.get("status")=="removed","清理确认未完成。请重新同步。")
+
+def apply_removals(client,receiver,commands,clear):
+    """Freeze every affected copy even if an earlier receipt or local cleanup failed."""
+    failures=[]
+    for item in commands:
+        try:
+            _apply_removal(client,receiver,item,clear)
+        except (BridgeError,OSError,ValueError,KeyError,TypeError) as error:
+            failures.append(error)
+    if failures:
+        first=failures[0]
+        detail=str(first) if isinstance(first,BridgeError) else "请检查本机存储和网络。"
+        raise BridgeError(f"{len(failures)} 条移除指令待重试。旧会话已冻结。{detail}") from first
 
 def pull(client,edge,target):
     # A budgetless pull can only return metadata. Download the approved

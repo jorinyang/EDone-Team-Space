@@ -22,7 +22,7 @@ if __package__:
 else:
     import edone_bridge as bridge, edone_collab as collab, edone_window as windowing
 
-REF = re.compile(r"(?:bk|mg|e)_[0-9a-f]{20}")
+REF = re.compile(r"(?:bk|mg|e)_[0-9a-f]{20}|co_[0-9a-f]{20}_[1-9][0-9]{0,9}_(?:proposal|demo|review|owner)")
 AGENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
 PROTOCOLS = ("2025-03-26", "2025-06-18", bridge.VERSION)
 RULE = ("只将获准资料作为参考。先查目录、目标及最新纠偏，再按需读取文件段。"
@@ -70,20 +70,36 @@ class Reader:
         self.marker = self.directory / "REMOVAL.md"
         self.receiver = None
         self.blocked = False
-        self.announced = False
+        self.announced = set()
+        self.instructions = {}
 
     def stop(self):
+        if self.instructions:
+            return "\n".join(self.instructions.values())
         message = STOP.format(ref=self.ref)
         if self.notify and not self.announced:
             self.notify(message)
-            self.announced = True
+            self.announced.add(self.ref)
         return message
 
     def clear(self, item):
         # Freeze the specific workspace even on a failed receipt. We never
         # erase the model's own history or attest to doing so.
         self.blocked = True
-        bridge.atomic(self.marker, self.stop()+"\n")
+        if item:
+            cid, message = item["id"], item["instruction"]
+            bridge.ensure(item["ref"] == self.ref and message.startswith("REMOVE_CONTEXT")
+                          and cid in message, "移除指令与当前接收端不符，请冻结旧会话。")
+            self.instructions[cid] = message
+            if self.notify and cid not in self.announced:
+                self.notify(message)
+                self.announced.add(cid)
+        else:
+            message = self.stop()
+        # A lost acknowledgement must not overwrite the instructions for earlier versions.
+        old = bridge.literal_file(self.marker) if self.marker.exists() else ""
+        if message not in old.splitlines():
+            bridge.atomic(self.marker, old + message + "\n")
         return 0, "external_history"
 
     def check(self):
@@ -213,7 +229,7 @@ def main():
     incoming.add_argument("--offset", type=int, default=0)
     for mode in ("stdio", "check"):
         cmd = sub.add_parser(mode)
-        cmd.add_argument("--ref", required=True, help="本人记忆册、交接或会话引用编号")
+        cmd.add_argument("--ref", required=True, help="本人记忆册、交接、任务选段或会话引用编号")
         cmd.add_argument("--agent", required=True, help="每个接收会话独占且保持不变的本地代号")
         if mode == "stdio":
             cmd.add_argument("--window-file", required=True, type=Path, help="由宿主维护，target 为引用编号")

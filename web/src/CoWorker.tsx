@@ -3,6 +3,8 @@ import {Check,Clipboard,Download,FilePlus2,Play,RotateCw,Send,Trash2} from "luci
 import {Btn,bytes,call,can,errText,fmt,type Obj,Sheet,textDate,useApp} from "./lib"
 import {co,download,hex,hostName,readTask,short,states,ticket,type Entry,type Receipt,type Task} from "./co"
 import {Evidence} from "./CoPlan"
+import {MemoryEvidence} from "./CoMemory"
+import {useOperationGuard,usePacketScope} from "./Receiver"
 
 type Bundle={copy?:{id:string},read_only?:boolean,text:string,receipt:Receipt,proof:string}
 type Asset={id:string,version:number,sha:string,filename:string,size:number}
@@ -17,6 +19,14 @@ async function inspect(b:Bundle,t:Task,r:Entry){
   const digests=await Promise.all([...item.events,...item.knowledge].map(i=>hex(i.text)))
   if(digests.join(",")!==log.pins.join(",")||item.events.map((x:Obj)=>x.seq).join(",")!==log.included.join(","))
     throw Error("材料不完整，请重新预检")
+  if(item.memory){
+    const m=item.memory,ref=t.id+"_"+t.revision+"_"+r.slot
+    if(m.id!==ref||!m.parts.length||m.parts.some((p:Obj)=>p.uri!=="edone://memory/"+ref+"/"+m.head+"/"+p.part+"/"+p.sha))
+      throw Error("文件段地址与本轮委派不符")
+    for(const pin of m.pins)if(await hex(pin.text)!==pin.sha)throw Error("常驻要求不完整")
+  }
+  if(!b.read_only&&t.validate_first&&r.slot==="demo"&&(!log.validates||log.validates.id!==item.validates?.id||
+    log.validates.sha!==item.validates?.sha))throw Error("验证对象与领取回执不符")
   return item
 }
 
@@ -26,14 +36,19 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
   const [capacity,measure]=useState(""),[spent,setSpent]=useState(""),[reserve,setReserve]=useState("2048")
   const [packet,setPacket]=useState<{bundle:Bundle,data:Obj}>()
   const [content,write]=useState(""),[validation,verify]=useState(""),[format,setFormat]=useState("markdown")
-  const [target,setTarget]=useState("")
+  const [target,setTarget]=useState(""),[validated,verifyTarget]=useState(false)
   const [native,session]=useState(""),[used,report]=useState("")
   const [files,attach]=useState<Asset[]>([])
   const [checked,confirm]=useState(false),[busy,wait]=useState(false),[error,fail]=useState("")
   const [status,setStatus]=useState(""),[attest,affirm]=useState(false)
-  const lock=useRef(false)
+  const lock=useRef(false),guard=useOperationGuard()
   const request=useRef<{proof:string,handle:string,key:string}|null>(null)
   const local=ticket(r.actor,t.id,r.slot)
+  let activeCopy=packet?.bundle.copy?.id
+  if(!activeCopy&&active(r)&&r.resumable){
+    try{activeCopy=sessionStorage.getItem(local)?.split(".")[1]}catch{/* Recheck on the next receipt. */}
+  }
+  usePacketScope(t.id,t.revision,r.slot,activeCopy)
   const [cursor,advance]=useState({seq:r.seq,lease:r.lease})
   const manual=r.host==="manual", ready=available(r), reading=!!r.stopped||t.effective==="blocked"||!!packet?.bundle.read_only
   const window=manual?{window_tokens:351024,used_tokens:0,reserve_tokens:512}:
@@ -52,8 +67,10 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
       work.window={window_tokens,used_tokens,reserve_tokens}
     }
     const current=ready?undefined:lease()
+    const valid=guard()
     const bundle=await co<Bundle>("packet",{work,lease:current})
     const data=await inspect(bundle,t,r)
+    if(!valid())return
     if((ready&&bundle.receipt.attempt!==r.attempt+1)||(!ready&&bundle.receipt.projection!==r.receipt?.projection))
       throw Error("领取记录已变化，请刷新任务")
     if(current&&bundle.copy){
@@ -68,10 +85,11 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
     // On a lost response the same request key replays this exact attempt. Only
     // the server can confirm which tab won the race for the current run.
     if(request.current?.proof!==proof)request.current={proof,handle:crypto.randomUUID(),key:crypto.randomUUID()}
-    const {handle,key}=request.current
+    const {handle,key}=request.current,valid=guard()
     sessionStorage.setItem(local,handle+"."+(packet.bundle.copy?.id||""))
     await co("claim",{work,proof,projection:receipt.projection,pins:receipt.pins,confirmed:true,handle,
       target:target.trim()||undefined},key)
+    if(!valid()||sessionStorage.getItem(local)?.split(".")[0]!==handle)return
     toast("已领取，请在本标签页继续提交成果");done()
   }
   function lease(){
@@ -80,7 +98,9 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
     return {id:r.run,revision:t.revision,attempt:r.attempt,seq:cursor.seq+1,handle}
   }
   async function reconcile(){
+    const valid=guard()
     const latest=await readTask(t.id,r.actor)
+    if(!valid())return
     const live=latest.slots.find(s=>s.slot===r.slot)
     if(latest.revision!==t.revision||!live||live.issue||live.detached||live.run!==r.run||
         live.attempt!==r.attempt||!live.resumable)throw Error("本地已失去本次执行权，请保留必要的草稿并联系负责人")
@@ -90,7 +110,9 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
   }
   async function signal(){
     if(!status||(["uncertain","cancelled"].includes(status)&&!attest))return
-    const changed=await co("signal",{lease:lease(),status})
+    const valid=guard(),sent=lease()
+    const changed=await co("signal",{lease:sent,status})
+    if(!valid()||sessionStorage.getItem(local)?.split(".")[0]!==sent.handle)return
     if(["running","waiting_input"].includes(status)){
       advance(changed);setStatus("");toast("本次领取已延长");return
     }
@@ -100,8 +122,10 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
   async function upload(file:File){
     if(!file.size||file.size>16*1024**2||files.reduce((n,i)=>n+i.size,file.size)>32*1024**2)
       throw Error("单个附件需在 1 字节至 16 MiB 之间，所有附件合计不得超过 32 MiB")
+    const valid=guard()
     const data=new Uint8Array(await file.arrayBuffer())
     const sha=await hex(data.buffer)
+    if(!valid())return
     if(files.some(f=>f.sha===sha))throw Error("该文件已添加")
     let raw=""
     for(let p=0;p<data.length;p+=8192)raw+=String.fromCharCode(...data.subarray(p,p+8192))
@@ -112,10 +136,15 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
   }
   async function submit(){
     if(!r.receipt||!checked)return
-    const result={slot:r.slot,target:r.target,basis:t.basis,projection:r.receipt.projection,pins:r.receipt.pins,
+    if(r.receipt.validates&&!validated)throw Error("请先确认实际核对的成果版本")
+    const valid=guard(),sent=lease()
+    const result={validates:r.receipt.validates,slot:r.slot,target:r.target,basis:t.basis,projection:r.receipt.projection,pins:r.receipt.pins,
       native:await hex(manual?r.target!:native.trim()),format,content,validation,files:files.map(({id,sha,version})=>({id,sha,version})),
       used:used===""?null:Number(used),confirmed:true}
-    await co("submit",{lease:lease(),result})
+    const sameAttempt=()=>valid()&&sessionStorage.getItem(local)?.split(".")[0]===sent.handle
+    if(!sameAttempt())return
+    await co("submit",{lease:sent,result})
+    if(!sameAttempt())return
     sessionStorage.removeItem(local)
     toast("成果已提交");done()
   }
@@ -126,6 +155,11 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
     <form className="co co-form" onSubmit={e=>{e.preventDefault();void act(send)}}>
       <div className="co-row"><h3>{t.title} · 第 {t.revision} 版</h3><small>依据 {short(t.basis)}</small></div>
       <pre>{t.purpose}</pre>
+      {(info?.validates||r.receipt?.validates)&&<div className="co-panel co-form">
+        <b>本次验证对象 · 第 {t.revision} 版第一项</b>
+        <pre>{(info||r.receipt)?.validates?.id}{"\n"}{(info||r.receipt)?.validates?.sha}</pre>
+        <small>请在已获授权的环境核对这份成果，再填写实测记录。编号和摘要不会授予下载权限。</small>
+      </div>}
       {reading&&<p className="co-notice">{r.stopped?"负责人已停止本项执行。":"另一项已解除授权。"}本项仍可核对资料，不能领取、续期、启动或交付。</p>}
       {ready?<fieldset disabled={busy} className="co-form" onChange={reset}>
         <label>本机名称<input required value={device} maxLength={100} placeholder="为本次执行设备取名" onChange={e=>identify(e.target.value)}/></label>
@@ -155,7 +189,10 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
         <div className="co-row"><b><Check size={15}/> 已核对 {info.pins.length} 条原文</b><small>{fmt(info.bytes)} / {fmt(info.before)} 字节 · {short(info.projection)}</small></div>
         {info.omitted.length>0&&<p className="co-notice">窗口或额度有限，未传递可选条目 {info.omitted.map(n=>"E"+n).join("、")}。必保条目均已保留。</p>}
         {packet.data.corrections.map((x:Obj)=><p className="co-notice" key={x.by}>E{x.by} 取代 E{x.previous}　{x.resolution}</p>)}
+        {packet.data.rework&&<div className="co-notice">本轮对外修订要求<pre>{packet.data.rework}</pre></div>}
+        <MemoryEvidence index={packet.data.memory}/>
         <Evidence items={packet.data.events} docs={packet.data.knowledge}/>
+        {packet.data.memory&&!reading&&<small>复制或保存时，文件记忆只带常驻要求、目录摘要和本轮引用。展开过的选段正文不会打包，请在已获授权的环境按段读取。</small>}
         {!reading&&<div className="co-row">
           <Btn type="button" icon={Clipboard} onClick={()=>act(async()=>{await navigator.clipboard.writeText(packet.bundle.text);toast("已复制授权范围内的材料")})}>复制已核对的材料</Btn>
           <Btn type="button" icon={Download} onClick={()=>download(packet.bundle.text,t.id+"-"+r.slot+".json")}>保存交接文件</Btn>
@@ -171,6 +208,8 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
         </div>
         <label>成果正文<textarea rows={9} required value={content} onChange={e=>write(e.target.value)} placeholder="粘贴实际内容或源文件，最多 512,000 字节"/></label>
         {missing.length>0&&<p className="co-notice">尚缺指定原文　{missing.join("　/　")}</p>}
+        {r.receipt?.validates&&<label className="co-check"><input required type="checkbox" checked={validated}
+          onChange={e=>verifyTarget(e.target.checked)}/>已核对上述第一项成果编号、摘要和实测对象</label>}
         <label>验证方法和结果<textarea rows={3} required maxLength={2000} value={validation} onChange={e=>verify(e.target.value)} placeholder="说明如何复验，列出未验证事项和限制"/></label>
         {t.files&&can(me,"material.upload")&&<>
           <label><span><FilePlus2 size={16}/> 添加私人附件（{files.length}/6）</span>
@@ -182,7 +221,7 @@ export default function CoWorker({task:t,slot:r,close,done}:{task:Task,slot:Entr
             <Btn icon={Trash2} type="button" onClick={()=>{attach(files.filter(x=>x.id!==f.id));confirm(false)}}>移除关联</Btn></div>)}
         </>}
       </fieldset>}
-      {t.review_export&&<p className="co-notice">本次允许复核人导出所选原文、知识、两份交付正文和验证记录，附件仅含大小和摘要。外发另需授权。</p>}
+      {t.review_export&&<p className="co-notice">本次允许复核人导出所选会话原文、知识、两份交付正文和验证记录，附件仅含大小和摘要。{packet?.data.memory&&"文件记忆仅含常驻要求与段落摘要。"}外发另需授权。</p>}
       {!reading&&(!ready||packet)&&<label className="co-check"><input type="checkbox" checked={checked} disabled={busy} onChange={e=>confirm(e.target.checked)}/>
         {ready?"已核对任务和收到的材料，确认由本设备领取 15 分钟。":"已复验实际成果，同意负责人和复核人在本次授权内读取正文和附件。"}</label>}
       {error&&<p role="alert" className="co-error">{error}。{ready?"如已发起领取，先关闭并刷新确认当前状态。":"若应答丢失，请在上方同步执行状态，保留当前草稿。"}</p>}

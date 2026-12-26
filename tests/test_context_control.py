@@ -259,3 +259,66 @@ def test_reread_in_another_view_is_bound_to_same_execution(users,operation):
         command,=call(x.writer,"context.pending",receiver=sink)["items"]
         assert command["id"]==packet["copy"]["id"]
         with denied():co(x.writer,"packet",work=args["work"],receiver=sink,lease=lease)
+
+
+@pytest.mark.parametrize("failure", ["received", "clear", "removed"])
+def test_failed_copy_does_not_block_other_receipts_or_pages(failure):
+    commands = [dict(op="REMOVE_CONTEXT", id=f"cp_{n:020x}", ref="bk_scope", seq=n) for n in range(1, 54)]
+    cleared, completed, blocked = [], set(), set()
+
+    class Endpoint:
+        def call(self, name, **params):
+            if name == "context.pending":
+                page = [x for x in commands if x["seq"] > params["after"] and x["seq"] not in completed]
+                return dict(items=page[:50], next=page[49]["seq"] if len(page)>50 else None)
+            assert name == "context.receipt"
+            n, status = params["seq"], params["status"]
+            if n == 1 and failure == status:
+                raise b.BridgeError("模拟离线")
+            if status == "removed":
+                completed.add(n)
+            if status == "blocked":
+                blocked.add(n)
+            return dict(status=status)
+
+    def clean(item):
+        cleared.append(item["seq"])
+        if item["seq"] == 1 and failure == "clear":
+            raise OSError()
+        return 1, "external_history"
+
+    client = Endpoint()
+    with pytest.raises(b.BridgeError):
+        b.apply_removals(client, SINK, b.removal_batch(client, SINK), clean)
+    assert cleared == list(range(1,54)) and completed == set(range(2,54))
+    assert blocked == ({1} if failure == "clear" else set())
+    assert b.removal_batch(client, SINK) == commands[:1]
+    failure = None
+    b.apply_removals(client, SINK, b.removal_batch(client, SINK), clean)
+    assert not b.removal_batch(client, SINK) and cleared.count(1) == 2
+
+
+@pytest.mark.parametrize("by_owner", [True, False])
+def test_independent_active_run_can_be_stopped_after_peer_withdrawal(users, by_owner):
+    case = Case(users)
+    case.issue()
+    _, args = case.offer("demo")
+    worker = case.builder
+    packet = co(worker, "packet", work=args["work"], receiver=SINK)
+    claim = co(worker, "claim", **args, receiver=SINK)
+    lease = dict(id=claim["id"], revision=1, attempt=1, seq=1, handle=args["handle"])
+    first = case.submit()
+    co(case.writer, "withdraw", **case.key, slot="proposal", output=first["id"])
+    assert case.view()["state"] == "blocked"
+    with denied(409):
+        co(worker, "signal", lease=lease, status="running")
+    assert not call(worker, "context.pending", receiver=SINK)["items"]
+    if by_owner:
+        co(case.owner, "stop_run", **case.key, slot="demo", attempt=1, confirmed=True)
+    else:
+        co(worker, "signal", lease=lease, status="cancelled")
+    command, = call(worker, "context.pending", receiver=SINK)["items"]
+    assert command["id"] == packet["copy"]["id"] and command["slot"] == "demo"
+    assert command["op"] == "REMOVE_CONTEXT"
+    with denied(409):
+        co(worker, "signal", lease=lease, status="running")

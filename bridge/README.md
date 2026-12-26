@@ -12,6 +12,10 @@
 
 从工作台的「智能体协作」确认本人任务和分工。项目须先启用，网页与本机桥接选择其一领取。运行 `python edone_collab.py --help` 查看命令。先用 `list`、`get` 和 `preview` 核对项目、终端、实测容量、原件和可能的省略项。确认摘要后使用 `claim`，完成后用 `inspect` 和 `submit` 检查并提交。需要命名 OAuth 授权时在子命令前添加 `--profile` 和授权名称。
 
+- `preview` 中的 `memory_ref` 可用于下方文件记忆接收端。每个接收会话单独绑定该引用，使用本人已授权的工具和实测窗口。交接包只带目录、常驻要求和角色引用，按需获取的正文不随交接包导出。
+- 若第二项验证第一项，先按 `validates.id` 和 `validates.sha` 核对已获准使用的实际成果。提交验证时通过 `--validated-sha` 给出被验证成果的完整摘要。当前验证记录仍用自己的 `--confirm`。首份成果的正文和附件须另获授权。
+- DSH 适配版本为 `0.3.0-rc.2`、`0.4.0-alpha.1`。接续须保持同一版本、客户端和本次领取创建的会话。版本未验证时使用人工交付。
+
 `prepare` 只转换明确选择的会话文件。压缩的 DSH 导出另需 Python 的 `zstandard`。使用托管 API 的 `run` 和 DSH 的 `resume` 要求明确授权及摘要确认，可能产生费用。请在允许处理这些资料的设备和服务上使用。原件与草稿留在个人同步目录的 `collaboration` 子目录，应限制为本人可读。断线先用 `status` 查本机完成轮次及服务端登记轮次，不能自动重发。完整步骤与权限表见同版本源码的 `docs/collaboration.md`。
 
 本机接力必须包含 `context.pending`、`context.receipt`。任务失效后仍可执行 `python edone_collab.py removals $ticket`。旧工作区会冻结，桥接清理本次交接包及其托管草稿。外部模型历史、个人另存文件和已经执行的动作需要分别核对。
